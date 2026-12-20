@@ -357,10 +357,8 @@ export function IconPack({ value, view, pack, iconPack, onView, onPack, onIconPa
           <Cap>SHAPE</Cap>
           <Choice label="shape" items={SHAPES.map(k => [k, k])} value={v.shape} onChange={k => set({ shape: k as IconStyle['shape'] })} />
         </View>
-        {dots ? (
-          <>
-            <View>
-              <Cap>COLOUR</Cap>
+        <View>
+          <Cap>COLOUR</Cap>
               <Choice label="colour" items={[['app', 'app'], ['ink', 'mono'], ['accent', 'accent'], ['custom', 'custom']]} value={v.tone} onChange={k => set({ tone: k as IconStyle['tone'] })} />
               {v.tone === 'custom' ? (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
@@ -376,11 +374,18 @@ export function IconPack({ value, view, pack, iconPack, onView, onPack, onIconPa
                   ))}
                 </View>
               ) : null}
-            </View>
-            <View>
-              <Cap>TILE</Cap>
-              <Choice label="tile" items={[['solid', 'solid'], ['dim', 'dim'], ['none', 'none']]} value={v.fill} onChange={k => set({ fill: k as IconStyle['fill'] })} />
-            </View>
+        </View>
+        <View>
+          <Cap>{dots ? 'TILE' : 'BUTTON'}</Cap>
+          <Choice
+            label={dots ? 'tile' : 'button'}
+            items={dots ? [['solid', 'solid'], ['dim', 'dim'], ['none', 'none']] : [['solid', 'surface'], ['dim', 'tinted'], ['none', 'none']]}
+            value={v.fill}
+            onChange={k => set({ fill: k as IconStyle['fill'] })}
+          />
+        </View>
+        {dots ? (
+          <>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1 }}>
                 <Cap>DOT SIZE</Cap>

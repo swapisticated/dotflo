@@ -128,8 +128,12 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const ip = preview?.ip ?? savedIp;
   const pack = preview?.pack ?? savedPack;
   const look = lookFor(ip, t, app?.packageName ?? '', app?.name ?? '', d);
-  // with the dot pack the icon is its own tile; with plain icons it sits on a surface in the chosen shape
-  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : t.sf;
+  // with the dot pack the icon is its own tile. with one-colour icons the look's colour and tile apply to the
+  // button: solid = the usual surface with the glyph in the colour, dim = a light wash of the colour behind it
+  // (the material you look of themed icons), none = the glyph alone
+  const plainBg = ip.fill === 'solid' ? t.sf : look.tile;
+  const plainGlyph = ip.fill === 'solid' ? look.tile : look.glyph;
+  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
   const fg = plus ? t.mut : t.ink;
   const radius = plus || dotted ? d / 2 : look.radius;
   return (
@@ -152,7 +156,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : t.ink }} pack={pack} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : plainGlyph }} pack={pack} />}
       {badge ? (
         <View
           style={{
@@ -190,10 +194,10 @@ export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: n
   }
   if (uri && (uri.endsWith('_g.png') || uri.endsWith('_c.png'))) {
     // its own logo in grey (no themed icon), or a coloured icon from an icon pack: shown as it is, not tinted
-    return <Image source={{ uri }} style={{ width: size * 0.66, height: size * 0.66 }} fadeDuration={0} />;
+    return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.66, height: size * 0.66 }} fadeDuration={0} />;
   }
   if (uri) {
-    return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
+    return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
   }
   return (
     <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: size * 0.4, color, includeFontPadding: false }}>
