@@ -28,12 +28,18 @@ Read `CLAUDE.md` first. Dates are 2026 unless noted. The project itself started 
 
 - Hidden apps do not appear in search.
 - Search results sit just above the search bar.
+- (2026-12-20, not yet seen by the owner) Widget area of 4 by 4 cells; four sizes (1x1 circle, 2x1 pill, 2x2 square, 4x2 wide); which sizes each widget takes; the default six (time, weather, music, message, torch, timer).
+- (same) Hold empty space now edits the home instead of opening settings. Settings moved to the edit bar and to a button next to search in all apps, so it is reachable by tap.
+- (same) Editing: tap a widget for sizes, move, change, remove; tap a free cell to add; drag to move or swap. No automatic reflow.
+- (same) Inside a widget only sideways swipes count; up and down stay with the home.
+- (same) The time widget no longer turns into the timer; the timer has its own widget and the headline.
 
 ## open
 
 - React Native or Kotlin.
 - Which dock behaviours stay: pill opens search, hold for shortcuts, live dots.
 - More than six apps on home: folders, a second page, or something else.
+- Whether apps should also live on the widget grid (as on Nothing and Pixel) or stay in their own rows below it.
 - Several notifications from several apps.
 - Design of the edge panel.
 - The first-run flow.

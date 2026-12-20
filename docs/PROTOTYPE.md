@@ -1,8 +1,8 @@
 # the prototype
 
-`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v7.html` are frozen earlier steps and are not edited.
+`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v8.html` are frozen earlier steps and are not edited.
 
-All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux with a mouse, plus a scripted run of 31 checks made with real tap, hold and swipe events (2026-12-20, `design/test/taps.html.part`). Nobody has used it with a thumb on a phone.
+All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux with a mouse, plus a scripted run of 61 checks made with real tap, hold, swipe and drag events (2026-12-20, `design/test/taps.html.part`). Nobody has used it with a thumb on a phone.
 
 **The rule this version was built to:** nothing on screen is only for show. Every visible thing answers a tap. Holds and swipes are extra ways to do something a tap can also reach.
 
@@ -14,26 +14,27 @@ One file, plain JavaScript, in sections marked by comments: data, state (`S`), m
 
 - All state lives in the object `S`.
 - Every tappable element carries `data-act` (and often `data-v`). One click handler looks the action up in `ACT`. To add a behaviour, add an entry to `ACT` and put `data-act` on the element.
-- Each widget is a function in `WID` returning `[lit dots, grey dots, accent dots, label]`. The headline texts are in `HEAD`.
+- Widgets live in `S.wid` as `{k: kind, c: column, r: row, w: width, h: height, l: level}` on a 4 by 4 grid. `KIND` lists the sizes each kind can take, `FLD` the dot field for each kind and size, and each function in `WID` returns `{on, mid, hot, label, icon, lit, t}` for one widget. The headline texts are in `HEAD`.
+- Editing the home: `free`, `spot`, `place` and `drop` decide where a widget can go; `wsheet` and `picker` are the two edit sheets.
 - Each full page is a function in `PAGES` returning `{h: [headline, second line], b: body html, f: footer html}`.
 
 ## home screen
 
 The home is a grid, four columns wide, in the way Nothing OS and Minimaa lay theirs out, drawn in our language.
 
-From top to bottom: the headline, four widgets (each two columns by two rows, 160 by 160), eight app circles in two rows, the dock.
+From top to bottom: the headline, a widget area of 4 by 4 cells (each cell 76 by 76, gaps of 8), eight app circles in two rows, the dock.
 
 | element | tap | hold | swipe |
 |---|---|---|---|
 | headline | opens whatever it is showing: the message, the clock (timer), the music app, or the month | | |
 | small label, top right | same as the headline. only visible when something is live | | |
-| a widget | opens its full page | menu: `change widget` | |
-| the music disc | play or pause | menu: previous, next, open spotify, `change widget` | left or right: next or previous song |
+| a widget | opens its full page, or does its one action (torch, timer, play) | menu: its actions, then `edit home` | left or right: its next level (weather, day) |
+| the music disc | play or pause | menu: previous, next, open spotify, `edit home` | left or right: next or previous song |
 | app circle | opens the app | menu: app shortcuts, `change app`, `remove`, `app info` | |
 | empty slot (`+`) | opens the app list to pick an app for that slot | | |
 | dock circle | opens the app | same menu as apps | |
 | dock pill | search with the keyboard up | | |
-| empty space | | settings | up: all apps. down: messages |
+| empty space | | edit the home | up: all apps. down: messages |
 
 Ten apps are on the home: eight circles and two in the dock.
 
@@ -41,23 +42,47 @@ Hold times: 380ms on apps and widgets, 420ms on apps in the list, 520ms on empty
 
 **The headline follows what is live.** Priority: unread message, else running timer, else playing music, else the date. This can be switched off in settings, and then it always shows the date.
 
+**Up and down always belong to the home.** A swipe that starts on a widget still opens the app list or messages if it goes up or down. Inside a widget only sideways swipes count. Reason: a launcher whose widget stacks change on a vertical flick got exactly this complaint (Android Authority, Action Launcher).
+
 ## widgets
 
-Each widget is a small dot display, 15 dots wide. Dot states are the same four as before (off, grey, lit, accent). Any of the four spots can hold any widget; hold a widget and choose `change widget`.
+Four sizes: 1x1 is a circle, 2x1 a pill, 2x2 a square (music: the disc), 4x2 a wide tile. Inside every widget: the value on top (dots, or one icon), a one-line label under it in 11px mono when there is room. Dot states are the same four as before (off, grey, lit, accent).
 
-| widget | dots | label under the dots | full page |
-|---|---|---|---|
-| time | hours over minutes, 15 rows, no label. minutes over seconds while a timer runs | | clock |
-| weather | a sun | temperature and sky | weather |
-| day | dots fill as the day passes; the current dot is the accent | "% of today" | today |
-| month | one dot per day in seven columns; past lit, today accent, future grey | month, days left | month |
-| tasks | one row per task (first five): a marker and a bar; done lit, next has an accent marker | "n of m done" | today |
-| music | not dots: a round disc with tick marks, a play or pause button, an arm that follows the song, the song title | | (opens the music app from the headline or the menu) |
-| message | an envelope; an accent block when unread | sender and count | messages, or the reply sheet when there is one conversation |
+| widget | sizes | what it shows | tap | levels (swipe sideways) |
+|---|---|---|---|---|
+| time | 2x1, 2x2, 4x2 | 2x2: hours over minutes. 2x1 and 4x2: `hh:mm` in one line; 4x2 is the hero | clock page | |
+| weather | 1x1, 2x1, 2x2 | 2x2: a sun in dots, "27° clear". smaller: the temperature as a dot readout | weather page | now, high today, tomorrow |
+| day | 2x2, 4x2 | 2x2: dots fill as the time passes, the current dot is the accent. 4x2: four rows at once (year, month, week, today), only today's current dot is the accent | today page | today, week, month, year (2x2 only) |
+| month | 2x2 | one dot per day in seven columns; past lit, today accent, future grey | month page | |
+| tasks | 2x2 | one row per task (first five); done lit, next has an accent marker | today page | |
+| music | 1x1, 2x2 | 2x2: the disc (tick marks, play or pause, an arm that follows the song, the title). 1x1: play or pause | play or pause | next or previous song |
+| message | 2x1, 2x2 | 2x2: an envelope with an accent block when unread. 2x1: the unread count in accent dots and the sender | the reply sheet, or messages | |
+| torch | 1x1, 2x1 | a torch icon; the whole shape fills with the accent while it is on | on or off | |
+| timer | 1x1, 2x1 | idle: an icon (1x1) or `05:00` and "timer" (2x1). running: the time left in accent dots | idle: starts the last length (5 min by default). running: clock page | |
 
-Default set: time, weather, music, message.
+Hold a timer for 5, 10 or 25 minutes, stop, and `open clock`.
 
-Without notification access, the message widget says "tap to allow" and the disc says "access is off"; tapping either opens the permission sheet.
+Default home: time 2x2, weather 2x2, music disc 2x2, message 2x1, torch 1x1, timer 1x1. The grid is full.
+
+Without notification access, the message widget and the disc say "access is off"; tapping either opens the permission sheet.
+
+## editing the home
+
+Ways in: hold an empty spot; hold a widget and choose `edit home` (it opens with that widget's sheet); `edit` in settings.
+
+While editing:
+- The headline says "Edit home / tap or drag". The apps dim and do not respond. Swipes do nothing.
+- Every widget gets a thin ring. Every free cell shows a dotted square with `+`.
+- The dock turns into the edit bar: settings (left), `done` (middle), add a widget (right).
+- **Tap a widget:** its sheet. The sizes it can take are drawn as shapes (circle, pill, square, wide); the current one is filled; a size with no room anywhere is greyed out. Below: `move`, `change`, `remove`.
+- **Size:** keeps the top-left corner when it fits, otherwise goes to the nearest free place.
+- **Move:** the free cells turn the accent colour and the headline says "Move the weather / tap a free spot". A tap on a free cell puts the widget there. No room shows "No room / for a 2x2 there".
+- **Drag** (shortcut for move): drop on a free place, or on a widget of the same size to swap. Anything else snaps back with "No room".
+- **Change:** the picker, and the chosen widget takes this one's place.
+- **Tap a free cell, or `+` in the edit bar:** the picker. One row per widget with its sizes as shapes; sizes that fit nowhere are greyed out. The new widget goes to the tapped cell, or the nearest place it fits.
+- `done`, or Escape on a keyboard, ends editing.
+
+Nothing reflows on its own. A widget never pushes another one away; that is the part of iPhone's edit mode reviewers call chaotic.
 
 ## full pages
 
@@ -87,8 +112,8 @@ The grille is 12 by 4 dots. Top row: one accent dot per unread message. Lower ro
 ## sheets
 
 - **message:** sender, app, the messages, a reply field, `open chat`, `mark as read`. Sending removes the conversation and shows "Sent / to name" for a moment.
-- **settings** (hold empty space): theme, accent, 24 or 12 hour clock, °C or °F, headline shows what is live, messages and music, home app, hidden apps.
-- **widget picker** (hold a widget, `change widget`): the seven widgets as chips.
+- **settings** (the left button of the edit bar, or the round button next to search in all apps): edit the home, theme, accent, 24 or 12 hour clock, °C or °F, headline shows what is live, messages and music, home app, hidden apps.
+- **widget sheet** and **picker**: see editing the home.
 - **permission:** one paragraph on why notification access is needed, `not now` and `allow`. Shown only when the user touches something that needs it.
 - **home app:** "Make dotflo your home?", `later` and `make it home`.
 
@@ -98,11 +123,11 @@ No wizard. The `first run` button resets to what a new user sees: the real home,
 
 ## known gaps
 
-- No folders, no second home page.
+- No folders, no second home page. Apps cannot be dragged; they are changed through their hold menu.
 - Alarms and timers are stand-ins; the real app would hand these to the clock app or its own service.
 - The messages page is not the system notification shade. A real launcher would open the system shade on swipe down and keep this page for conversations.
 - Only five tasks fit in the tasks widget; names are on the today page.
-- The edge panel (volume, sound mode, torch) is not built.
+- The edge panel (volume, sound mode, more apps) is not built. The torch is now a widget.
 - Weather, calendar, contacts and usage numbers are invented.
 
 ## what is backed by evidence
@@ -114,13 +139,17 @@ Research means other launchers do it or Android documents it. Nothing has been t
 | most used first; search across apps, contacts, sums; auto-open on one match | research: KISS, Kvaesitso, Olauncher |
 | hide and rename apps; letter rail | research: common; Niagara |
 | read and reply on home | research: Niagara; Android mechanism checked |
-| hold an app for shortcuts; hold empty space for settings | research: Pixel launcher, Lawnchair |
+| hold an app for shortcuts | research: Pixel launcher, Lawnchair |
+| hold empty space to edit the home; a widget sheet with sizes as shapes; drag to move | research: Nothing launcher, Pixel launcher, iPhone (iOS 18 size shapes in the hold menu) |
+| a visible way to settings and editing besides holding | research: NN/g, hidden gestures are shortcuts and need a visible path |
+| four sizes, mixed on one grid; a bigger widget shows more rather than the same thing larger | research: Nothing OS, Minimaa, Android widget guidelines |
+| sideways swipe for levels, up and down kept for the home | research: Nothing (swipe inside a widget), a complaint about Action Launcher's vertical stacks |
+| torch from the home | Android: `CameraManager.setTorchMode` needs no camera permission (Android docs; Google's Ian Lake) |
 | first run without a wizard, permission asked in context | research: Olauncher, Kvaesitso, and complaints about bare or long first runs |
 | swipe on the disc for the next song | research: Paper Launcher ships it |
 | a full page behind each display | reasoning: a tap that did nothing was the main complaint about the previous version; pages in the home's style are what Paper does |
-| widgets as a grid of 2 by 2 dot displays with apps below | owner's decision (2026-12-20), after Nothing OS and Minimaa |
-| which four widgets are the default, and that any spot can hold any widget | an agent's choice; not confirmed |
-| timer shown in the time display | an agent's addition; not researched |
+| widgets on a grid with apps below | owner's decision (2026-12-20), after Nothing OS and Minimaa |
+| the 4 by 4 widget area, the default six widgets, which sizes each kind takes, the day rows, torch and timer as widgets | an agent's choice; not confirmed |
 | the three dock behaviours | an agent's proposals; not yet accepted or rejected one by one |
 
 ## how to check a change
@@ -133,6 +162,6 @@ google-chrome-stable --headless=new --disable-gpu --hide-scrollbars --window-siz
   --virtual-time-budget=4000 --screenshot=/tmp/out.png file:///tmp/t.html
 ```
 
-The page exposes `window.T`: `T.S` (state), `T.set({...})` changes state and redraws, `T.open(show, withKeyboard)`, `T.page(name)`, `T.settings()`, `T.note(i)`, `T.prime()`, `T.hold('whatsapp')`, `T.menuTile(i)`, `T.pickWidget(i)`, `T.newMsg()`, `T.firstRun()`, and `T.p` is the phone element (toggle the `dark` class).
+The page exposes `window.T`: `T.S` (state), `T.set({...})` changes state and redraws, `T.open(show, withKeyboard)`, `T.page(name)`, `T.settings()`, `T.note(i)`, `T.prime()`, `T.hold('whatsapp')`, `T.menuTile(i)`, `T.edit(i)`, `T.done()`, `T.wsheet(i)`, `T.picker({c, r})`, `T.home()` (redraw after changing `S.wid`), `T.newMsg()`, `T.firstRun()`, and `T.p` is the phone element (toggle the `dark` class).
 
 To test behaviour, dispatch real `pointerdown`, `pointerup` and `click` events on elements and assert on `T.S`.

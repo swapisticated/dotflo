@@ -23,7 +23,7 @@ It is a normal launcher in how you use it: apps, a dock, search, an app list, lo
 
 **What makes it different from other launchers** (see research): widgets that are small dot-matrix displays, a two-line headline that says what is live right now, and reading and replying to a message from the home screen.
 
-**Home structure (owner's decision, 2026-12-20):** a proper grid home like Nothing OS and Minimaa: a headline, four 2 by 2 widgets, eight apps, a dock. The earlier single large dot field was dropped as the home.
+**Home structure (owner's decision, 2026-12-20):** a proper grid home like Nothing OS and Minimaa: a headline, a widget area, eight apps, a dock. The earlier single large dot field was dropped as the home. The widget area is a 4 by 4 grid with four sizes and an edit mode (built 2026-12-20, not yet confirmed by the owner; see `docs/PROTOTYPE.md`).
 
 ## 2. Where the project is right now
 
@@ -99,7 +99,7 @@ These are not decided. Do not pick one silently; raise it.
 
 - React Native (current repo) or native Kotlin. Hosting other apps' widgets is the feature that would force Kotlin. It is parked for after version 1.
 - Which of the three dock ideas stay: pill opens search with keyboard, hold on dock circles for shortcuts, live dots in the pill.
-- The default four widgets (time, weather, music, message) and "any spot can hold any widget" are an agent's choice, not confirmed. No folders, no second home page.
+- The 4 by 4 widget grid, the four sizes, the default six widgets and the edit mode are an agent's build, not confirmed. No folders, no second home page.
 - Several notifications are shown as conversations on a messages page; whether that is the right model is not confirmed.
 - The edge panel (volume slider and a handle with apps and actions growing from the screen edge): wanted, not built.
 - First run is now the real home with empty slots, built from research (see the research file), not yet confirmed by the owner.

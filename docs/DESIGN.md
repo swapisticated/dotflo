@@ -51,14 +51,29 @@ Selected state is shown by inversion: ink background, bg-coloured content. Not b
 - Circles for anything you press that launches or toggles: app buttons 60px, dock buttons 54px.
 - Pills for wide controls: height 54px, radius 27px.
 - Large rounded containers: tray radius 38px, sheets radius 34px on the top corners.
-- Thin 1px lines, often dotted, in `--mut` for secondary outlines (dock circles, empty slots).
+- Thin 1px lines, often dotted, in `--mut` for secondary outlines (dock circles, empty slots, free cells while editing).
+- While editing, widgets get a 1px ring 3px outside their edge (ink at 28%); the selected one a 2px accent ring.
 - No drop shadows on the home screen.
 
 ## dot displays
 
 Dots are the main graphic. Since 2026-12-20 the home uses several small dot displays (widgets) instead of one large field.
 
-- A widget is 160 by 160 with a 36px radius, in `--sf`. Inside: a grid 15 dots wide at a 9.6px pitch. The time widget uses 15 rows; the others use 12 rows and a one-line label in 11px mono under the dots.
+- Widgets sit on a 4 by 4 grid of 76px cells with 8px gaps. Four sizes, each with its own shape:
+
+| size | px | shape | used for |
+|---|---|---|---|
+| 1x1 | 76 by 76 | circle | one action or one number: torch, timer, play, temperature |
+| 2x1 | 160 by 76 | pill, radius 38 | a short readout and a label: time, temperature, unread count, timer |
+| 2x2 | 160 by 160 | square, radius 36 (music: a disc) | a dot picture and a label |
+| 4x2 | 328 by 160 | wide, radius 36 | the hero: the clock in one line, or the four progress rows |
+
+- All in `--sf`. Inside: the value on top (a dot field or one icon), then at most one line of 11px mono label at the bottom left. Never an instruction inside a widget.
+- A dot field is drawn at a 9.6px pitch and scaled to the size of the widget, so small widgets get finer dots. 2x2 fields are 15 dots wide (15 rows for the time, 12 plus a label for the rest).
+- A bigger widget shows more, not the same thing larger: the time goes from two lines to one; the day goes from one field to four rows.
+- Short readouts (time, temperature, counts) are dots. Anything longer is mono text.
+- An action that is on fills its whole shape with the accent (the torch). A running timer and an unread count are accent dots.
+- Levels: a widget with more than one view shows tiny dots on its right edge, the current one lit. A sideways swipe moves between them.
 - Four dot states:
 
 | state | radius | colour | meaning |
@@ -69,7 +84,7 @@ Dots are the main graphic. Since 2026-12-20 the home uses several small dot disp
 | hot | 3.3 | `--acc` | now |
 
 - Dots change with a 0.35s transition and a small random delay per dot (0 to 180ms), so a change ripples.
-- Digits use a classic 5 by 7 pixel font.
+- Digits and the signs `: ° % /` use a classic 5 by 7 pixel font.
 - The music widget is the exception: a round disc with tick marks and an arm, not a dot grid. A circle among rounded squares is deliberate.
 - The earlier single 27 by 18 field is kept in `design/braun-v7.html`.
 
@@ -80,7 +95,7 @@ Designed on a 360 by 800 frame, on a four-column grid with 16px side margins and
 | y | element |
 |---|---|
 | 58 | headline, left aligned at x 20. top right: a small mono label and a tiny accent square, only when something is live |
-| 146 | four widgets, two per row, 160 by 160 each |
+| 146 | the widget area, 328 by 328: 4 by 4 cells of 76 with 8px gaps |
 | 482 | eight app circles (60px) in two rows of four |
 | bottom 30 | dock: circle, dot pill (136 by 54), circle |
 
@@ -99,6 +114,12 @@ The strip between the apps and the dock is intentionally empty.
 - **Search bar:** floats over the list at the bottom. Glass: background is `--bg` at 45% opacity, 14px blur, 1px border of `--ink` at 24%. The list scrolls behind it.
 - **Sheets** (settings, message): slide up from the bottom in `--sf`, cover about half the screen so the home stays visible above.
 - **Menus:** a stack of small pills that rise from the thing you held. App shortcuts are filled pills; management actions (change, remove, app info) are outlined pills.
+
+## gestures
+
+- A tap reaches everything. Holds and swipes are shortcuts for things a tap can also reach.
+- Up and down belong to the home everywhere on it: up opens all apps, down opens messages. Inside a widget only sideways swipes count.
+- Hold: an app or a widget gives its menu; empty space edits the home.
 
 ## references
 
