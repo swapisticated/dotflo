@@ -1,97 +1,275 @@
 package com.dotflo
 
+import android.app.Activity
+import android.app.role.RoleManager
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
-import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
-import android.util.Base64
-import java.io.ByteArrayOutputStream
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Process
+import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.Settings
 import com.facebook.react.bridge.*
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
 
-class AppListModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+/**
+ * Everything dotflo needs from the system that is not notifications: the app list,
+ * icons, launching, shortcuts, the home role, contacts and the clipboard.
+ * Icons are never sent over the bridge: they are drawn to small files and loaded by path.
+ */
+class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBaseJavaModule(ctx) {
 
-    override fun getName(): String {
-        return "AppListModule"
+    private val io = Executors.newSingleThreadExecutor()
+    private val pm get() = ctx.packageManager
+
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            if (ctx.hasActiveReactInstance()) {
+                ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                    .emit("packagesChanged", null)
+            }
+        }
+    }
+
+    override fun getName() = "AppListModule"
+
+    override fun initialize() {
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        ctx.registerReceiver(packageReceiver, f)
+    }
+
+    override fun invalidate() {
+        runCatching { ctx.unregisterReceiver(packageReceiver) }
+        super.invalidate()
     }
 
     @ReactMethod
-    fun getInstalledApps(promise: Promise) {
-        try {
-            val packageManager = reactApplicationContext.packageManager
-            val intent = Intent(Intent.ACTION_MAIN, null)
-            intent.addCategory(Intent.CATEGORY_LAUNCHER)
-            
-            val resolveInfoList: List<ResolveInfo> = packageManager.queryIntentActivities(intent, 0)
-            val apps = WritableNativeArray()
-
-            for (resolveInfo in resolveInfoList) {
-                val appInfo = WritableNativeMap()
-                val applicationInfo = resolveInfo.activityInfo.applicationInfo
-                
-                appInfo.putString("name", packageManager.getApplicationLabel(applicationInfo).toString())
-                appInfo.putString("packageName", applicationInfo.packageName)
-                appInfo.putString("className", resolveInfo.activityInfo.name)
-                
-                // Get app icon as base64
-                try {
-                    val icon = packageManager.getApplicationIcon(applicationInfo)
-                    val iconBase64 = drawableToBase64(icon)
-                    appInfo.putString("icon", iconBase64)
-                } catch (e: Exception) {
-                    appInfo.putString("icon", "")
+    fun getApps(promise: Promise) {
+        io.execute {
+            try {
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val out = Arguments.createArray()
+                val seen = HashSet<String>()
+                for (ri in pm.queryIntentActivities(intent, 0)) {
+                    val ai = ri.activityInfo
+                    if (ai.packageName == ctx.packageName || !seen.add(ai.packageName)) continue
+                    out.pushMap(Arguments.createMap().apply {
+                        putString("name", ri.loadLabel(pm).toString())
+                        putString("packageName", ai.packageName)
+                        putString("className", ai.name)
+                        putDouble("updated", runCatching { pm.getPackageInfo(ai.packageName, 0).lastUpdateTime.toDouble() }.getOrDefault(0.0))
+                        putBoolean("system", (ai.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
+                    })
                 }
-                
-                apps.pushMap(appInfo)
+                promise.resolve(out)
+            } catch (e: Exception) {
+                promise.reject("apps", e.message, e)
             }
-            
-            promise.resolve(apps)
-        } catch (e: Exception) {
-            promise.reject("ERROR", e.message)
+        }
+    }
+
+    /** Path of a one-colour mask of the app's themed icon, or null if the app has none. */
+    @ReactMethod
+    fun getIcon(pkg: String, updated: Double, promise: Promise) {
+        io.execute {
+            try {
+                val dir = File(ctx.cacheDir, "icons").apply { mkdirs() }
+                val f = File(dir, "${pkg}_${updated.toLong()}.png")
+                val none = File(dir, "${pkg}_${updated.toLong()}.none")
+                if (f.exists()) return@execute promise.resolve("file://${f.absolutePath}")
+                if (none.exists()) return@execute promise.resolve(null)
+                val mono = if (Build.VERSION.SDK_INT >= 33) {
+                    (pm.getApplicationIcon(pkg) as? AdaptiveIconDrawable)?.monochrome
+                } else null
+                if (mono == null) {
+                    none.createNewFile()
+                    return@execute promise.resolve(null)
+                }
+                // the adaptive layer is 108dp and only the middle 72dp is shown
+                val full = 324
+                val big = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888)
+                mono.setBounds(0, 0, full, full)
+                mono.draw(Canvas(big))
+                val crop = Bitmap.createBitmap(big, full / 6, full / 6, full * 2 / 3, full * 2 / 3)
+                FileOutputStream(f).use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                promise.resolve("file://${f.absolutePath}")
+            } catch (e: Exception) {
+                promise.resolve(null)
+            }
         }
     }
 
     @ReactMethod
-    fun launchApp(packageName: String, className: String, promise: Promise) {
+    fun launchApp(pkg: String, cls: String, promise: Promise) {
         try {
-            val intent = Intent()
-            intent.setClassName(packageName, className)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            reactApplicationContext.startActivity(intent)
+            val i = Intent().setClassName(pkg, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
             promise.resolve(true)
         } catch (e: Exception) {
-            promise.reject("ERROR", e.message)
+            promise.reject("launch", e.message, e)
         }
     }
 
-    private fun drawableToBase64(drawable: Drawable): String {
-        try {
-            val bitmap = if (drawable is BitmapDrawable && drawable.bitmap != null) {
-                drawable.bitmap
-            } else {
-                // Handle vector drawables and other types
-                val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
-                val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
-                
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
-                drawable.setBounds(0, 0, width, height)
-                drawable.draw(canvas)
-                bitmap
+    @ReactMethod
+    fun openAppInfo(pkg: String) {
+        val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(i) }
+    }
+
+    @ReactMethod
+    fun uninstall(pkg: String) {
+        val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(i) }
+    }
+
+    /** The app the system would use for "dialer" or "camera", so the dock can start with them. */
+    @ReactMethod
+    fun defaultApp(kind: String, promise: Promise) {
+        val i = when (kind) {
+            "phone" -> Intent(Intent.ACTION_DIAL)
+            "camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+            else -> return promise.resolve(null)
+        }
+        val ri = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
+        if (ri == null || ri.activityInfo.packageName == "android") return promise.resolve(null)
+        promise.resolve(ri.activityInfo.packageName)
+    }
+
+    // ---- home role ----
+    @ReactMethod
+    fun isDefaultHome(promise: Promise) {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val ri = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)
+        promise.resolve(ri?.activityInfo?.packageName == ctx.packageName)
+    }
+
+    @ReactMethod
+    fun requestDefaultHome() {
+        val a = ctx.currentActivity ?: return
+        val i = if (Build.VERSION.SDK_INT >= 29) {
+            val rm = ctx.getSystemService(RoleManager::class.java)
+            if (rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME))
+                rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
+            else Intent(Settings.ACTION_HOME_SETTINGS)
+        } else Intent(Settings.ACTION_HOME_SETTINGS)
+        runCatching { a.startActivityForResult(i, 4711) }
+    }
+
+    // ---- shortcuts (work only while dotflo is the default home app) ----
+    @ReactMethod
+    fun getShortcuts(pkg: String, promise: Promise) {
+        io.execute {
+            try {
+                val la = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+                val q = LauncherApps.ShortcutQuery().setPackage(pkg).setQueryFlags(
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+                )
+                val out = Arguments.createArray()
+                la.getShortcuts(q, Process.myUserHandle())?.filter { it.isEnabled }?.take(4)?.forEach {
+                    out.pushMap(Arguments.createMap().apply {
+                        putString("id", it.id)
+                        putString("label", (it.shortLabel ?: it.id).toString())
+                    })
+                }
+                promise.resolve(out)
+            } catch (e: Exception) {
+                promise.resolve(Arguments.createArray())
             }
-            
-            // Resize to standard size to reduce data
-            val resizedBitmap = Bitmap.createScaledBitmap(bitmap, 48, 48, true)
-            
-            val byteArrayOutputStream = ByteArrayOutputStream()
-            resizedBitmap.compress(Bitmap.CompressFormat.PNG, 90, byteArrayOutputStream)
-            val byteArray = byteArrayOutputStream.toByteArray()
-            
-            return Base64.encodeToString(byteArray, Base64.NO_WRAP)
-        } catch (e: Exception) {
-            return ""
         }
     }
+
+    @ReactMethod
+    fun startShortcut(pkg: String, id: String) {
+        runCatching {
+            val la = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            la.startShortcut(pkg, id, null, null, Process.myUserHandle())
+        }
+    }
+
+    // ---- people ----
+    @ReactMethod
+    fun searchContacts(query: String, promise: Promise) {
+        io.execute {
+            val out = Arguments.createArray()
+            try {
+                if (ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED)
+                    return@execute promise.resolve(out)
+                val c = ctx.contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                    ),
+                    "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+                    arrayOf("%$query%"),
+                    "${ContactsContract.CommonDataKinds.Phone.TIMES_CONTACTED} DESC"
+                )
+                val seen = HashSet<String>()
+                c?.use {
+                    while (it.moveToNext() && out.size() < 4) {
+                        val n = it.getString(0) ?: continue
+                        if (!seen.add(n)) continue
+                        out.pushMap(Arguments.createMap().apply {
+                            putString("name", n)
+                            putString("number", it.getString(1) ?: "")
+                        })
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            promise.resolve(out)
+        }
+    }
+
+    @ReactMethod
+    fun dial(number: String) {
+        val i = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(i) }
+    }
+
+    // ---- small things ----
+    @ReactMethod
+    fun copy(text: String) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("dotflo", text))
+    }
+
+    @ReactMethod
+    fun openNotificationAccessSettings() {
+        val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(i) }
+    }
+
+    @ReactMethod
+    fun hasNotificationAccess(promise: Promise) {
+        val names = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: ""
+        promise.resolve(names.split(":").any { it.startsWith(ctx.packageName + "/") })
+    }
+
+    @ReactMethod
+    fun addListener(eventName: String) {}
+
+    @ReactMethod
+    fun removeListeners(count: Int) {}
 }

@@ -1,0 +1,390 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
+import { AppButton, Head, Ic, useLayout, useTheme } from './kit';
+import { MONO } from '../lib/theme';
+import { allApps, mostUsed, nameOf, search, type AppInfo, type Hit } from '../lib/search';
+import { Sys, askContacts } from '../lib/native';
+import { okName } from '../lib/store';
+import { clr } from '../lib/timer';
+import { Pop } from './Pop';
+
+type Cell = { key: string; label: string; app?: AppInfo; glyph?: string; top?: boolean; dim?: boolean; badge?: boolean; hit?: Hit; onPress: (e: GestureResponderEvent) => void; onLong?: () => void };
+type Item = { t: 'sec'; text: string } | { t: 'cells'; cells: Cell[]; all?: boolean } | { t: 'btn'; text: string; onPress: () => void };
+
+export type DrawerProps = {
+  open: boolean;
+  typing: boolean;
+  pick: boolean;
+  rename: AppInfo | null;
+  apps: AppInfo[];
+  hidden: string[];
+  names: Record<string, string>;
+  use: Record<string, number>;
+  people: boolean;
+  kb: number;
+  unreadPkg: (a: AppInfo) => boolean;
+  onClose: () => void;
+  onOpenApp: (a: AppInfo, e: GestureResponderEvent) => void;
+  onPick: (a: AppInfo) => void;
+  onRenameDone: (a: AppInfo, name: string | null) => void;
+  onRenameStart: (a: AppInfo) => void;
+  onHide: (a: AppInfo) => void;
+  onUnhide: (pkg: string) => void;
+  onSum: (detail: string, value: string) => void;
+  onCall: (number: string) => void;
+};
+
+const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+export function Drawer(p: DrawerProps) {
+  const t = useTheme();
+  const { s, h, top, bottom, dy } = useLayout();
+  const ROW = 104 * s;
+  const [q, setQ] = useState('');
+  const [showHid, setShowHid] = useState(false);
+  const [menu, setMenu] = useState<AppInfo | null>(null);
+  const [warn, setWarn] = useState('');
+  const [contacts, setContacts] = useState<{ name: string; number: string }[]>([]);
+  const input = useRef<TextInput>(null);
+  const list = useRef<FlatList<Item>>(null);
+  const scrollY = useRef(0);
+  const slide = useRef(new Animated.Value(0)).current;
+  const auto = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const hid = useMemo(() => new Set(p.hidden), [p.hidden]);
+  const ctx = useMemo(() => ({ apps: p.apps, hidden: hid, names: p.names, use: p.use }), [p.apps, hid, p.names, p.use]);
+  const query = p.rename ? '' : q;
+  const hits = useMemo(() => (p.rename ? [] : search(query, ctx, contacts)), [p.rename, query, ctx, contacts]);
+
+  useEffect(() => {
+    Animated.timing(slide, { toValue: p.open ? 1 : 0, duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
+    if (p.open && p.typing) {
+      setTimeout(() => input.current?.focus(), 120);
+    }
+    if (!p.open) {
+      input.current?.blur();
+      setQ('');
+      setShowHid(false);
+      setMenu(null);
+      setWarn('');
+      clr(auto.current);
+    }
+  }, [p.open, p.typing, slide]);
+
+  useEffect(() => {
+    if (p.rename) {
+      setQ('');
+      setTimeout(() => input.current?.focus(), 120);
+    }
+  }, [p.rename]);
+
+  // people, only once the user has allowed contacts
+  useEffect(() => {
+    let live = true;
+    if (!p.people || query.trim().length < 1) {
+      setContacts([]);
+      return;
+    }
+    Sys.searchContacts(query.trim()).then(r => live && setContacts(r ?? []));
+    return () => {
+      live = false;
+    };
+  }, [p.people, query]);
+
+  // one match left after two letters: open it by itself
+  useEffect(() => {
+    clr(auto.current);
+    const only = hits.length === 1 && hits[0].kind === 'app' ? hits[0] : null;
+    if (p.open && !p.pick && !p.rename && query.trim().length > 1 && only && only.kind === 'app') {
+      auto.current = setTimeout(() => p.onOpenApp(only.app, undefined as unknown as GestureResponderEvent), 450);
+    }
+    return () => clr(auto.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hits, p.open, p.pick, p.rename, query]);
+
+  const cellOfApp = useCallback(
+    (a: AppInfo, extra: Partial<Cell> = {}): Cell => ({
+      key: a.packageName,
+      label: nameOf(a, p.names),
+      app: a,
+      badge: p.unreadPkg(a),
+      onPress: e => (p.pick ? p.onPick(a) : p.onOpenApp(a, e)),
+      onLong: () => !p.pick && setMenu(a),
+      ...extra,
+    }),
+    [p],
+  );
+
+  const items: Item[] = useMemo(() => {
+    const out: Item[] = [];
+    if (p.rename) {
+      out.push({ t: 'cells', cells: [cellOfApp(p.rename, { onPress: () => {}, onLong: undefined })] });
+      return out;
+    }
+    if (query.trim()) {
+      const cells = hits.map((x, i): Cell => {
+        if (x.kind === 'app') {
+          return cellOfApp(x.app, { top: i === 0 });
+        }
+        if (x.kind === 'sum') {
+          return { key: 'sum', label: x.label, glyph: '=', top: i === 0, onPress: () => p.onSum(x.detail, x.label.slice(2)) };
+        }
+        return { key: 'p' + x.number, label: x.label, glyph: x.label[0], top: i === 0, onPress: () => p.onCall(x.number) };
+      });
+      return chunk(cells, 4).map(c => ({ t: 'cells', cells: c }) as Item);
+    }
+    const top4 = mostUsed(ctx);
+    const rest = allApps(ctx);
+    if (top4.length) {
+      out.push({ t: 'sec', text: 'most used' });
+      chunk(top4.map(a => cellOfApp(a, { key: 'u' + a.packageName })), 4).forEach(c => out.push({ t: 'cells', cells: c }));
+    }
+    out.push({ t: 'sec', text: 'all' });
+    chunk(rest.map(a => cellOfApp(a)), 4).forEach(c => out.push({ t: 'cells', cells: c, all: true }));
+    if (hid.size) {
+      out.push({ t: 'btn', text: showHid ? 'hide them again' : 'hidden · ' + hid.size, onPress: () => setShowHid(v => !v) });
+      if (showHid) {
+        const hv = p.apps.filter(a => hid.has(a.packageName)).map((a): Cell => ({ key: 'h' + a.packageName, label: nameOf(a, p.names), app: a, dim: true, onPress: () => p.onUnhide(a.packageName) }));
+        chunk(hv, 4).forEach(c => out.push({ t: 'cells', cells: c }));
+      }
+    }
+    return out;
+  }, [p, query, hits, ctx, hid, showHid, cellOfApp]);
+
+  const letters = useMemo(() => {
+    if (query.trim() || p.rename) {
+      return [] as { l: string; row: number }[];
+    }
+    const seen = new Map<string, number>();
+    items.forEach((it, i) => {
+      if (it.t === 'cells' && it.all) {
+        it.cells.forEach(c => {
+          const l = c.label[0]?.toUpperCase() ?? '#';
+          if (!seen.has(l)) {
+            seen.set(l, i);
+          }
+        });
+      }
+    });
+    return [...seen].map(([l, row]) => ({ l, row }));
+  }, [items, query, p.rename]);
+
+  const [jump, setJump] = useState('');
+  const rail = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: e => scrub(e.nativeEvent.locationY),
+      onPanResponderMove: e => scrub(e.nativeEvent.locationY),
+      onPanResponderRelease: () => setJump(''),
+    }),
+  ).current;
+  const railState = useRef({ letters, ROW, hh: 1 });
+  railState.current = { letters, ROW, hh: Math.max(1, h - dy - 150 * s - 104 * s) };
+  function scrub(y: number) {
+    const { letters: L, ROW: R, hh } = railState.current;
+    if (!L.length) {
+      return;
+    }
+    const i = Math.max(0, Math.min(L.length - 1, Math.floor((y / hh) * L.length)));
+    setJump(L[i].l);
+    list.current?.scrollToOffset({ offset: Math.max(0, L[i].row * R - 8), animated: false });
+  }
+
+  // pull down at the top of the list closes it
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => scrollRef.current <= 0 && g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderRelease: (_, g) => g.dy > 80 && closeRef.current(),
+    }),
+  ).current;
+  const scrollRef = scrollY;
+  const closeRef = useRef(p.onClose);
+  closeRef.current = p.onClose;
+
+  const submit = () => {
+    if (p.rename) {
+      const v = q.trim().toLowerCase();
+      if (v && !okName(v)) {
+        setWarn('letters and numbers, up to 20');
+        return;
+      }
+      p.onRenameDone(p.rename, v || null);
+      setQ('');
+      return;
+    }
+    const x = hits[0];
+    if (!x) {
+      return;
+    }
+    if (x.kind === 'app') {
+      p.onOpenApp(x.app, undefined as unknown as GestureResponderEvent);
+    } else if (x.kind === 'sum') {
+      p.onSum(x.detail, x.label.slice(2));
+    } else {
+      p.onCall(x.number);
+    }
+  };
+
+  const title = p.rename ? 'Rename' : p.pick ? 'Pick an app' : query.trim() ? 'Search' : 'All apps';
+  const sub = warn || (p.rename ? q.trim() || 'type a new name' : query.trim() ? hits[0]?.label ?? 'nothing found' : p.pick ? 'for this spot' : `${allApps(ctx).length} installed`);
+  const barBottom = p.kb > 0 ? p.kb + 10 * s : Math.max(30 * s, bottom + 14 * s);
+  const cw = (360 * s - 36 * s) / 4;
+  const searching = !!query.trim() || !!p.rename;
+  const showPeopleHint = p.open && !p.people && query.trim().length > 0 && !p.rename;
+
+  return (
+    <Animated.View
+      {...pan.panHandlers}
+      pointerEvents={p.open ? 'auto' : 'none'}
+      accessibilityElementsHidden={!p.open}
+      importantForAccessibility={p.open ? 'auto' : 'no-hide-descendants'}
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+        zIndex: 2,
+        backgroundColor: t.bg,
+        paddingTop: Math.max(dy + 58 * s, top + 20 * s),
+        paddingHorizontal: 18 * s,
+        transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
+      }}>
+      <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: 2 * s }} />
+      <FlatList
+        ref={list}
+        data={items}
+        keyExtractor={(it, i) => (it.t === 'cells' ? it.cells.map(c => c.key).join('|') : it.t + i)}
+        getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
+        onScroll={e => (scrollY.current = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={32}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={10}
+        windowSize={7}
+        contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
+        renderItem={({ item }) => {
+          if (item.t === 'sec') {
+            return (
+              <View style={{ height: ROW, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
+                <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>{item.text}</Text>
+              </View>
+            );
+          }
+          if (item.t === 'btn') {
+            return (
+              <View style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}>
+                <Pressable onPress={item.onPress} accessibilityRole="button" style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
+                  <Text style={{ color: t.ink, fontSize: 13 }}>{item.text}</Text>
+                </Pressable>
+              </View>
+            );
+          }
+          return (
+            <View style={{ height: ROW, flexDirection: 'row' }}>
+              {item.cells.map(c => (
+                <Pressable
+                  key={c.key}
+                  onPress={c.onPress}
+                  onLongPress={c.onLong}
+                  delayLongPress={420}
+                  accessibilityRole="button"
+                  accessibilityLabel={c.label}
+                  style={{ width: cw, alignItems: 'center', gap: 7 * s, opacity: c.dim ? 0.45 : 1 }}>
+                  <AppButton app={c.app} label={c.label} invert={c.top} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420}>
+                    {c.glyph ? <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: 24 * s, color: t.ink }}>{c.glyph}</Text> : undefined}
+                  </AppButton>
+                  <Text numberOfLines={1} style={{ fontSize: 12, color: t.lab, maxWidth: cw - 4 }}>
+                    {c.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          );
+        }}
+        ListFooterComponent={
+          showPeopleHint ? (
+            <Pressable
+              onPress={async () => {
+                if (await askContacts()) {
+                  p.onClose();
+                }
+              }}
+              style={{ alignSelf: 'center', marginTop: 8 }}>
+              <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>allow contacts to find people</Text>
+            </Pressable>
+          ) : null
+        }
+      />
+      {letters.length > 0 && p.kb === 0 ? (
+        <View
+          {...rail.panHandlers}
+          accessibilityLabel="jump to letter"
+          style={{ position: 'absolute', right: 2, top: dy + 150 * s, bottom: 104 * s, width: 22 * s, justifyContent: 'space-between', alignItems: 'center' }}>
+          {letters.map(l => (
+            <Text key={l.l} pointerEvents="none" style={{ fontFamily: MONO, fontSize: 10, color: t.lab }}>
+              {l.l}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {jump ? (
+        <View pointerEvents="none" style={{ position: 'absolute', right: 40 * s, top: '40%', width: 64 * s, height: 64 * s, borderRadius: 32 * s, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: t.bg, fontWeight: '700', fontSize: 28 * s }}>{jump}</Text>
+        </View>
+      ) : null}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 18 * s, right: 18 * s, bottom: barBottom, flexDirection: 'row', gap: 10 * s }}>
+        <View
+          style={{
+            flex: 1,
+            height: 54 * s,
+            borderRadius: 27 * s,
+            backgroundColor: t.bg + 'd9',
+            borderWidth: 1,
+            borderColor: t.ink + '3d',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10 * s,
+            paddingHorizontal: 20 * s,
+          }}>
+          <Ic name="search" size={22 * s} />
+          <TextInput
+            ref={input}
+            value={q}
+            onChangeText={v => {
+              setQ(v);
+              setWarn('');
+            }}
+            onSubmitEditing={submit}
+            blurOnSubmit={false}
+            placeholder={p.rename ? 'new name' : 'apps, people, maths'}
+            placeholderTextColor={t.lab}
+            accessibilityLabel="search apps"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            returnKeyType={p.rename ? 'done' : 'go'}
+            selectionColor={t.acc}
+            style={{ flex: 1, minWidth: 0, fontSize: 17, color: t.ink, padding: 0 }}
+          />
+        </View>
+        <AppButton size={54} label="close" flat onPress={p.onClose}>
+          <Ic name="close" size={22 * s} />
+        </AppButton>
+      </View>
+      {menu ? (
+        <Pop
+          side="center"
+          bottom={barBottom + 70 * s}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: `rename ${nameOf(menu, p.names)}`, outline: true, onPress: () => (p.onRenameStart(menu), setMenu(null)) },
+            { label: `hide ${nameOf(menu, p.names)}`, outline: true, onPress: () => (p.onHide(menu), setMenu(null)) },
+          ]}
+        />
+      ) : null}
+    </Animated.View>
+  );
+}

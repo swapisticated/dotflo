@@ -5,7 +5,8 @@ This file is the entry point for any person or agent working on this repo. Read 
 - `docs/DESIGN.md`: the design language, with exact values
 - `docs/PROTOTYPE.md`: what the current prototype does, interaction by interaction
 - `docs/DECISIONS.md`: what was decided, what was rejected and why, what is still open
-- `docs/features-research.md`: research on other launchers, Android limits, marketing
+- `docs/features-research.md`: research on other launchers, Android limits, marketing, and what a real user still needs
+- `docs/PROTOTYPE-app.md`: the older prototype the app was ported from
 
 ## 1. What dotflo is
 
@@ -31,13 +32,13 @@ It is a normal launcher in how you use it: apps, a dock, search, an app list, lo
 |---|---|
 | Design | Settled in direction, not final. Lives in `design/braun.html` |
 | Prototype | A single HTML file, runs in a browser, all data is fake |
-| Android app | A React Native 0.81 skeleton from September 2025: app list, search, 5 favourites. It contains none of the prototype's design |
+| Android app | React Native 0.81 with Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. It does not yet have the newer design in `design/braun.html` (widget grid, edit mode, live pill) |
 | Play Store | Not published |
 | Users | None |
 
 The release build of the old app compiles (checked 2026-12-20 with JDK 17, Android SDK 36, NDK 27.1). It has not been run on a phone since 2025.
 
-**We are prototyping in HTML first.** Features and design are tried in `design/braun.html` before any app code is written. Do not start building app screens from the prototype unless the owner asks for it.
+**Prototype first, then the app.** Features and design are tried in `design/braun.html` first. Since 2026-12-20 the owner wants the app built: the finished parts of the prototype (widget grid, edit mode, live pill) are being brought into the React Native app one at a time. Work on a branch from `main` and open a pull request; two people edit these files.
 
 ## 3. The rules that decide everything
 

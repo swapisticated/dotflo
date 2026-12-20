@@ -1,0 +1,11 @@
+{
+  "name": "dotflo-design",
+  "private": true,
+  "description": "browser tests for the html prototype; kept apart from the react native app",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

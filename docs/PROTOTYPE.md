@@ -1,6 +1,6 @@
 # the prototype
 
-`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v9.html` are frozen earlier steps and are not edited.
+`design/braun.html` is the current prototype. The React Native app does not have this design yet: it was ported from `design/braun-app.html` (described in `docs/PROTOTYPE-app.md`), and its first-run flow is prototyped in `design/setup.html`. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v9.html` are frozen earlier steps and are not edited.
 
 All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux with a mouse, plus a scripted run of 80 checks made with real tap, hold, swipe and drag events (2026-12-20, `design/test/taps.html.part`). Nobody has used it with a thumb on a phone.
 

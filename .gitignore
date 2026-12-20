@@ -76,3 +76,9 @@ yarn-error.log
 
 # reference images from other people, not ours to publish
 refs/
+
+# playwright
+test-results/
+playwright-report/
+dist/
+build.log

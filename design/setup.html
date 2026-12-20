@@ -1,0 +1,1252 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0d0d0d" />
+  <meta name="color-scheme" content="dark" />
+  <title>dotflo setup</title>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=JetBrains+Mono&display=swap"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    body {
+      background: #161616;
+      color: #eeece7;
+      font:
+        15px/1.5 "Helvetica Neue",
+        Inter,
+        "Nimbus Sans",
+        Arial,
+        sans-serif;
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 360px 340px;
+      gap: 64px;
+      justify-content: center;
+      align-items: center;
+    }
+    /* dark only. two tones and one accent */
+    .p {
+      --bg: #0d0d0d;
+      --sf: #1b1b1a;
+      --tray: #222221;
+      --ink: #eeece7;
+      --mut: #6f6d68;
+      --lab: #a3a19b;
+      --mid: #6f6d68;
+      --dot: #2b2b29;
+      --acc: #ff5a1f;
+      position: relative;
+      width: 360px;
+      height: 800px;
+      border-radius: 40px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      user-select: none;
+      touch-action: manipulation;
+      outline: 9px solid #000;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--acc);
+      outline-offset: 3px;
+    }
+    .ic {
+      width: 26px;
+      height: 26px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    h2 {
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -1.2px;
+    }
+    h2 span {
+      display: block;
+      color: var(--mut);
+    }
+    .tag,
+    .bk,
+    .nt,
+    .why b,
+    .pri b,
+    .rc b {
+      font:
+        11px "JetBrains Mono",
+        ui-monospace,
+        Menlo,
+        monospace;
+    }
+    .hd {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 58px;
+      transition: opacity 0.2s;
+    }
+    .tag {
+      position: absolute;
+      right: 20px;
+      top: 64px;
+      color: var(--lab);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tag i {
+      width: 7px;
+      height: 7px;
+      background: var(--acc);
+    }
+    .bk {
+      position: absolute;
+      left: 20px;
+      top: 26px;
+      color: var(--lab);
+      padding: 6px 0;
+    }
+    .bk[hidden] {
+      display: none;
+    }
+    /* the dot field: same grid and four states as the prototype */
+    .fld {
+      position: absolute;
+      left: 18px;
+      top: 146px;
+      width: 324px;
+      height: 216px;
+    }
+    .fld circle {
+      fill: var(--dot);
+      r: 2.3px;
+      transition:
+        fill 0.35s,
+        r 0.35s;
+    }
+    .fld .on {
+      fill: var(--ink);
+      r: 4.2px;
+    }
+    .fld .mid {
+      fill: var(--mid);
+      r: 3.1px;
+    }
+    .fld .hot {
+      fill: var(--acc);
+      r: 4.2px;
+    }
+    .nof > .fld {
+      display: none;
+    }
+    .bd {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 392px;
+      bottom: 116px;
+      overflow: auto;
+      scrollbar-width: none;
+      transition: opacity 0.2s;
+    }
+    .nof > .bd {
+      top: 156px;
+    }
+    .bd p {
+      font-size: 17px;
+      line-height: 1.45;
+      color: var(--lab);
+    }
+    .why {
+      margin-top: 22px;
+      display: grid;
+      gap: 12px;
+    }
+    .why div {
+      display: grid;
+      grid-template-columns: 62px 1fr;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .why b {
+      color: var(--lab);
+      font-weight: 400;
+      padding-top: 2px;
+    }
+    .swap > .bd,
+    .swap > .hd {
+      opacity: 0;
+    }
+    /* buttons are dark surfaces with a thin line. nothing is filled light */
+    .ft {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 30px;
+      display: flex;
+      gap: 10px;
+    }
+    .ft button {
+      flex: 1;
+      height: 54px;
+      border-radius: 27px;
+      font-weight: 700;
+      font-size: 16px;
+      border: 1px dotted var(--mut);
+      color: var(--lab);
+      transition:
+        transform 0.12s,
+        opacity 0.2s;
+    }
+    .ft .pr {
+      background: var(--sf);
+      border: 1px solid var(--ink);
+      color: var(--ink);
+    }
+    .ft button:active {
+      transform: scale(0.95);
+    }
+    .ft button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    /* rows, as in the settings sheet */
+    .sr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 58px;
+      font-size: 16px;
+      border-bottom: 1px dotted var(--mut);
+    }
+    .sg2 {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 22px;
+      background: var(--sf);
+    }
+    .sg2 button {
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 18px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--mut);
+    }
+    .sg2 [aria-pressed="true"] {
+      background: var(--tray);
+      color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--mut);
+    }
+    .sw {
+      display: flex;
+      gap: 9px;
+    }
+    .sw button {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+    }
+    .sw [aria-pressed="true"] {
+      outline: 1.5px solid var(--ink);
+      outline-offset: 3px;
+    }
+    .nt {
+      margin-top: 14px;
+      color: var(--lab);
+      line-height: 1.5;
+    }
+    .pri {
+      margin-top: 10px;
+    }
+    .pri div {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      align-items: center;
+      min-height: 38px;
+      font-size: 15px;
+      transition: color 0.3s;
+    }
+    .pri b {
+      color: var(--lab);
+      font-weight: 400;
+    }
+    .pri .off {
+      color: var(--mut);
+      text-decoration: line-through;
+    }
+    .pri .now b {
+      color: var(--acc);
+    }
+    /* apps: round, dark, selected = a thin ring */
+    .og {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      row-gap: 14px;
+    }
+    .og button {
+      display: grid;
+      justify-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--mut);
+    }
+    .og [aria-pressed="true"] {
+      color: var(--ink);
+    }
+    .og [aria-pressed="true"] .a {
+      box-shadow: inset 0 0 0 1.5px var(--ink);
+    }
+    .og [aria-pressed="false"] .a {
+      color: var(--mut);
+    }
+    .a {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--sf);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      transition: transform 0.12s;
+    }
+    .a:active {
+      transform: scale(0.9);
+    }
+    .a.add {
+      background: none;
+      border: 1px dotted var(--mut);
+      color: var(--mut);
+    }
+    /* recap */
+    .rc div {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      min-height: 40px;
+      font-size: 15px;
+      border-bottom: 1px dotted var(--mut);
+    }
+    .rc b {
+      color: var(--lab);
+      font-weight: 400;
+      text-align: right;
+    }
+    .rc .no {
+      color: var(--mut);
+    }
+    .rc i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--acc);
+      margin-right: 7px;
+    }
+    /* android's own screens: dark, but deliberately not in dotflo's style */
+    .sys {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background: #000b;
+      display: none;
+      align-items: flex-end;
+      padding: 12px;
+      font-family: Roboto, system-ui, sans-serif;
+      color: #e6e0e9;
+    }
+    .sysn .sys {
+      display: flex;
+    }
+    .sys.mid {
+      align-items: center;
+    }
+    .sys > div {
+      width: 100%;
+      background: #2b2930;
+      border-radius: 28px;
+      padding: 24px;
+    }
+    .sys small {
+      display: block;
+      font-size: 12px;
+      color: #cac4d0;
+    }
+    .sys h3 {
+      font-size: 22px;
+      font-weight: 400;
+      line-height: 1.25;
+      margin: 4px 0 16px;
+    }
+    .sys label {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 52px;
+      font-size: 16px;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+    .sys label span small {
+      margin-top: 2px;
+    }
+    .sys input {
+      accent-color: #d0bcff;
+      width: 20px;
+      height: 20px;
+      flex: none;
+    }
+    .sys .sb2 {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 12px;
+    }
+    .sys .sb2.col {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .sys .sb2 button {
+      padding: 12px 16px;
+      border-radius: 22px;
+      color: #d0bcff;
+      font-weight: 500;
+      text-align: center;
+    }
+    .sys .sb2 button:disabled {
+      color: #6b6770;
+      cursor: default;
+    }
+    .sys .sb2.col button {
+      border: 1px solid #49454f;
+    }
+    /* the home the setup ends on */
+    .home {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      background: var(--bg);
+      display: none;
+    }
+    .gh .home {
+      display: block;
+    }
+    .home .fld {
+      cursor: pointer;
+    }
+    .row {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      top: 382px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .disc {
+      width: 154px;
+      height: 154px;
+      border-radius: 50%;
+      background: var(--sf);
+    }
+    .tray {
+      width: 154px;
+      height: 154px;
+      border-radius: 38px;
+      background: var(--tray);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      place-items: center;
+      padding: 9px;
+    }
+    .dock {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dock .a {
+      width: 54px;
+      height: 54px;
+      background: none;
+      border: 1px dotted var(--mut);
+    }
+    .pill {
+      width: 136px;
+      height: 54px;
+      border-radius: 27px;
+      background: var(--sf);
+      display: grid;
+      place-items: center;
+    }
+    .pill circle {
+      fill: var(--mut);
+      opacity: 0.5;
+    }
+    .nt2 {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 552px;
+    }
+    /* the side */
+    aside h1 {
+      font-size: 30px;
+      line-height: 1.05;
+      letter-spacing: -1px;
+    }
+    aside h1 span {
+      display: block;
+      color: #6f6d68;
+    }
+    aside p {
+      margin: 12px 0;
+      color: #a3a19b;
+    }
+    aside ol {
+      margin: 0 0 16px;
+      padding-left: 22px;
+      font-size: 14px;
+      color: #a3a19b;
+    }
+    aside li button {
+      text-align: left;
+      padding: 2px 0;
+    }
+    aside li button[aria-current="true"] {
+      font-weight: 700;
+      color: #eeece7;
+    }
+    .tg {
+      border: 1px solid #6f6d68;
+      border-radius: 18px;
+      padding: 5px 14px;
+      font-size: 13px;
+    }
+    html.mob body {
+      display: block;
+      padding: 0;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d0d0d;
+    }
+    html.mob aside {
+      display: none;
+    }
+    html.mob .p {
+      position: fixed;
+      left: 0;
+      top: 0;
+      outline: 0;
+      border-radius: 0;
+      transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--s, 1));
+      transform-origin: 0 0;
+    }
+    @media (max-width: 860px) {
+      body {
+        grid-template-columns: 360px;
+        gap: 34px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+  <body>
+    <div class="p"></div>
+    <aside>
+      <h1>First run,<span>start to home.</span></h1>
+      <p>
+        What a person sees the first time dotflo opens: make it home, three
+        permissions that are each optional, two choices about how it behaves,
+        then home. Dark only. Android's own screens are drawn in Android's style
+        on purpose.
+      </p>
+      <ol class="nav"></ol>
+      <button class="tg rs">start again</button>
+    </aside>
+    <script>
+      const p = document.querySelector(".p"),
+        $ = (s, r = p) => r.querySelector(s),
+        W = 27,
+        H = 18,
+        two = (n) => String(n).padStart(2, "0");
+      const ACC = ["#ff5a1f", "#f2b01e", "#9fb58a", "#e0bfb9", "#6aa9ff"];
+
+      // ---------- icons: thin lines, drawn here, no font needed ----------
+      const PATH = {
+        chat: "M4 5h16v11H9l-5 4z",
+        globe:
+          "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+        mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+        pin: "M12 21s6-6 6-11a6 6 0 0 0-12 0c0 5 6 11 6 11zM12 8a2 2 0 1 0 0 4a2 2 0 0 0 0-4z",
+        music:
+          "M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z",
+        image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6",
+        cal: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+        note: "M5 4h14v16H5zM8 9h8M8 13h8M8 17h4",
+        play: "M8 5l11 7-11 7z",
+        clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2",
+        folder: "M3 6h6l2 2h10v11H3z",
+        calc: "M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2",
+        gear: "M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1",
+        bag: "M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2",
+        cloud: "M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 0 9.5z",
+        forum: "M3 4h13v9H8l-5 4zM18 9h3v11l-4-3h-7v-3",
+        call: "M6 3l4 1 1 4-2 2a12 12 0 0 0 5 5l2-2 4 1 1 4c-1 2-3 3-5 3C9 21 3 15 3 8c0-2 1-4 3-5z",
+        camera:
+          "M3 8h4l2-3h6l2 3h4v12H3zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z",
+        plus: "M12 5v14M5 12h14",
+      };
+      const svg = (n) =>
+        `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATH[n]}"/></svg>`;
+      const APPS = [
+        ["whatsapp", "chat"],
+        ["chrome", "globe"],
+        ["gmail", "mail"],
+        ["maps", "pin"],
+        ["spotify", "music"],
+        ["photos", "image"],
+        ["calendar", "cal"],
+        ["notes", "note"],
+        ["youtube", "play"],
+        ["clock", "clock"],
+        ["files", "folder"],
+        ["calculator", "calc"],
+        ["settings", "gear"],
+        ["store", "bag"],
+        ["drive", "cloud"],
+        ["slack", "forum"],
+      ];
+      const ico = (k) => svg((APPS.find((a) => a[0] === k) || [0, "plus"])[1]);
+
+      // ---------- dots ----------
+      const G = {
+        0: "3E5149453E",
+        1: "00427F4000",
+        2: "4261514946",
+        3: "2141454B31",
+        4: "1814127F10",
+        5: "2745454539",
+        6: "3C4A494930",
+        7: "0171090503",
+        8: "3649494936",
+        9: "064949291E",
+      };
+      const digits = (s) => {
+        const o = new Set();
+        [...s].forEach((d, n) => {
+          const c0 = 8 + (n % 2) * 6,
+            r0 = 1 + (n >> 1) * 9;
+          for (let i = 0; i < 5; i++) {
+            const b = parseInt(G[d].substr(i * 2, 2), 16);
+            for (let j = 0; j < 7; j++)
+              if ((b >> j) & 1) o.add((r0 + j) * W + c0 + i);
+          }
+        });
+        return o;
+      };
+      const rng = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
+      const E = new Set();
+      const FACES = {
+        time: (d) => [
+          digits(two(d.getHours()) + two(d.getMinutes())),
+          E,
+          [],
+          d.toLocaleDateString("en", { weekday: "long" }),
+          d.toLocaleDateString("en", { day: "numeric", month: "long" }),
+        ],
+        day: (d) => {
+          const m = d.getHours() * 60 + d.getMinutes(),
+            k = Math.floor((m / 1440) * W * H),
+            l = 1440 - m;
+          return [
+            new Set(rng(0, k)),
+            E,
+            [k],
+            Math.round(m / 14.4) + "% of today",
+            `${(l / 60) | 0} h ${l % 60} min left`,
+          ];
+        },
+        month: (d) => {
+          const on = new Set(),
+            mid = new Set(),
+            hot = [],
+            n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(),
+            f = (new Date(d.getFullYear(), d.getMonth(), 1).getDay() + 6) % 7;
+          for (let x = 1; x <= n; x++) {
+            const c = 3 + ((f + x - 1) % 7) * 3,
+              r = (((f + x - 1) / 7) | 0) * 3,
+              b = [
+                r * W + c,
+                r * W + c + 1,
+                (r + 1) * W + c,
+                (r + 1) * W + c + 1,
+              ];
+            x < d.getDate()
+              ? b.forEach((k) => on.add(k))
+              : x === d.getDate()
+                ? hot.push(...b)
+                : b.forEach((k) => mid.add(k));
+          }
+          return [
+            on,
+            mid,
+            hot,
+            d.toLocaleDateString("en", { month: "long" }),
+            n - d.getDate() + " days left",
+          ];
+        },
+        message: () => {
+          const on = new Set();
+          for (let c = 6; c <= 20; c++) {
+            on.add(4 * W + c);
+            on.add(13 * W + c);
+          }
+          for (let r = 4; r <= 13; r++) {
+            on.add(r * W + 6);
+            on.add(r * W + 20);
+          }
+          for (let i = 1; i <= 7; i++) {
+            on.add((4 + i) * W + 6 + i);
+            on.add((4 + i) * W + 20 - i);
+          }
+          return [
+            on,
+            E,
+            [2 * W + 21, 2 * W + 22, 3 * W + 21, 3 * W + 22],
+            "maya",
+            "7 pm?",
+          ];
+        },
+        music: () => {
+          const on = new Set(),
+            mid = new Set(),
+            h = [
+              3, 6, 4, 8, 5, 9, 4, 7, 3, 6, 8, 5, 2, 6, 9, 4, 7, 5, 3, 8, 6, 4,
+              7, 2, 5, 3, 4,
+            ];
+          h.forEach((v, c) => {
+            for (let j = 0; j < v; j++) on.add((12 - j) * W + c);
+          });
+          for (let c = 0; c < W; c++)
+            c < 11 ? on.add(15 * W + c) : c > 11 && mid.add(15 * W + c);
+          return [on, mid, [15 * W + 11], "a song", "an artist"];
+        },
+        people: () => {
+          const on = new Set(),
+            mid = new Set(),
+            hot = [];
+          [7, 5, 9].forEach((l, n) => {
+            for (const r of [2 + n * 3, 3 + n * 3]) {
+              for (const c of [2, 3])
+                n === 0 ? hot.push(r * W + c) : on.add(r * W + c);
+              for (let c = 6; c < 6 + l; c++)
+                (n === 0 ? on : mid).add(r * W + c);
+            }
+          });
+          return [on, mid, hot, "maya", "mom, arjun"];
+        },
+        weather: () => {
+          const o = new Set();
+          for (let j = 0; j < H; j++)
+            for (let i = 0; i < W; i++)
+              if (Math.hypot(i - 13, j - 8.5) < 3.4) o.add(j * W + i);
+          for (let k = 0; k < 8; k++)
+            for (const r of [5.6, 6.8]) {
+              const t = (k * Math.PI) / 4;
+              o.add(
+                Math.round(8.5 + Math.sin(t) * r) * W +
+                  Math.round(13 + Math.cos(t) * r),
+              );
+            }
+          return [o, E, [], "27° and clear", "where you are"];
+        },
+      };
+      const dotsHtml = () => {
+        let s = "";
+        for (let j = 0; j < H; j++)
+          for (let i = 0; i < W; i++)
+            s += `<circle cx="${i * 12 + 6}" cy="${j * 12 + 6}" style="transition-delay:${(Math.random() * 180) | 0}ms"/>`;
+        return s;
+      };
+      const paint = (el, [on, mid, hot]) =>
+        [...el.querySelectorAll("circle")].forEach((c, k) => {
+          c.classList.toggle("on", on.has(k));
+          c.classList.toggle("mid", mid.has(k));
+          c.classList.toggle("hot", hot.includes(k));
+        });
+      const hline = (el, a, b) => {
+        el.textContent = a;
+        const s = document.createElement("span");
+        s.textContent = b;
+        el.append(s);
+      };
+
+      // ---------- what the person has chosen ----------
+      const DEF = () => ({
+        home: null,
+        notif: null,
+        contacts: null,
+        loc: null,
+        acc: ACC[0],
+        auto: true,
+        tray: ["whatsapp", "chrome", "gmail", "maps"],
+      });
+      const S = DEF();
+      const ok = (v) => v === true;
+
+      // ---------- the steps ----------
+      const why = (a, b) =>
+        `<div class="why"><div><b>you get</b><span>${a}</span></div><div><b>without</b><span>${b}</span></div></div>`;
+      const STEPS = [
+        {
+          id: "hello",
+          nav: "hello",
+          face: "time",
+          head: ["Hello.", "this is dotflo"],
+          body: () =>
+            `<p>A quiet home screen. One display, a few apps, one search.</p><p class="nt">about a minute. everything can be changed later: hold an empty spot on home</p>`,
+          cta: "start",
+        },
+        {
+          id: "home",
+          nav: "make it home",
+          face: "day",
+          head: ["Make it home", "step 1 of 3"],
+          body: () =>
+            `<p>Android will ask which launcher to use. Pick dotflo, then Always.</p>` +
+            why(
+              "dotflo opens when you press home",
+              "your old home screen stays",
+            ),
+          cta: "set as default",
+          act: "chooser",
+        },
+        {
+          id: "notif",
+          nav: "messages and music",
+          face: "message",
+          head: ["Messages", "and music"],
+          body: () =>
+            `<p>dotflo needs notification access to show who wrote and what is playing. Nothing leaves your phone.</p>` +
+            why(
+              "sender and last message, reply from home, the song, play and pause",
+              "time, weather, day, month and tasks still work",
+            ),
+          cta: "allow",
+          act: "notif",
+          skip: "not now",
+        },
+        {
+          id: "contacts",
+          nav: "people",
+          face: "people",
+          head: ["People", "in search"],
+          body: () =>
+            `<p>Type "ma" and call maya without opening anything. Names are read only while you search and never kept.</p>` +
+            why(
+              "people next to apps in search",
+              "search finds apps and sums only",
+            ),
+          cta: "allow",
+          act: "contacts",
+          skip: "not now",
+        },
+        {
+          id: "loc",
+          nav: "weather",
+          face: "weather",
+          head: ["Weather", "where you are"],
+          body: () =>
+            `<p>The weather face needs your approximate location, within a few kilometres, and only while dotflo is open.</p>` +
+            why(
+              "temperature and sky for your place",
+              "the weather face stays out of the way",
+            ),
+          cta: "allow",
+          act: "loc",
+          skip: "not now",
+        },
+        {
+          id: "look",
+          nav: "accent",
+          face: "time",
+          head: ["The accent", "step 3 of 3"],
+          body: () =>
+            `<div class="sr"><span>accent</span><span class="sw">${ACC.map((c) => `<button data-s="acc:${c}" aria-pressed="${c === S.acc}" aria-label="accent ${c}" style="background:${c}"></button>`).join("")}</span></div><p class="nt">the one small mark that says "now": the minute, today, an unread message. it is never used for decoration</p>`,
+          cta: "continue",
+        },
+        {
+          id: "auto",
+          nav: "display",
+          face: "cycle",
+          head: ["The display", "step 3 of 3"],
+          body: () => `<div class="sr"><span>changes by itself</span><span class="sg2"><button data-s="auto:1" aria-pressed="${S.auto}">on</button><button data-s="auto:0" aria-pressed="${!S.auto}">off</button></span></div>
+<div class="pri">
+ <div data-f="message" class="${!ok(S.notif) ? "off" : ""}"><b>1</b><span>a message, when one is unread</span></div>
+ <div data-f="music" class="${!ok(S.notif) ? "off" : ""}"><b>2</b><span>the song, when one is playing</span></div>
+ <div data-f="time"><b>3</b><span>otherwise the time</span></div>
+</div>
+<p class="nt">${ok(S.notif) ? "the words above follow the display. swipe it to any face" : "messages and music are off, so it stays on the time. swipe it for the rest"}</p>`,
+          cta: "continue",
+        },
+        {
+          id: "apps",
+          nav: "apps",
+          face: null,
+          head: ["Pick four apps", "for the tray"],
+          body: () =>
+            `<div class="og">${APPS.map(([k]) => `<button data-o="${k}" aria-pressed="${S.tray.includes(k)}" aria-label="${k}"><span class="a">${ico(k)}</span>${k}</button>`).join("")}</div><p class="nt">the dock keeps phone and camera. hold any app on home to change it</p>`,
+          cta: () =>
+            S.tray.length < 4 ? `pick ${4 - S.tray.length} more` : "continue",
+          ready: () => S.tray.length === 4,
+        },
+        {
+          id: "done",
+          nav: "all set",
+          face: "time",
+          head: ["All set", "dotflo is home"],
+          body: () => {
+            const r = (k, v, no) =>
+              `<div><span>${k}</span><b class="${no ? "no" : ""}">${v}</b></div>`;
+            const ps = (v) =>
+              v === true ? ["on", 0] : ["off, allow in settings", 1];
+            return `<div class="rc">${r("home app", S.home ? "dotflo" : "not set", !S.home)}${r("messages and music", ...ps(S.notif))}${r("people in search", ...ps(S.contacts))}${r("weather", ...ps(S.loc))}${r("accent", `<i></i>${ACC.indexOf(S.acc) + 1} of 5`)}${r("display", S.auto ? "changes by itself" : "stays where you leave it")}${r("tray", S.tray.join(" · "))}</div>`;
+          },
+          cta: "go home",
+        },
+      ];
+      const TOTAL = STEPS.length;
+
+      p.innerHTML = `<button class="bk" hidden>‹ back</button><h2 class="hd"></h2><div class="tag"><span></span><i></i></div>
+<svg class="fld" viewBox="0 0 324 216" role="img" aria-label="display">${dotsHtml()}</svg>
+<div class="bd"></div><div class="ft"></div>
+<div class="home"><h2 class="hd"></h2><div class="tag"><span>time 1/3</span><i></i></div><svg class="fld" viewBox="0 0 324 216" role="button" tabindex="0" aria-label="display">${dotsHtml()}</svg>
+<div class="row"><div class="disc" aria-hidden="true"><svg viewBox="0 0 154 154">${Array.from({length:60},(_,i)=>{const t=(i/60)*Math.PI*2;return `<circle cx="${77+Math.sin(t)*68}" cy="${77-Math.cos(t)*68}" r="${i%15?0.8:1.6}" fill="var(--mut)"/>`}).join("")}<circle cx="77" cy="9" r="3.5" fill="var(--acc)"/><circle cx="77" cy="77" r="21" fill="var(--ink)"/><path fill="var(--bg)" d="M72 68l13 9-13 9z"/></svg></div><div class="tray"></div></div><div class="nt2 nt">setup is done. hold an empty spot for settings</div>
+<div class="dock"><span class="a" aria-label="phone">${svg("call")}</span><div class="pill"><svg viewBox="0 0 84 28" width="84" height="28" aria-hidden="true">${Array.from({ length: 48 }, (_, k) => `<circle cx="${(k % 12) * 7 + 3.5}" cy="${((k / 12) | 0) * 7 + 3.5}" r="1.9"/>`).join("")}</svg></div><span class="a" aria-label="camera">${svg("camera")}</span></div></div>
+<div class="sys"></div>`;
+
+      const fld = $(".fld"),
+        hd = $(".hd"),
+        bd = $(".bd"),
+        ft = $(".ft"),
+        bk = $(".bk"),
+        tag = $(".tag span");
+      let n = 0,
+        cyc = null;
+
+      const face = (name) => {
+        const [on, mid, hot, a, b] = FACES[name](new Date());
+        paint(fld, [on, mid, hot]);
+        return [a, b];
+      };
+      const skin = () => p.style.setProperty("--acc", S.acc);
+
+      const render = (instant) => {
+        const st = STEPS[n];
+        clearInterval(cyc);
+        const put = () => {
+          p.classList.toggle("nof", st.face === null);
+          hline(hd, st.head[0], st.head[1]);
+          tag.textContent = `${n + 1}/${TOTAL}`;
+          bk.hidden = n === 0;
+          bd.innerHTML = st.body();
+          bd.scrollTop = 0;
+          const cta = typeof st.cta === "function" ? st.cta() : st.cta;
+          ft.innerHTML =
+            (st.skip ? `<button data-x="skip">${st.skip}</button>` : "") +
+            `<button class="pr" data-x="next" ${st.ready && !st.ready() ? "disabled" : ""}>${cta}</button>`;
+          if (st.face === "cycle") cycle();
+          else if (st.face) face(st.face);
+          document
+            .querySelectorAll(".nav button")
+            .forEach((b, i) => b.setAttribute("aria-current", i === n));
+          skin();
+        };
+        if (instant) return put();
+        p.classList.add("swap");
+        setTimeout(() => {
+          put();
+          p.classList.remove("swap");
+        }, 180);
+      };
+      // the display step shows how the display moves by itself
+      const cycle = () => {
+        const seq = S.auto
+          ? ok(S.notif)
+            ? ["message", "music", "time"]
+            : ["time", "day", "month"]
+          : ["time"];
+        let fi = 0;
+        const go = () => {
+          const f = seq[fi++ % seq.length],
+            [a, b] = face(f);
+          hline(hd, a, b);
+          bd.querySelectorAll("[data-f]").forEach((e) =>
+            e.classList.toggle("now", S.auto && e.dataset.f === f),
+          );
+        };
+        go();
+        if (seq.length > 1) cyc = setInterval(go, 1800);
+      };
+      const redraw = () => {
+        const st = STEPS[n],
+          y = bd.scrollTop;
+        bd.innerHTML = st.body();
+        bd.scrollTop = y;
+        const cta = typeof st.cta === "function" ? st.cta() : st.cta,
+          b = ft.querySelector(".pr");
+        b.textContent = cta;
+        b.disabled = !!(st.ready && !st.ready());
+        skin();
+        if (st.face === "cycle") {
+          clearInterval(cyc);
+          cycle();
+        }
+      };
+      const go = (i) => {
+        n = Math.max(0, Math.min(TOTAL - 1, i));
+        render();
+      };
+      const next = () => go(n + 1);
+
+      // ---------- android's own screens ----------
+      const sy = $(".sys");
+      const sys = (h, mid) => {
+        sy.className = "sys" + (mid ? " mid" : "");
+        sy.innerHTML = `<div role="dialog" aria-modal="true" aria-label="android">${h}</div>`;
+        p.classList.add("sysn");
+      };
+      const unsys = () => p.classList.remove("sysn");
+      const SYS = {
+        chooser: () =>
+          sys(
+            `<small>android</small><h3>Choose a home app</h3><label><input type="radio" name="hm" value="dotflo">dotflo</label><label><input type="radio" name="hm" value="other">Launcher</label><div class="sb2"><button data-y="once" disabled>just once</button><button data-y="always" disabled>always</button></div>`,
+          ),
+        notif: () =>
+          sys(
+            `<small>android · settings</small><h3>Notification access</h3><label><input type="checkbox" name="na"><span>dotflo<small>see who wrote and what is playing</small></span></label><div class="sb2"><button data-y="back">back</button></div>`,
+          ),
+        notifAsk: () =>
+          sys(
+            `<h3>Allow notification access for dotflo?</h3><small style="font-size:14px;line-height:1.4">dotflo will be able to read all notifications, including personal information such as contact names and the text of messages you receive.</small><div class="sb2"><button data-y="deny">deny</button><button data-y="allow">allow</button></div>`,
+            true,
+          ),
+        contacts: () =>
+          sys(
+            `<h3>Allow dotflo to access your contacts?</h3><div class="sb2 col"><button data-y="allow">Allow</button><button data-y="deny">Don't allow</button></div>`,
+            true,
+          ),
+        loc: () =>
+          sys(
+            `<h3>Allow dotflo to access this device's approximate location?</h3><label><input type="radio" name="lc" value="p" disabled>Precise</label><label><input type="radio" name="lc" value="a" checked>Approximate</label><div class="sb2 col"><button data-y="allow">While using the app</button><button data-y="once">Only this time</button><button data-y="deny">Don't allow</button></div>`,
+            true,
+          ),
+      };
+      let sysKind = null;
+      sy.onchange = () => {
+        if (sysKind === "chooser")
+          sy.querySelectorAll("[data-y=once],[data-y=always]").forEach(
+            (b) => (b.disabled = false),
+          );
+        if (sysKind === "notif" && sy.querySelector("[name=na]").checked) {
+          // android asks once more before it turns this on
+          sy.querySelector("[name=na]").checked = false;
+          sysKind = "notifAsk";
+          SYS.notifAsk();
+        }
+      };
+      sy.onclick = (e) => {
+        e.stopPropagation();
+        const y = e.target.closest("[data-y]")?.dataset.y;
+        if (!y) return;
+        if (sysKind === "chooser") {
+          unsys();
+          if (sy.querySelector("[name=hm]:checked").value === "dotflo") {
+            S.home = true;
+            return next();
+          }
+          S.home = false;
+          return setTimeout(() => {
+            bd.querySelector("p").textContent =
+              "That kept your old home screen. Press set as default again and pick dotflo.";
+          }, 0);
+        }
+        if (sysKind === "notif") {
+          // the settings page: back, with the switch as it was left
+          unsys();
+          S.notif = sy.dataset.on === "1";
+          return next();
+        }
+        if (sysKind === "notifAsk") {
+          const on = y === "allow";
+          sysKind = "notif";
+          SYS.notif();
+          sy.querySelector("[name=na]").checked = on;
+          sy.dataset.on = on ? "1" : "0";
+          return;
+        }
+        unsys();
+        if (sysKind === "contacts") S.contacts = y === "allow";
+        if (sysKind === "loc") S.loc = y === "allow" || y === "once";
+        next();
+      };
+      const askSys = (k) => {
+        sysKind = k;
+        sy.dataset.on = "0";
+        SYS[k]();
+      };
+
+      // ---------- input ----------
+      ft.onclick = (e) => {
+        const b = e.target.closest("[data-x]");
+        if (!b || b.disabled) return;
+        const st = STEPS[n];
+        if (b.dataset.x === "skip") {
+          S[st.act] = false;
+          return next();
+        }
+        if (st.act) return askSys(st.act);
+        if (st.id === "done") return goHome();
+        next();
+      };
+      bd.onclick = (e) => {
+        const s = e.target.closest("[data-s]"),
+          o = e.target.closest("[data-o]");
+        if (s) {
+          const [k, v] = s.dataset.s.split(/:(.*)/s);
+          if (k === "acc") S.acc = v;
+          else if (k === "auto") S.auto = v === "1";
+          return redraw();
+        }
+        if (o) {
+          const k = o.dataset.o;
+          S.tray = S.tray.includes(k)
+            ? S.tray.filter((x) => x !== k)
+            : S.tray.length < 4
+              ? [...S.tray, k]
+              : S.tray;
+          redraw();
+        }
+      };
+      bk.onclick = () => go(n - 1);
+      addEventListener(
+        "keydown",
+        (e) =>
+          e.key === "Escape" &&
+          n > 0 &&
+          !p.classList.contains("sysn") &&
+          !p.classList.contains("gh") &&
+          go(n - 1),
+      );
+
+      // ---------- the home it ends on ----------
+      let hf = 0;
+      const homeFaces = ["time", "day", "month"];
+      const drawHome = () => {
+        const [on, mid, hot, a, b] = FACES[homeFaces[hf]](new Date());
+        paint($(".home .fld"), [on, mid, hot]);
+        hline($(".home .hd"), a, b);
+        $(".home .tag span").textContent = `${homeFaces[hf]} ${hf + 1}/3`;
+        $(".home .tray").innerHTML = [0, 1, 2, 3]
+          .map((i) =>
+            S.tray[i]
+              ? `<button class="a" aria-label="${S.tray[i]}">${ico(S.tray[i])}</button>`
+              : `<span class="a add">${svg("plus")}</span>`,
+          )
+          .join("");
+      };
+      const goHome = () => {
+        hf = 0;
+        p.classList.add("gh");
+        drawHome();
+        skin();
+      };
+      $(".home .fld").onclick = () => {
+        hf = (hf + 1) % 3;
+        drawHome();
+      };
+      $(".home .fld").onkeydown = (e) =>
+        e.key === "Enter" && $(".home .fld").onclick();
+
+      // ---------- the side ----------
+      const nav = $(".nav", document);
+      nav.innerHTML = STEPS.map(
+        (s, i) => `<li><button data-g="${i}">${s.nav}</button></li>`,
+      ).join("");
+      nav.onclick = (e) => {
+        const b = e.target.closest("[data-g]");
+        if (b) {
+          unsys();
+          p.classList.remove("gh");
+          go(+b.dataset.g);
+        }
+      };
+      document.querySelector(".rs").onclick = () => {
+        Object.assign(S, DEF());
+        unsys();
+        p.classList.remove("gh");
+        go(0);
+      };
+      setInterval(() => p.classList.contains("gh") && drawHome(), 20000);
+
+      // ---------- fit any screen ----------
+      const root = document.documentElement,
+        mq = matchMedia(
+          "(max-width:600px), (pointer:coarse) and (max-width:1100px)",
+        );
+      const fit = () => {
+        const m = mq.matches;
+        root.classList.toggle("mob", m);
+        if (!m) return;
+        const w = innerWidth,
+          h = innerHeight,
+          sc = Math.min(w / 360, h / 800);
+        root.style.setProperty("--s", sc);
+        root.style.setProperty("--tx", (w - 360 * sc) / 2 + "px");
+        root.style.setProperty("--ty", (h - 800 * sc) / 2 + "px");
+      };
+      addEventListener("resize", fit);
+      mq.addEventListener("change", fit);
+      fit();
+
+      render(true);
+      window.T = {
+        go: (i) => (unsys(), p.classList.remove("gh"), go(i)),
+        S,
+        steps: STEPS.map((s) => s.id),
+      };
+    </script>
+  </body>
+</html>
