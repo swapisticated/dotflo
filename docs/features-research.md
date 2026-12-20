@@ -85,7 +85,7 @@ timeline (all from his own reddit posts, u/RecognitionSad4991):
 - 05-15 5,000 downloads. 07-17 11,000, own subreddit 1,000+ members, beta team
 - giveaways again in sep and oct. product hunt page exists. december: 12,000+
 
-shape: almost all growth came feb to july; 11k → 12k took the next five months.
+correction (2026-12-20): the "12,000+" in the store text is stale. the developer's own roadmap post of 2026-08-08 says "13–14K downloads", three weeks after the 11,000 post. so growth did not flatten after july; the current number is unknown (play only shows the 10K+ bucket, which runs to 49,999).
 money (estimate, not his numbers): ~12,000 × ₹70 to ₹80 after google's 15% and gst ≈ ₹8 to 10 lakh in ~10 months, before refunds, free codes and income tax.
 
 ### minimaa marketing, detailed (2026-12-13)
@@ -105,7 +105,7 @@ the core move: he grew inside r/HowToMen, the subreddit of the youtuber HowToMen
 - ongoing: code giveaways every few weeks with "tell me why" rules, "what should i build next" threads, roadmap posts (aims for 2 updates a month), 10-07 "revenue paid for lunch for 250+ kids at my hometown school" (83 pts, top post in his sub), 10-27 sale at $0.29 (15 pts).
 - other: own youtube channel "minimaa apps" with how-to videos, a website, a product hunt page, listing translated into 20+ languages, play description full of search words (detox, dumbphone, adhd).
 
-numbers: reddit alone ≈ 500 sales in a month. one youtube feature took it to 5,000 in six weeks. after july it flattened.
+numbers: reddit alone ≈ 500 sales in a month. one youtube feature took it to 5,000 in six weeks. 11,000 by mid-july, 13 to 14 thousand by early august.
 
 ### other indie launchers, play store numbers (checked 2026-12-13, us listing)
 
@@ -309,3 +309,12 @@ interactions:
 - the edge panel (already decided): volume, sound mode, torch, more apps
 
 leave out, by our own rules: quotes, news page, five pages of widgets, a dense tile grid, anything needing the accessibility service in version 1 (double-tap lock included).
+
+### minimaa roadmap (developer's post, 2026-08-08)
+
+- pace: about two updates a month, mostly bugs, speed and polish. still one developer with a day job.
+- planned: detox that is harder to bypass (reels and shorts blocking, harder challenges); homes that switch by time of day (time → home style → apps → widgets); full app blocking for a period; more for the "something" home including its own icon pack; icon packs "minimaa style"; a better app drawer with recently installed and recently used apps on top.
+- a complaint he names: new apps are hard to find in a text drawer because people remember the icon, not the name.
+- his stance: the core is "around 95% complete"; he refuses to become "a launcher with 500 settings".
+
+for dotflo: his main direction is detox and blocking, which we have ruled out, so the two products are moving apart. the drawer complaint applies to us too: show real icons, and put recently installed apps near the top.
