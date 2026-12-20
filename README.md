@@ -14,14 +14,14 @@ the android app is an old react native skeleton from september 2025 (app list + 
 
 open `design/braun.html` in chrome. click and drag with the mouse like a finger.
 
-- the dot field shows time, weather, day progress, the month, tasks, music or a message. it switches by itself, or swipe it sideways
-- tap the message display to read it and reply
+- the home is a headline, four small dot widgets, eight apps and a dock. tap a widget for its full page, hold it to swap it
+- the headline shows what is live; tap it to read a message and reply
 - tap the pill in the dock to search apps, people and sums. swipe up for all apps
 - hold an app for shortcuts, change, remove. hold an app in the list to rename or hide it
 - hold an empty spot for settings: light/dark, accent colour
 - "first run" plays the setup a new user sees
 
-`design/braun-v1.html` to `braun-v6.html` are earlier steps of the same design.
+`design/braun-v1.html` to `braun-v7.html` are earlier steps of the same design.
 
 it needs an internet connection for the icon fonts. checked in chrome on linux only.
 

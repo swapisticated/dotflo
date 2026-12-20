@@ -54,37 +54,37 @@ Selected state is shown by inversion: ink background, bg-coloured content. Not b
 - Thin 1px lines, often dotted, in `--mut` for secondary outlines (dock circles, empty slots).
 - No drop shadows on the home screen.
 
-## the dot field
+## dot displays
 
-The centre of the design. One grid of dots that can draw anything.
+Dots are the main graphic. Since 2026-12-20 the home uses several small dot displays (widgets) instead of one large field.
 
-- 27 columns by 18 rows, 486 dots, 12px pitch, in a 324 by 216 box.
+- A widget is 160 by 160 with a 36px radius, in `--sf`. Inside: a grid 15 dots wide at a 9.6px pitch. The time widget uses 15 rows; the others use 12 rows and a one-line label in 11px mono under the dots.
 - Four dot states:
 
 | state | radius | colour | meaning |
 |---|---|---|---|
-| off | 2.3 | `--dot` | background grid |
-| mid | 3.1 | `--mid` | exists but not active: future days, tasks not done, time remaining |
-| on | 4.2 | `--ink` | lit |
-| hot | 4.2 | `--acc` | now |
+| off | 1.7 | `--dot` | background grid |
+| mid | 2.4 | `--mid` | exists but not active: future days, tasks not done |
+| on | 3.3 | `--ink` | lit |
+| hot | 3.3 | `--acc` | now |
 
-- Dots change with a 0.35s transition and a small random delay per dot (0 to 180ms), so a change ripples instead of snapping.
+- Dots change with a 0.35s transition and a small random delay per dot (0 to 180ms), so a change ripples.
 - Digits use a classic 5 by 7 pixel font.
-- Every face has a matching two-line headline. The dots are the picture; the headline is the words.
+- The music widget is the exception: a round disc with tick marks and an arm, not a dot grid. A circle among rounded squares is deliberate.
+- The earlier single 27 by 18 field is kept in `design/braun-v7.html`.
 
 ## layout of the home screen
 
-Designed on a 360 by 800 frame. From top to bottom:
+Designed on a 360 by 800 frame, on a four-column grid with 16px side margins and 8px gaps.
 
 | y | element |
 |---|---|
-| 58 | headline, left aligned at x 20. Top right: a small mono tag naming the face and a tiny accent square |
-| 146 | dot field, 324 by 216 |
-| 382 | row: music disc on the left (154px circle), app tray on the right (154px, four 60px circles) |
-| 552 | song title and artist, two-line pattern |
-| bottom 30 | dock: phone circle, dot pill (136 by 54), camera circle |
+| 58 | headline, left aligned at x 20. top right: a small mono label and a tiny accent square, only when something is live |
+| 146 | four widgets, two per row, 160 by 160 each |
+| 482 | eight app circles (60px) in two rows of four |
+| bottom 30 | dock: circle, dot pill (136 by 54), circle |
 
-The space between the song title and the dock is intentionally empty.
+The strip between the apps and the dock is intentionally empty.
 
 ## motion
 

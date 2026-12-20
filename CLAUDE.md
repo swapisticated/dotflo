@@ -21,7 +21,9 @@ It is a normal launcher in how you use it: apps, a dock, search, an app list, lo
 - "Nothing OS is our anchor" (as a reference point for quality and restraint, not something to copy)
 - It must not "make the phone handicapped". Minimal means calm, not missing features.
 
-**What makes it different from other launchers** (see research): one dot field that shows many things and changes by itself, a two-line headline that says what is happening now, and reading and replying to a message from the home screen.
+**What makes it different from other launchers** (see research): widgets that are small dot-matrix displays, a two-line headline that says what is live right now, and reading and replying to a message from the home screen.
+
+**Home structure (owner's decision, 2026-12-20):** a proper grid home like Nothing OS and Minimaa: a headline, four 2 by 2 widgets, eight apps, a dock. The earlier single large dot field was dropped as the home.
 
 ## 2. Where the project is right now
 
@@ -44,7 +46,7 @@ Full detail is in `docs/DESIGN.md`. The short version:
 1. **One test for every element:** "On that 1984 machine, what would this be, and what would it be made of?" If there is no answer, it does not go in.
 2. **Hardware is hinted, never rendered.** No 3D keycaps, no drawn cassette, no coloured plastic bodies, no heavy shadows. Flat shapes that suggest a device.
 3. **Two tones and one accent.** The accent (orange by default) marks only what is "now": the current minute, today, the next task, an unread message. One accent mark per view where possible.
-4. **Dots are the main graphic.** Time, weather, calendar, progress and music are all drawn on the same grid of dots.
+4. **Dots are the main graphic.** Time, weather, calendar, progress and messages are drawn as small dot displays.
 5. **Big two-line headline:** first line in the ink colour, second line in grey.
 6. **Empty space is part of the design.** Do not fill it.
 7. **Familiar structure.** Everything must be reachable by tapping visible things. Gestures are shortcuts on top, never the only way.
@@ -97,7 +99,7 @@ These are not decided. Do not pick one silently; raise it.
 
 - React Native (current repo) or native Kotlin. Hosting other apps' widgets is the feature that would force Kotlin. It is parked for after version 1.
 - Which of the three dock ideas stay: pill opens search with keyboard, hold on dock circles for shortcuts, live dots in the pill.
-- Apps on the home: the tray now has two pages of four, plus two dock circles. This was an agent's choice and the owner has not confirmed it. No folders.
+- The default four widgets (time, weather, music, message) and "any spot can hold any widget" are an agent's choice, not confirmed. No folders, no second home page.
 - Several notifications are shown as conversations on a messages page; whether that is the right model is not confirmed.
 - The edge panel (volume slider and a handle with apps and actions growing from the screen edge): wanted, not built.
 - First run is now the real home with empty slots, built from research (see the research file), not yet confirmed by the owner.
