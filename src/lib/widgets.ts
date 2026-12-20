@@ -333,3 +333,70 @@ export function render(x: Wid, i: WInput): WOut {
       return out({ icon: !i.access ? 'musicOff' : i.playing ? 'pause' : 'play' });
   }
 }
+
+// ---------- editing the home: every function returns a new layout, or null when there is no room ----------
+export const dims = (size: string) => size.split('x').map(Number) as [number, number];
+
+/** the cells no widget covers, as [column, row] */
+export function freeCells(wid: Wid[]): [number, number][] {
+  const o: [number, number][] = [];
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (free(wid, c, r, 1, 1)) {
+        o.push([c, r]);
+      }
+    }
+  }
+  return o;
+}
+
+/** a new size keeps the top-left corner when it fits, otherwise goes to the nearest free place */
+export function resize(wid: Wid[], i: number, size: string): Wid[] | null {
+  const x = wid[i];
+  const [w, h] = dims(size);
+  const b = spot(wid, w, h, i, x.c, x.r);
+  return b ? wid.map((y, j) => (j === i ? { k: y.k, c: b[0], r: b[1], w, h } : y)) : null;
+}
+
+/** move by tap: the widget's top-left goes to the tapped cell, pulled in from the right and bottom edges */
+export function moveTo(wid: Wid[], i: number, c: number, r: number): Wid[] | null {
+  const x = wid[i];
+  const c2 = Math.min(c, 4 - x.w);
+  const r2 = Math.min(r, 4 - x.h);
+  return free(wid, c2, r2, x.w, x.h, i) ? wid.map((y, j) => (j === i ? { ...y, c: c2, r: r2 } : y)) : null;
+}
+
+/** drop after a drag: a free place, or a swap with exactly one widget of the same size. nothing reflows by itself */
+export function drop(wid: Wid[], i: number, c: number, r: number): Wid[] | null {
+  const x = wid[i];
+  const c2 = Math.max(0, Math.min(c, 4 - x.w));
+  const r2 = Math.max(0, Math.min(r, 4 - x.h));
+  if (free(wid, c2, r2, x.w, x.h, i)) {
+    return wid.map((y, j) => (j === i ? { ...y, c: c2, r: r2 } : y));
+  }
+  const hit = wid
+    .map((y, j) => [y, j] as const)
+    .filter(([y, j]) => j !== i && !(c2 >= y.c + y.w || y.c >= c2 + x.w || r2 >= y.r + y.h || y.r >= r2 + x.h));
+  if (hit.length === 1 && hit[0][0].w === x.w && hit[0][0].h === x.h) {
+    const [y, j] = hit[0];
+    return wid.map((z, n) => (n === i ? { ...z, c: y.c, r: y.r } : n === j ? { ...z, c: x.c, r: x.r } : z));
+  }
+  return null;
+}
+
+/** a new widget at the nearest free place to (c, r) */
+export function addWidget(wid: Wid[], k: Kind, size: string, c = 0, r = 0): Wid[] | null {
+  const [w, h] = dims(size);
+  const b = spot(wid, w, h, -1, c, r);
+  return b ? [...wid, { k, c: b[0], r: b[1], w, h }] : null;
+}
+
+/** another widget in this one's place */
+export function replaceWidget(wid: Wid[], i: number, k: Kind, size: string): Wid[] | null {
+  const x = wid[i];
+  const [w, h] = dims(size);
+  const b = spot(wid, w, h, i, x.c, x.r);
+  return b ? wid.map((y, j) => (j === i ? { k, c: b[0], r: b[1], w, h } : y)) : null;
+}
+
+export const removeWidget = (wid: Wid[], i: number) => wid.filter((_, j) => j !== i);

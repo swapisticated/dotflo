@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { PanResponder, View } from 'react-native';
+import { Animated, PanResponder, View } from 'react-native';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { field, labelled, levels, sz, type WOut, type Wid } from '../lib/widgets';
 import { clr } from '../lib/timer';
@@ -32,9 +32,13 @@ type Props = {
   onTap: () => void;
   onHold: () => void;
   onSwipe: (dir: 1 | -1) => void;
+  edit?: boolean; // editing the home: a tap opens its sheet, a drag moves it
+  sel?: boolean; // its sheet is open
+  moving?: boolean; // being moved by tap
+  onDrop?: (dc: number, dr: number) => void; // cells moved by a drag
 };
 
-export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) {
+export function Widget({ x, o, title, playing, onTap, onHold, onSwipe, edit = false, sel = false, moving = false, onDrop }: Props) {
   const t = useTheme();
   const { s } = useLayout();
   const [down, setDown] = useState(false);
@@ -46,8 +50,10 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
 
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
-  const cb = useRef({ onTap, onHold, onSwipe });
-  cb.current = { onTap, onHold, onSwipe };
+  const pos = useRef(new Animated.ValueXY()).current;
+  const [lifted, setLifted] = useState(false);
+  const cb = useRef({ onTap, onHold, onSwipe, onDrop, edit, s });
+  cb.current = { onTap, onHold, onSwipe, onDrop, edit, s };
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -55,6 +61,9 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
         held.current = false;
         setDown(true);
         clr(hold.current);
+        if (cb.current.edit) {
+          return;
+        }
         hold.current = setTimeout(() => {
           held.current = true;
           setDown(false);
@@ -65,12 +74,24 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
         if (Math.hypot(g.dx, g.dy) > 12) {
           clr(hold.current);
           setDown(false);
+          if (cb.current.edit) {
+            setLifted(true);
+            pos.setValue({ x: g.dx, y: g.dy });
+          }
         }
       },
       onPanResponderRelease: (_, g) => {
         clr(hold.current);
         setDown(false);
         if (held.current) {
+          return;
+        }
+        if (cb.current.edit && Math.hypot(g.dx, g.dy) >= 12) {
+          // a drag: the nearest cell to where the widget was let go
+          const step = (CELL + GAP) * cb.current.s;
+          pos.setValue({ x: 0, y: 0 });
+          setLifted(false);
+          cb.current.onDrop?.(Math.round(g.dx / step), Math.round(g.dy / step));
           return;
         }
         if (Math.hypot(g.dx, g.dy) < 12) {
@@ -83,6 +104,8 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
       onPanResponderTerminate: () => {
         clr(hold.current);
         setDown(false);
+        pos.setValue({ x: 0, y: 0 });
+        setLifted(false);
       },
     }),
   ).current;
@@ -95,14 +118,25 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
     top: x.r * (CELL + GAP) * s,
     width: w,
     height: h,
-    transform: [{ scale: down ? 0.97 : 1 }],
+    zIndex: lifted ? 3 : 0,
+    opacity: moving ? 0.35 : 1,
+    transform: [{ translateX: pos.x }, { translateY: pos.y }, { scale: down ? 0.97 : 1 }],
   };
+  const radius = x.w === 1 ? w / 2 : x.h === 1 ? 38 * s : 36 * s;
+  // while editing, a thin ring 3 units outside the edge; the selected one in the accent
+  const ring = edit ? (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', left: -4 * s, top: -4 * s, right: -4 * s, bottom: -4 * s, borderRadius: radius + 4 * s, borderWidth: sel ? 2 : 1, borderColor: sel ? t.acc : t.ink + '47' }}
+    />
+  ) : null;
 
   if (x.k === 'music' && sz(x) === '2x2') {
     return (
-      <View style={frame} {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel={`music, ${playing ? 'pause' : 'play'}`}>
+      <Animated.View style={frame} {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel={`music, ${playing ? 'pause' : 'play'}`}>
         <Disc playing={playing} size={160} title={title} />
-      </View>
+        {ring}
+      </Animated.View>
     );
   }
 
@@ -139,7 +173,7 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
   const pad = x.w === 2 && x.h === 1 ? { paddingHorizontal: 14 * s, paddingVertical: 10 * s } : { padding: 8 * s };
 
   return (
-    <View
+    <Animated.View
       {...pan.panHandlers}
       accessible
       accessibilityRole="button"
@@ -150,7 +184,7 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
         frame,
         pad,
         {
-          borderRadius: x.w === 1 ? w / 2 : x.h === 1 ? 38 * s : 36 * s,
+          borderRadius: radius,
           backgroundColor: o.lit ? t.acc : t.sf,
           alignItems: lab ? 'flex-start' : 'center',
           justifyContent: lab ? 'flex-start' : 'center',
@@ -170,6 +204,7 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe }: Props) 
           ))}
         </View>
       ) : null}
-    </View>
+      {ring}
+    </Animated.View>
   );
 }

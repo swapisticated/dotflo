@@ -84,6 +84,7 @@ const P = {
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',
   musicOff: 'M9 18V6l10-2v9M3 3l18 18M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
 };
 
 export function Ic({ name, size = 24, color }: { name: keyof typeof P; size?: number; color?: string }) {

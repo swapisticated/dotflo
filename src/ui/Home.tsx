@@ -2,8 +2,9 @@ import React from 'react';
 import { Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import { PillDots } from './Disc';
 import { Widget } from './Widget';
+import { EditBar, FreeCell } from './Edit';
 import { AppButton, Head, Mono, useLayout, useTheme } from './kit';
-import type { WOut, Wid } from '../lib/widgets';
+import { freeCells, type WOut, type Wid } from '../lib/widgets';
 import type { AppInfo } from '../lib/search';
 
 export type Slot = { kind: 't' | 'd'; i: number };
@@ -30,6 +31,15 @@ type Props = {
   onPill: () => void;
   onEmptyHold: () => void;
   whatsAppPkg: (a: AppInfo) => boolean;
+  // editing the home
+  edit: boolean;
+  sel: number | null; // the widget whose sheet is open
+  mv: number | null; // the widget being moved by tap
+  onCell: (c: number, r: number) => void;
+  onDrop: (i: number, dc: number, dr: number) => void;
+  onDone: () => void;
+  onEditSettings: () => void;
+  onAddWidget: () => void;
 };
 
 export function Home(p: Props) {
@@ -56,8 +66,8 @@ export function Home(p: Props) {
     );
   return (
     <View style={{ flex: 1 }}>
-      {/* empty space: hold for settings */}
-      <Pressable accessible={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} delayLongPress={520} onLongPress={p.onEmptyHold} />
+      {/* empty space: hold to edit the home */}
+      <Pressable accessible={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} delayLongPress={520} onLongPress={p.edit ? undefined : p.onEmptyHold} />
       <View pointerEvents="box-none" style={{ flex: 1, opacity: p.dimmed ? 0.15 : 1 }}>
         <View pointerEvents="none" style={{ position: 'absolute', left: 20 * s, right: 20 * s, top: headTop }}>
           <Head a={p.head[0]} b={p.head[1]} />
@@ -80,11 +90,18 @@ export function Home(p: Props) {
               onTap={() => p.onWidget(i)}
               onHold={() => p.onHoldWidget(i)}
               onSwipe={d => p.onSwipeWidget(i, d)}
+              edit={p.edit}
+              sel={p.sel === i}
+              moving={p.mv === i}
+              onDrop={(dc, dr) => p.onDrop(i, dc, dr)}
             />
           ))}
+          {p.edit ? freeCells(p.wid).map(([c, r]) => <FreeCell key={`${c}${r}`} c={c} r={r} moving={p.mv != null} onPress={() => p.onCell(c, r)} />) : null}
         </View>
         {/* eight apps in two rows of four */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 16 * s, top: y(482), width: 328 * s, flexDirection: 'row', flexWrap: 'wrap' }}>
+        <View
+          pointerEvents={p.edit ? 'none' : 'box-none'}
+          style={{ position: 'absolute', left: 16 * s, top: y(482), width: 328 * s, flexDirection: 'row', flexWrap: 'wrap', opacity: p.edit ? 0.2 : 1 }}>
           {p.tray.map((a, i) => (
             <View key={i} style={{ width: '25%', alignItems: 'center', marginVertical: 8 * s }}>
               {slotBtn(a, { kind: 't', i }, 60, false)}
@@ -92,9 +109,11 @@ export function Home(p: Props) {
           ))}
         </View>
       </View>
+      {p.edit ? <EditBar onSettings={p.onEditSettings} onDone={p.onDone} onAdd={p.onAddWidget} /> : null}
       <View
         pointerEvents="box-none"
         style={{
+          display: p.edit ? 'none' : 'flex',
           position: 'absolute',
           left: 18 * s,
           right: 18 * s,

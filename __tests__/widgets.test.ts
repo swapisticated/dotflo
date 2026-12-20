@@ -1,4 +1,4 @@
-import { DEFAULT_WID, free, glyphs, render, sanitizeWid, spot, type WInput, type Wid } from '../src/lib/widgets';
+import { DEFAULT_WID, addWidget, drop, free, freeCells, glyphs, moveTo, removeWidget, render, replaceWidget, resize, sanitizeWid, spot, type WInput, type Wid } from '../src/lib/widgets';
 
 const base: WInput = {
   now: new Date(2026, 11, 20, 17, 2),
@@ -94,5 +94,46 @@ describe('what widgets show', () => {
   test('the torch fills its shape while on', () => {
     expect(render(find('torch'), base).lit).toBe(false);
     expect(render(find('torch'), { ...base, torch: true }).lit).toBe(true);
+  });
+});
+
+
+describe('editing the home', () => {
+  const D = DEFAULT_WID;
+  const torch = D.findIndex(x => x.k === 'torch');
+  const time = D.findIndex(x => x.k === 'time');
+  const weather = D.findIndex(x => x.k === 'weather');
+
+  test('removing frees its cells', () => {
+    expect(freeCells(D)).toEqual([]);
+    expect(freeCells(removeWidget(D, torch))).toEqual([[2, 3]]);
+  });
+
+  test('a size with no room anywhere is refused; with room it keeps its corner', () => {
+    expect(resize(D, time, '4x2')).toBeNull();
+    const w = resize(removeWidget(D, weather), time, '4x2')!;
+    expect(w.find(x => x.k === 'time')).toEqual({ k: 'time', c: 0, r: 0, w: 4, h: 2 });
+  });
+
+  test('move by tap pulls in from the edge and refuses a full place', () => {
+    const w = removeWidget(D, torch); // (2,3) is free
+    const timer = w.findIndex(x => x.k === 'timer');
+    expect(moveTo(w, timer, 2, 3)!.find(x => x.k === 'timer')).toMatchObject({ c: 2, r: 3 });
+    expect(moveTo(w, timer, 0, 0)).toBeNull();
+  });
+
+  test('a drop swaps two widgets of the same size, and refuses anything else', () => {
+    const w = drop(D, time, 2, 0)!; // time onto weather, both 2x2
+    expect(w.find(x => x.k === 'time')).toMatchObject({ c: 2, r: 0 });
+    expect(w.find(x => x.k === 'weather')).toMatchObject({ c: 0, r: 0 });
+    expect(drop(D, torch, 2, 2)).toBeNull(); // a 1x1 onto the 2x1 message
+  });
+
+  test('add goes to the free place; change keeps the place', () => {
+    const w = removeWidget(D, torch);
+    expect(addWidget(w, 'weather', '1x1')!.at(-1)).toEqual({ k: 'weather', c: 2, r: 3, w: 1, h: 1 });
+    expect(addWidget(w, 'time', '2x2')).toBeNull();
+    const msg = D.findIndex(x => x.k === 'message');
+    expect(replaceWidget(D, msg, 'timer', '2x1')![msg]).toEqual({ k: 'timer', c: 2, r: 2, w: 2, h: 1 });
   });
 });

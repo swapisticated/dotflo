@@ -3,7 +3,7 @@ import { BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, Vie
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Task } from './src/lib/faces';
-import { render, sz, type WInput } from './src/lib/widgets';
+import { addWidget, drop, moveTo, removeWidget, render, replaceWidget, resize, sz, type Kind, type WInput } from './src/lib/widgets';
 import { Notifs, Sys, hasContacts, askContacts, useApps, useNotif } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
@@ -15,8 +15,11 @@ import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { type Choices } from './src/lib/setup';
 import { MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
+import { Picker, WidgetSheet } from './src/ui/Edit';
 
-type Sheeted = null | 'settings' | 'message' | 'tasks';
+type Sheeted = null | 'settings' | 'message' | 'tasks' | 'widget' | 'picker';
+// the picker adds at a free cell {c, r}, replaces widget {i}, or adds at the first free place {}
+type PickFor = { c?: number; r?: number; i?: number };
 type Drawn = { open: boolean; typing: boolean; pick: Slot | null; rename: AppInfo | null };
 const CLOSED: Drawn = { open: false, typing: false, pick: null, rename: null };
 
@@ -54,6 +57,10 @@ function Launcher() {
   const [torch, setTorch] = useState(false);
   const [timerEnd, setTimerEnd] = useState(0);
   const [wpop, setWpop] = useState<PopItem[] | null>(null);
+  const [edit, setEdit] = useState(false);
+  const [selW, setSelW] = useState<number | null>(null); // the widget whose sheet is open
+  const [mv, setMv] = useState<number | null>(null); // the widget being moved by tap
+  const [pickFor, setPickFor] = useState<PickFor>({});
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -110,7 +117,8 @@ function Launcher() {
         : live === 'music'
           ? [media?.title ?? '', media?.artist ?? '']
           : [now.toLocaleDateString('en', { weekday: 'long' }), now.toLocaleDateString('en', { month: 'long', day: 'numeric' })];
-  const tag = live === 'date' ? null : live === 'music' ? 'playing' : live;
+  const tag = edit || live === 'date' ? null : live === 'music' ? 'playing' : live;
+  const editHead: [string, string] = mv != null && st.wid[mv] ? [`Move the ${st.wid[mv].k}`, 'tap a free spot'] : ['Edit home', 'tap or drag'];
 
   const say = (a: string, b: string) => {
     setNotice([a, b]);
@@ -139,6 +147,9 @@ function Launcher() {
     setSheet(null);
     setPop(null);
     setWpop(null);
+    setEdit(false);
+    setMv(null);
+    setSelW(null);
     Keyboard.dismiss();
   }, []);
 
@@ -177,6 +188,11 @@ function Launcher() {
 
   const tapWidget = (i: number) => {
     const x = st.wid[i];
+    if (edit) {
+      setMv(null);
+      setSelW(i);
+      return setSheet('widget');
+    }
     switch (x.k) {
       case 'time':
         return Sys.openClock(false);
@@ -207,7 +223,56 @@ function Launcher() {
         { label: 'open clock', outline: true, onPress: () => (setWpop(null), Sys.openClock(true)) },
       ]);
     } else if (x.k === 'music' && access) {
-      setWpop([{ label: playing ? 'pause' : 'play', onPress: () => (setWpop(null), Notifs.togglePlay()) }]);
+      setWpop([{ label: playing ? 'pause' : 'play', onPress: () => (setWpop(null), Notifs.togglePlay()) }, editItem(i)]);
+    } else {
+      setWpop([editItem(i)]);
+    }
+  };
+  const editItem = (i: number): PopItem => ({ label: 'edit home', outline: true, onPress: () => (setWpop(null), enterEdit(i)) });
+
+  // ----- editing the home -----
+  const enterEdit = (i?: number) => {
+    setDrawer(CLOSED);
+    setPop(null);
+    setWpop(null);
+    setMv(null);
+    setEdit(true);
+    if (i != null) {
+      setSelW(i);
+      setSheet('widget');
+    } else {
+      setSheet(null);
+    }
+  };
+  const doneEditing = () => {
+    setEdit(false);
+    setMv(null);
+    setSelW(null);
+    setSheet(null);
+  };
+  const noRoom = (b: string) => say('No room', b);
+  const save = (w: ReturnType<typeof resize>, why: string) => (w ? (store.set({ wid: w }), true) : (noRoom(why), false));
+  const tapCell = (c: number, r: number) => {
+    if (mv != null) {
+      if (save(moveTo(st.wid, mv, c, r), 'pick a bigger free spot')) {
+        setMv(null);
+      }
+      return;
+    }
+    setPickFor({ c, r });
+    setSheet('picker');
+  };
+  const dropWidget = (i: number, dc: number, dr: number) => {
+    const x = st.wid[i];
+    if (dc || dr) {
+      save(drop(st.wid, i, x.c + dc, x.r + dr), 'drop it on a free spot');
+    }
+  };
+  const pickWidget = (k: Kind, size: string) => {
+    const w = pickFor.i != null ? replaceWidget(st.wid, pickFor.i, k, size) : addWidget(st.wid, k, size, pickFor.c ?? 0, pickFor.r ?? 0);
+    if (save(w, 'remove a widget first')) {
+      setSheet(null);
+      setSelW(null);
     }
   };
 
@@ -225,7 +290,7 @@ function Launcher() {
   // swipe up anywhere on home opens the app list
   const swipe = useRef({ open: (_t: boolean) => {}, can: true });
   swipe.current.open = t => openDrawer(t);
-  swipe.current.can = !drawer.open && !sheet && !pop && !wpop;
+  swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit;
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => swipe.current.can && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
@@ -274,7 +339,7 @@ function Launcher() {
         <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => setSize(e.nativeEvent.layout)} {...pan.panHandlers}>
           <StatusBar translucent backgroundColor="transparent" barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Home
-            head={notice ?? head}
+            head={notice ?? (edit ? editHead : head)}
             tag={notice ? null : tag}
             wid={st.wid}
             outs={outs}
@@ -293,8 +358,16 @@ function Launcher() {
             onHoldApp={(a, slot) => holdApp(a, slot)}
             onAdd={slot => openDrawer(false, slot)}
             onPill={() => openDrawer(true)}
-            onEmptyHold={() => setSheet('settings')}
+            onEmptyHold={() => enterEdit()}
             whatsAppPkg={a => !!msg && a.packageName === msg.pkg}
+            edit={edit}
+            sel={sheet === 'widget' ? selW : null}
+            mv={mv}
+            onCell={tapCell}
+            onDrop={dropWidget}
+            onDone={doneEditing}
+            onEditSettings={() => setSheet('settings')}
+            onAddWidget={() => (setPickFor({}), setSheet('picker'))}
           />
           <Drawer
             open={drawer.open}
@@ -367,6 +440,7 @@ function Launcher() {
                 }
               }}
               onSetup={() => (setSheet(null), store.set({ done: false }))}
+              onEdit={() => enterEdit()}
               onPeople={async v => {
                 if (v && !(await hasContacts()) && !(await askContacts())) {
                   return;
@@ -398,6 +472,21 @@ function Launcher() {
                 }}
               />
             ) : null}
+          </Sheet>
+          <Sheet open={sheet === 'widget' && selW != null} onClose={() => (setSheet(null), setSelW(null))} kb={kb}>
+            {selW != null ? (
+              <WidgetSheet
+                wid={st.wid}
+                i={selW}
+                onSize={size => save(resize(st.wid, selW, size), 'for that size')}
+                onMove={() => (setSheet(null), setMv(selW), setSelW(null))}
+                onChange={() => (setPickFor({ i: selW }), setSheet('picker'))}
+                onRemove={() => (store.set({ wid: removeWidget(st.wid, selW) }), setSheet(null), setSelW(null))}
+              />
+            ) : null}
+          </Sheet>
+          <Sheet open={sheet === 'picker'} onClose={() => (setSheet(null), setSelW(null))} kb={kb}>
+            <Picker wid={st.wid} skip={pickFor.i ?? -1} change={pickFor.i != null} onPick={pickWidget} />
           </Sheet>
           <Sheet open={sheet === 'tasks'} onClose={() => setSheet(null)} kb={kb}>
             <TasksSheet

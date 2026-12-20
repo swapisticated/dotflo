@@ -86,6 +86,7 @@ type SettingsProps = {
   onMsg: (v: boolean) => void;
   onPeople: (v: boolean) => void;
   onSetup: () => void;
+  onEdit: () => void;
   onIcons: (v: 'dots' | 'plain') => void;
 };
 
@@ -94,8 +95,11 @@ export function Settings(p: SettingsProps) {
   const onOff: [string, string][] = [['1', 'on'], ['0', 'off']];
   return (
     <View>
-      <Head a="Settings" b="hold any app to change it" size={28} />
+      <Head a="Settings" b="or hold an empty spot on home" size={28} />
       <View style={{ height: 14 }} />
+      <Row label="home screen">
+        <Seg items={[['edit', 'edit']]} value="" onChange={p.onEdit} />
+      </Row>
       <Row label="theme">
         <Seg items={[['dark', 'dark'], ['light', 'light']]} value={p.dark ? 'dark' : 'light'} onChange={k => p.onDark(k === 'dark')} />
       </Row>
