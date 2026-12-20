@@ -502,7 +502,7 @@ function Launcher() {
             />
           </Sheet>
           <Sheet open={sheet === 'icons'} onClose={() => setSheet(null)} kb={kb}>
-            <IconPack value={st.ip} view={st.view} onView={v => store.set({ view: v })} onChange={patch => store.set(s => ({ ip: { ...s.ip, ...patch } }))} />
+            <IconPack value={st.ip} view={st.view} pack={st.icons} onPack={v => store.set({ icons: v })} onView={v => store.set({ view: v })} onChange={ip => store.set({ ip })} />
           </Sheet>
           <Sheet open={sheet === 'message' && !!msg} onClose={() => setSheet(null)} kb={kb}>
             {msg ? (

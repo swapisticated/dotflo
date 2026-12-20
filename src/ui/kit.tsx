@@ -6,7 +6,7 @@ import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import type { IconPaths } from '../lib/dotIcons';
-import { lookFor } from '../lib/iconStyle';
+import { lookFor, type IconStyle } from '../lib/iconStyle';
 import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
@@ -115,15 +115,18 @@ type BtnProps = {
   flat?: boolean;
   held?: boolean;
   children?: React.ReactNode;
+  preview?: { ip: IconStyle; pack: 'dots' | 'plain' }; // the look sheet's draft, not yet saved
 };
 
-export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, children }: BtnProps) {
+export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, children, preview }: BtnProps) {
   const t = useTheme();
   const { s } = useLayout();
   const d = size * s;
   const inv = invert || held;
-  const ip = useStore(st => st.ip);
-  const pack = useStore(st => st.icons);
+  const savedIp = useStore(st => st.ip);
+  const savedPack = useStore(st => st.icons);
+  const ip = preview?.ip ?? savedIp;
+  const pack = preview?.pack ?? savedPack;
   const look = lookFor(ip, t, app?.packageName ?? '', app?.name ?? '', d);
   // with the dot pack the icon is its own tile; with plain icons it sits on a surface in the chosen shape
   const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : t.sf;
@@ -149,7 +152,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : t.ink }} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : t.ink }} pack={pack} />}
       {badge ? (
         <View
           style={{
@@ -170,8 +173,9 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 }
 
 /** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
-export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number; look: Look }) {
-  const style = useStore(st => st.icons);
+export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: number; look: Look; pack?: 'dots' | 'plain' }) {
+  const saved = useStore(st => st.icons);
+  const style = pack ?? saved;
   const uri = useIcon(app, style === 'plain');
   const color = look.glyph;
   if (!app) {
@@ -179,6 +183,10 @@ export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number;
   }
   if (style === 'dots') {
     return <DotIcon app={app} size={size} look={look} />;
+  }
+  if (uri && uri.endsWith('_g.png')) {
+    // an app with no themed icon: its own icon in grey, already in its own shape, so not tinted
+    return <Image source={{ uri }} style={{ width: size * 0.78, height: size * 0.78 }} fadeDuration={0} />;
   }
   if (uri) {
     return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;

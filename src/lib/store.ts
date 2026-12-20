@@ -39,7 +39,7 @@ export const DEFAULTS: Persisted = {
   msg: true,
   people: false,
   loc: false,
-  icons: 'dots',
+  icons: 'plain',
   view: 'list',
   ip: ICON_DEFAULTS,
   tray: [null, null, null, null, null, null, null, null],
@@ -80,7 +80,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.msg = raw.msg !== false;
   o.people = raw.people === true;
   o.loc = raw.loc === true;
-  o.icons = raw.icons === 'plain' ? 'plain' : 'dots';
+  o.icons = raw.icons === 'dots' ? 'dots' : 'plain';
   o.ip = sanitizeStyle(raw.ip);
   o.view = raw.view === 'text' || raw.view === 'grid' || raw.view === 'icons' ? raw.view : 'list';
   const slots = (v: unknown, n: number) =>

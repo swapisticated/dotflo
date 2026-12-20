@@ -103,7 +103,7 @@ export type Choices = {
   tray: string[]; // package names
 };
 
-export const emptyChoices = (): Choices => ({ home: null, notif: null, contacts: null, loc: null, acc: ACCENTS[0], auto: true, icons: 'dots', tray: [] });
+export const emptyChoices = (): Choices => ({ home: null, notif: null, contacts: null, loc: null, acc: ACCENTS[0], auto: true, icons: 'plain', tray: [] });
 
 export const TRAY_SIZE = 4;
 

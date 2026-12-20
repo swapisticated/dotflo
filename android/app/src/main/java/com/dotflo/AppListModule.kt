@@ -12,6 +12,8 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -127,22 +129,32 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         }
     }
 
-    /** Path of a one-colour mask of the app's themed icon, or null if the app has none. */
+    /**
+     * The app's icon in one colour. With a themed (monochrome) icon: a one-colour mask, tinted in js.
+     * Without one: the app's own icon in grey, saved as `_g.png` so js shows it untinted.
+     */
     @ReactMethod
     fun getIcon(pkg: String, updated: Double, promise: Promise) {
         io.execute {
             try {
-                val dir = File(ctx.cacheDir, "icons").apply { mkdirs() }
+                // icons2: the first cache marked apps without a themed icon as having none at all
+                val dir = File(ctx.cacheDir, "icons2").apply { mkdirs() }
                 val f = File(dir, "${pkg}_${updated.toLong()}.png")
-                val none = File(dir, "${pkg}_${updated.toLong()}.none")
+                val g = File(dir, "${pkg}_${updated.toLong()}_g.png")
                 if (f.exists()) return@execute promise.resolve("file://${f.absolutePath}")
-                if (none.exists()) return@execute promise.resolve(null)
-                val mono = if (Build.VERSION.SDK_INT >= 33) {
-                    (pm.getApplicationIcon(pkg) as? AdaptiveIconDrawable)?.monochrome
-                } else null
+                if (g.exists()) return@execute promise.resolve("file://${g.absolutePath}")
+                val icon = pm.getApplicationIcon(pkg)
+                val mono = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
                 if (mono == null) {
-                    none.createNewFile()
-                    return@execute promise.resolve(null)
+                    // no themed icon: draw the app's own icon with its colour taken out
+                    val n = 192
+                    val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+                    val grey = icon.mutate()
+                    grey.setBounds(0, 0, n, n)
+                    grey.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+                    grey.draw(Canvas(bmp))
+                    FileOutputStream(g).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    return@execute promise.resolve("file://${g.absolutePath}")
                 }
                 // the adaptive layer is 108dp and only the middle 72dp is shown
                 val full = 324

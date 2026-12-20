@@ -277,9 +277,40 @@ function Choice({ items, value, onChange, label }: { items: [string, string][]; 
 }
 
 /** change how the dot-matrix icons and the app list look, with a live preview */
-export function IconPack({ value, view, onView, onChange }: { value: IconStyle; view: string; onView: (v: 'list' | 'text' | 'grid' | 'icons') => void; onChange: (patch: Partial<IconStyle>) => void }) {
+type Pack = 'dots' | 'plain';
+type ListView = 'list' | 'text' | 'grid' | 'icons';
+
+/**
+ * How apps look. The sheet works on a draft: the preview follows every tap at once, and the rest of the
+ * app is updated once the picking pauses (400 ms) or the sheet closes. Saving on every tap redrew every
+ * icon behind the sheet each time, which made the sheet lag.
+ */
+export function IconPack({ value, view, pack, onView, onPack, onChange }: { value: IconStyle; view: ListView; pack: Pack; onView: (v: ListView) => void; onPack: (v: Pack) => void; onChange: (ip: IconStyle) => void }) {
   const t = useTheme();
   const { h } = useLayout();
+  const [d, setD] = useState({ ip: value, pack, view });
+  const latest = useRef(d);
+  latest.current = d;
+  const apply = useRef((_: typeof d) => {});
+  apply.current = x => {
+    if (x.ip !== value) {
+      onChange(x.ip);
+    }
+    if (x.pack !== pack) {
+      onPack(x.pack);
+    }
+    if (x.view !== view) {
+      onView(x.view);
+    }
+  };
+  useEffect(() => {
+    const id = setTimeout(() => apply.current(d), 400);
+    return () => clearTimeout(id);
+  }, [d]);
+  useEffect(() => () => apply.current(latest.current), []);
+  const set = (patch: Partial<IconStyle>) => setD(x => ({ ...x, ip: { ...x.ip, ...patch } }));
+  const v = d.ip;
+  const dots = d.pack === 'dots';
   const lv = (names: string[]): [string, string][] => names.map((n, i) => [String(i), n]);
   return (
     <View>
@@ -287,63 +318,69 @@ export function IconPack({ value, view, onView, onChange }: { value: IconStyle; 
       <View style={{ height: 14 }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 24, backgroundColor: t.bg }}>
         {SAMPLE.map(a => (
-          <AppButton key={a.packageName} app={a} size={46} />
+          <AppButton key={a.packageName} app={a} size={46} preview={{ ip: v, pack: d.pack }} />
         ))}
       </View>
       <ScrollView style={{ maxHeight: h * 0.44, marginTop: 18 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 18, paddingBottom: 6 }}>
         <View>
+          <Cap>ICONS</Cap>
+          <Choice label="icons" items={[['plain', 'mono'], ['dots', 'dot matrix']]} value={d.pack} onChange={k => setD(x => ({ ...x, pack: k as Pack }))} />
+        </View>
+        <View>
           <Cap>APP LIST</Cap>
-          <Choice label="app list" items={[['list', 'icon + text'], ['text', 'text'], ['grid', 'grid'], ['icons', 'icons']]} value={view} onChange={k => onView(k as 'list' | 'text' | 'grid' | 'icons')} />
+          <Choice label="app list" items={[['list', 'icon + text'], ['text', 'text'], ['grid', 'grid'], ['icons', 'icons']]} value={d.view} onChange={k => setD(x => ({ ...x, view: k as ListView }))} />
         </View>
         <View>
           <Cap>SHAPE</Cap>
-          <Choice label="shape" items={SHAPES.map(k => [k, k])} value={value.shape} onChange={k => onChange({ shape: k as IconStyle['shape'] })} />
+          <Choice label="shape" items={SHAPES.map(k => [k, k])} value={v.shape} onChange={k => set({ shape: k as IconStyle['shape'] })} />
         </View>
-        <View>
-          <Cap>COLOUR</Cap>
-          <Choice label="colour" items={[['app', 'app'], ['ink', 'mono'], ['accent', 'accent'], ['custom', 'custom']]} value={value.tone} onChange={k => onChange({ tone: k as IconStyle['tone'] })} />
-          {value.tone === 'custom' ? (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-              {HUES.map(hue => (
-                <Pressable
-                  key={hue}
-                  accessibilityRole="button"
-                  accessibilityLabel={`hue ${hue}`}
-                  accessibilityState={{ selected: hue === value.hue }}
-                  onPress={() => onChange({ hue })}
-                  style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: hsl(hue, 62, t.dark ? 52 : 46), borderWidth: hue === value.hue ? 2 : 0, borderColor: t.ink }}
-                />
-              ))}
+        {dots ? (
+          <>
+            <View>
+              <Cap>COLOUR</Cap>
+              <Choice label="colour" items={[['app', 'app'], ['ink', 'mono'], ['accent', 'accent'], ['custom', 'custom']]} value={v.tone} onChange={k => set({ tone: k as IconStyle['tone'] })} />
+              {v.tone === 'custom' ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+                  {HUES.map(hue => (
+                    <Pressable
+                      key={hue}
+                      accessibilityRole="button"
+                      accessibilityLabel={`hue ${hue}`}
+                      accessibilityState={{ selected: hue === v.hue }}
+                      onPress={() => set({ hue })}
+                      style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: hsl(hue, 62, t.dark ? 52 : 46), borderWidth: hue === v.hue ? 2 : 0, borderColor: t.ink }}
+                    />
+                  ))}
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
-        <View>
-          <Cap>TILE</Cap>
-          <Choice label="tile" items={[['solid', 'solid'], ['dim', 'dim'], ['none', 'none']]} value={value.fill} onChange={k => onChange({ fill: k as IconStyle['fill'] })} />
-        </View>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Cap>DOT SIZE</Cap>
-            <Choice label="dot size" items={lv(['s', 'm', 'l'])} value={String(value.dots)} onChange={k => onChange({ dots: Number(k) as IconStyle['dots'] })} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Cap>GLOW</Cap>
-            <Choice label="glow" items={lv(['off', 'soft', 'high'])} value={String(value.glow)} onChange={k => onChange({ glow: Number(k) as IconStyle['glow'] })} />
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-end' }}>
-          <View style={{ flex: 1 }}>
-            <Cap>FAINT DOTS</Cap>
-            <Choice label="faint dots" items={[['1', 'on'], ['0', 'off']]} value={value.ghost ? '1' : '0'} onChange={k => onChange({ ghost: k === '1' })} />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="reset to default"
-            onPress={() => onChange(ICON_DEFAULTS)}
-            style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14, color: t.lab }}>reset</Text>
-          </Pressable>
-        </View>
+            <View>
+              <Cap>TILE</Cap>
+              <Choice label="tile" items={[['solid', 'solid'], ['dim', 'dim'], ['none', 'none']]} value={v.fill} onChange={k => set({ fill: k as IconStyle['fill'] })} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Cap>DOT SIZE</Cap>
+                <Choice label="dot size" items={lv(['s', 'm', 'l'])} value={String(v.dots)} onChange={k => set({ dots: Number(k) as IconStyle['dots'] })} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Cap>GLOW</Cap>
+                <Choice label="glow" items={lv(['off', 'soft', 'high'])} value={String(v.glow)} onChange={k => set({ glow: Number(k) as IconStyle['glow'] })} />
+              </View>
+            </View>
+            <View>
+              <Cap>FAINT DOTS</Cap>
+              <Choice label="faint dots" items={[['1', 'on'], ['0', 'off']]} value={v.ghost ? '1' : '0'} onChange={k => set({ ghost: k === '1' })} />
+            </View>
+          </>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="reset to default"
+          onPress={() => setD(x => ({ ...x, ip: ICON_DEFAULTS, pack: 'plain' }))}
+          style={{ height: 44, borderRadius: 22, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 14, color: t.lab }}>reset</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
