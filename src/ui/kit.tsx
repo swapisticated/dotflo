@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, dotPaths } from '../lib/dotIcons';
+import { lookFor } from '../lib/iconStyle';
+import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
 
@@ -113,8 +115,11 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const { s } = useLayout();
   const d = size * s;
   const inv = invert || held;
-  const bg = dotted || plus || flat ? 'transparent' : t.sf;
-  const fg = plus ? t.mut : t.ink;
+  const ip = useStore(st => st.ip);
+  const look = lookFor(flat ? { ...ip, fill: 'none' } : ip, t, app?.packageName ?? '', app?.name ?? '', d);
+  const bg = dotted || plus ? 'transparent' : look.bg;
+  const fg = plus ? t.mut : look.fg;
+  const radius = plus || dotted ? d / 2 : look.radius;
   return (
     <Pressable
       accessibilityRole="button"
@@ -126,7 +131,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         {
           width: d,
           height: d,
-          borderRadius: d / 2,
+          borderRadius: radius,
           backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
@@ -135,7 +140,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} color={fg} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={look} />}
       {badge ? (
         <View
           style={{
@@ -156,15 +161,15 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 }
 
 /** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
-export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number; color: string }) {
+export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number; look: Look }) {
   const style = useStore(st => st.icons);
   const uri = useIcon(app?.packageName);
-  const t = useTheme();
+  const color = look.fg;
   if (!app) {
     return null;
   }
   if (style === 'dots') {
-    return <DotIcon app={app} size={size * 0.68} color={color} dim={t.dot} />;
+    return <DotIcon app={app} size={size * 0.68} look={look} />;
   }
   if (uri) {
     return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
@@ -177,21 +182,24 @@ export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number
 }
 
 const PITCH = 10;
-const pathCache = new Map<string, { on: string; off: string }>();
+const pathCache = new Map<string, { on: string; off: string; halo: string }>();
 
-/** one app icon on a 9 by 9 grid of dots: lit dots in ink, the rest faint */
-export const DotIcon = React.memo(function DotIcon({ app, size, color, dim }: { app: AppInfo; size: number; color: string; dim: string }) {
-  const key = app.packageName + '|' + app.name;
+/** one app icon on a 9 by 9 grid of dots: lit dots in the tone, the rest faint, with an optional glow */
+export const DotIcon = React.memo(function DotIcon({ app, size, look }: { app: AppInfo; size: number; look: Look }) {
+  const key = `${app.packageName}|${app.name}|${look.dotR}|${look.glow}`;
   let p = pathCache.get(key);
   if (!p) {
-    p = dotPaths(dotArt(app.packageName, app.name).rows, PITCH, 3.4, 1.3);
+    const rows = dotArt(app.packageName, app.name).rows;
+    const lit = dotPaths(rows, PITCH, look.dotR, 1.3);
+    p = { ...lit, halo: look.glow ? dotPaths(rows, PITCH, look.dotR + (look.glow === 2 ? 3.4 : 2), 0).on : '' };
     pathCache.set(key, p);
   }
   const box = GRID * PITCH;
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`}>
-      <Path d={p.off} fill={dim} />
-      <Path d={p.on} fill={color} />
+    <Svg width={(size * (box + 12)) / box} height={(size * (box + 12)) / box} viewBox={`-6 -6 ${box + 12} ${box + 12}`}>
+      <Path d={p.off} fill={look.ghost} />
+      {p.halo ? <Path d={p.halo} fill={look.fg} fillOpacity={look.glow === 2 ? 0.3 : 0.22} /> : null}
+      <Path d={p.on} fill={look.fg} />
     </Svg>
   );
 });

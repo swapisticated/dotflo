@@ -13,9 +13,9 @@ import { LayoutCtx, ThemeCtx, useMakeLayout } from './src/ui/kit';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { type Choices } from './src/lib/setup';
-import { MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
+import { IconPack, MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
 
-type Sheeted = null | 'settings' | 'message' | 'tasks';
+type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks';
 type Drawn = { open: boolean; typing: boolean; pick: Slot | null; rename: AppInfo | null };
 const CLOSED: Drawn = { open: false, typing: false, pick: null, rename: null };
 
@@ -314,6 +314,7 @@ function Launcher() {
               people={st.people}
               icons={st.icons}
               onIcons={v => store.set({ icons: v })}
+              onCustomise={() => setSheet('icons')}
               onDark={v => store.set({ dark: v })}
               onAcc={c => store.set({ acc: c })}
               onAuto={v => store.set({ auto: v })}
@@ -331,6 +332,9 @@ function Launcher() {
                 store.set({ people: v });
               }}
             />
+          </Sheet>
+          <Sheet open={sheet === 'icons'} onClose={() => setSheet('settings')} kb={kb}>
+            <IconPack value={st.ip} onChange={patch => store.set(s => ({ ip: { ...s.ip, ...patch } }))} />
           </Sheet>
           <Sheet open={sheet === 'message' && !!msg} onClose={() => setSheet(null)} kb={kb}>
             {msg ? (

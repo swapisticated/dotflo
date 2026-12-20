@@ -14,7 +14,9 @@ const art = (rows: string[]): string[] => {
 
 export type GlyphName =
   | 'phone' | 'camera' | 'chat' | 'mail' | 'browser' | 'maps' | 'music' | 'photos' | 'calendar'
-  | 'clock' | 'calculator' | 'settings' | 'files' | 'video' | 'notes' | 'store' | 'contacts';
+  | 'clock' | 'calculator' | 'settings' | 'files' | 'video' | 'notes' | 'store' | 'contacts'
+  | 'instagram' | 'spotify' | 'telegram' | 'x' | 'facebook' | 'pay' | 'cart' | 'food' | 'ride' | 'game'
+  | 'news' | 'health' | 'weather' | 'book' | 'social' | 'lock' | 'ai' | 'code' | 'shield' | 'tools';
 
 export const GLYPHS: Record<GlyphName, string[]> = {
   phone: art(['##.......', '###......', '###......', '.##......', '..##.....', '...###...', '.....###.', '......###', '.......##']),
@@ -34,6 +36,26 @@ export const GLYPHS: Record<GlyphName, string[]> = {
   notes: art(['.#######.', '.#.....#.', '.#.###.#.', '.#.....#.', '.#.###.#.', '.#.....#.', '.#.##..#.', '.#.....#.', '.#######.']),
   store: art(['...###...', '..#...#..', '#########', '#.......#', '#.......#', '#.......#', '#.......#', '#.......#', '#########']),
   contacts: art(['...###...', '..#...#..', '..#...#..', '...###...', '.........', '.#######.', '#.......#', '#.......#', '#.......#']),
+  instagram: art(['.#######.', '#.......#', '#..###..#', '#.#...#.#', '#.#...#.#', '#.#...#.#', '#..###.##', '#.......#', '.#######.']),
+  spotify: art(['..#####..', '.#.....#.', '#.#####.#', '#.......#', '#..###..#', '#.......#', '.#.###.#.', '..#####..']),
+  telegram: art(['........#', '......###', '....#####', '..#######', '###..####', '....####.', '.....###.', '.....#.#.', '......#..']),
+  x: art(['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '..#####..', '.###.###.', '###...###', '##.....##']),
+  facebook: art(['..#####..', '.#.....#.', '#..###..#', '#..#....#', '#.####..#', '#..#....#', '#..#....#', '.#.#...#.', '..#####..']),
+  pay: art(['#########', '#.......#', '#########', '#.......#', '#.##....#', '#.......#', '#.......#', '#########']),
+  cart: art(['#........', '.#.......', '.#######.', '.#.....#.', '.#.....#.', '..#####..', '..#...#..', '..#...#..', '...#.#...']),
+  food: art(['.#.#.#.#.', '.#.#.#.#.', '.#######.', '..#...#..', '..#...#..', '..#...#..', '..#...#..', '..#...#..', '..#...#..']),
+  ride: art(['...####..', '..#....#.', '.#######.', '#########', '#########', '#.#...#.#', '.##...##.']),
+  game: art(['.#######.', '#.......#', '#.#...#.#', '###...#.#', '#.#.....#', '#.......#', '.#######.']),
+  news: art(['#########', '#.......#', '#.###.#.#', '#.....#.#', '#.###.#.#', '#.....#.#', '#.###.#.#', '#.......#', '#########']),
+  health: art(['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....']),
+  weather: art(['....#....', '.#..#..#.', '..#####..', '.#######.', '..#####..', '.#..#..#.', '....#....']),
+  book: art(['.#######.', '##.....##', '#.#...#.#', '#.#...#.#', '#.#...#.#', '#.#...#.#', '#.#...#.#', '##.###.##', '.#######.']),
+  social: art(['.##...##.', '#..#.#..#', '#..#.#..#', '.##...##.', '.........', '#########', '#.......#', '#.......#']),
+  lock: art(['..#####..', '.#.....#.', '.#.....#.', '#########', '#.......#', '#...#...#', '#...#...#', '#.......#', '#########']),
+  ai: art(['....#....', '....#....', '...###...', '##.###.##', '#########', '##.###.##', '...###...', '....#....', '....#....']),
+  code: art(['...#...#.', '..#.....#', '.#.......', '#........', '.#.......', '..#.....#', '...#...#.']),
+  shield: art(['#########', '#.......#', '#.......#', '#...#...#', '#..###..#', '.#.....#.', '..#...#..', '...###...', '....#....']),
+  tools: art(['..###....', '.#...#...', '.#..##...', '..###....', '...#.....', '....#....', '.....#...', '......##.', '.......##']),
 };
 
 // which glyph an app gets, by its package name and its name. first match wins
@@ -41,11 +63,17 @@ const RULES: [GlyphName, RegExp][] = [
   ['camera', /camera/],
   ['contacts', /contacts?\b/],
   ['phone', /dialer|incallui|telecom|^phone$|\.phone$/],
-  ['chat', /whatsapp|messag|\bsms\b|\bmms\b|telegram|signal|slack|discord|chat|conversations/],
+  ['instagram', /instagram/],
+  ['telegram', /telegram/],
+  ['x', /^x$|twitter|\bx\.android/],
+  ['facebook', /facebook|messenger|\.katana/],
+  ['spotify', /spotify/],
+  ['ai', /\bai\b|chatgpt|gemini|claude|copilot|perplexity|openai|assistant/],
+  ['chat', /whatsapp|messag|\bsms\b|\bmms\b|signal|slack|discord|chat|conversations/],
   ['mail', /mail|outlook/],
   ['browser', /chrome|browser|firefox|brave|opera|duckduckgo|vivaldi/],
   ['maps', /maps|navigation|waze/],
-  ['music', /music|spotify|audio|sound|podcast|radio|jiosaavn|gaana/],
+  ['music', /music|audio|sound|podcast|radio|jiosaavn|gaana/],
   ['photos', /photo|gallery|image|picture/],
   ['calendar', /calendar/],
   ['clock', /clock|alarm|stopwatch|timer/],
@@ -55,6 +83,20 @@ const RULES: [GlyphName, RegExp][] = [
   ['video', /video|youtube|netflix|prime|hotstar|player|\btv\b|movies/],
   ['notes', /\bnotes?\b|keep|memo|notepad/],
   ['store', /\bstore\b|market|play\.store|vending|appgallery/],
+  ['pay', /\bpay\b|gpay|bank|wallet|upi|phonepe|paytm|\bcred\b|money|financ|invest|zerodha|groww|\bsbi\b|hdfc|icici|axis/],
+  ['food', /zomato|swiggy|food|pizza|domino|mcdonald|restaurant|recipe|kitchen|cafe|coffee/],
+  ['cart', /amazon|flipkart|shop|myntra|meesho|cart|blinkit|zepto|nykaa|ajio|bigbasket|grocer|deliver/],
+  ['ride', /uber|\bola\b|rapido|taxi|\bcab\b|lyft|\bride\b|irctc|train|flight|makemytrip|\bbus\b|indigo|travel|redbus/],
+  ['game', /game|pubg|bgmi|chess|ludo|puzzle|clash|minecraft|roblox|candy|\bplay games/],
+  ['weather', /weather|climate|\brain\b/],
+  ['health', /health|\bfit|yoga|sleep|medit|\bsteps?\b|pharm|medic|doctor|gym|workout|period/],
+  ['book', /\bbooks?\b|kindle|library|dictionary|duolingo|course|udemy|coursera|study|school|learn/],
+  ['news', /news|times of|hindu|medium|magazine|\bpapers?\b/],
+  ['social', /linkedin|snapchat|reddit|pinterest|tinder|bumble|threads|social|community|\bkoo\b|sharechat/],
+  ['lock', /password|vault|authenticator|bitwarden|1password|keepass|private|\block\b|authy/],
+  ['shield', /\bvpn\b|secur|antivirus|guard|proton|nord|firewall/],
+  ['code', /github|termux|vscode|terminal|\bcode\b|developer|\bssh\b/],
+  ['tools', /\btools?\b|cleaner|boost|manager|utility|scanner|speedtest|compass|torch|flashlight|ruler/],
 ];
 
 export const glyphFor = (pkg: string, name: string): GlyphName | null => {

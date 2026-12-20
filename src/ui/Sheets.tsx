@@ -3,7 +3,10 @@ import { Animated, Easing, Pressable, ScrollView, Text, TextInput, View } from '
 import { ACCENTS } from '../lib/theme';
 import type { Task } from '../lib/faces';
 import type { Msg } from '../lib/native';
-import { Head, Ic, useLayout, useTheme } from './kit';
+import { Head, Ic, AppButton, useLayout, useTheme } from './kit';
+import { FILLS, HUES, ICON_DEFAULTS, SHAPES, TONES, hsl } from '../lib/iconStyle';
+import type { IconStyle } from '../lib/iconStyle';
+import type { AppInfo } from '../lib/search';
 
 export function Sheet({ open, onClose, kb, children }: { open: boolean; onClose: () => void; kb: number; children: React.ReactNode }) {
   const t = useTheme();
@@ -87,6 +90,7 @@ type SettingsProps = {
   onPeople: (v: boolean) => void;
   onSetup: () => void;
   onIcons: (v: 'dots' | 'plain') => void;
+  onCustomise: () => void;
 };
 
 export function Settings(p: SettingsProps) {
@@ -126,6 +130,11 @@ export function Settings(p: SettingsProps) {
       <Row label="app icons">
         <Seg items={[['dots', 'dot matrix'], ['plain', 'plain']]} value={p.icons} onChange={k => p.onIcons(k as 'dots' | 'plain')} />
       </Row>
+      {p.icons === 'dots' ? (
+        <Row label="icon pack look">
+          <Seg items={[['go', 'customise']]} value="" onChange={p.onCustomise} />
+        </Row>
+      ) : null}
       <Row label="first-run setup">
         <Seg items={[['run', 'run again']]} value="" onChange={p.onSetup} />
       </Row>
@@ -226,3 +235,63 @@ export function TasksSheet({ tasks, onTick, onRemove, onAdd }: { tasks: Task[]; 
   );
 }
 
+
+const SAMPLE: AppInfo[] = [
+  ['com.whatsapp', 'WhatsApp'], ['com.instagram.android', 'Instagram'], ['com.spotify.music', 'Spotify'],
+  ['com.google.android.apps.maps', 'Maps'], ['in.swiggy.android', 'Swiggy'], ['com.phonepe.app', 'PhonePe'],
+].map(([packageName, name]) => ({ packageName, name, className: '', updated: 0, system: false }));
+
+/** change how the dot-matrix icon pack looks, with a live preview of six apps */
+export function IconPack({ value, onChange }: { value: IconStyle; onChange: (patch: Partial<IconStyle>) => void }) {
+  const t = useTheme();
+  const { h } = useLayout();
+  const lv = (names: string[]): [string, string][] => names.map((n, i) => [String(i), n]);
+  return (
+    <View>
+      <Head a="Icon pack" b="make the dots yours" size={28} />
+      <View style={{ height: 14 }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+        {SAMPLE.map(a => (
+          <AppButton key={a.packageName} app={a} size={50} />
+        ))}
+      </View>
+      <ScrollView style={{ maxHeight: h * 0.42 }} showsVerticalScrollIndicator={false}>
+        <Row label="shape">
+          <Seg items={SHAPES.map(k => [k, k])} value={value.shape} onChange={k => onChange({ shape: k as IconStyle['shape'] })} />
+        </Row>
+        <Row label="colour">
+          <Seg items={TONES.map(k => [k, k])} value={value.tone} onChange={k => onChange({ tone: k as IconStyle['tone'] })} />
+        </Row>
+        {value.tone === 'custom' ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+            {HUES.map(hue => (
+              <Pressable
+                key={hue}
+                accessibilityRole="button"
+                accessibilityLabel={`hue ${hue}`}
+                accessibilityState={{ selected: hue === value.hue }}
+                onPress={() => onChange({ hue })}
+                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: hsl(hue, 70, t.dark ? 62 : 45), borderWidth: hue === value.hue ? 2 : 0, borderColor: t.ink }}
+              />
+            ))}
+          </View>
+        ) : null}
+        <Row label="behind the dots">
+          <Seg items={FILLS.map(k => [k, k])} value={value.fill} onChange={k => onChange({ fill: k as IconStyle['fill'] })} />
+        </Row>
+        <Row label="dot size">
+          <Seg items={lv(['small', 'medium', 'large'])} value={String(value.dots)} onChange={k => onChange({ dots: Number(k) as IconStyle['dots'] })} />
+        </Row>
+        <Row label="glow">
+          <Seg items={lv(['off', 'soft', 'strong'])} value={String(value.glow)} onChange={k => onChange({ glow: Number(k) as IconStyle['glow'] })} />
+        </Row>
+        <Row label="faint dots">
+          <Seg items={[['1', 'on'], ['0', 'off']]} value={value.ghost ? '1' : '0'} onChange={k => onChange({ ghost: k === '1' })} />
+        </Row>
+        <Row label="back to default">
+          <Seg items={[['r', 'reset']]} value="" onChange={() => onChange(ICON_DEFAULTS)} />
+        </Row>
+      </ScrollView>
+    </View>
+  );
+}
