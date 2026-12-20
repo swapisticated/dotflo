@@ -36,7 +36,7 @@ export type DrawerProps = {
 
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-export function Drawer(p: DrawerProps) {
+function DrawerView(p: DrawerProps) {
   const t = useTheme();
   const { s, h, top, bottom, dy } = useLayout();
   const ROW = 104 * s;
@@ -312,8 +312,12 @@ export function Drawer(p: DrawerProps) {
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        initialNumToRender={10}
-        windowSize={7}
+        // about one screen of rows at a time: seven screens of rows meant ~200 dot icons drawn at once
+        initialNumToRender={8}
+        maxToRenderPerBatch={4}
+        updateCellsBatchingPeriod={50}
+        windowSize={3}
+        removeClippedSubviews
         contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
         renderItem={renderItem}
         ListFooterComponent={
@@ -405,4 +409,17 @@ export function Drawer(p: DrawerProps) {
 const ListRow = React.memo(
   ({ item, draw }: { item: Item; draw: (item: Item) => React.ReactElement | null }) => draw(item),
   (a, b) => a.item === b.item,
+);
+
+/**
+ * The app list redraws only when something it shows changes. Before, every redraw of the home (the clock,
+ * a timer tick, a notification) redrew the closed list too. Handlers are not compared: they either never
+ * change or only use state setters, and the ones that read changing state go through props compared here.
+ */
+export const Drawer = React.memo(
+  DrawerView,
+  (a, b) =>
+    a.open === b.open && a.typing === b.typing && a.pick === b.pick && a.rename === b.rename && a.apps === b.apps &&
+    a.hidden === b.hidden && a.names === b.names && a.use === b.use && a.people === b.people && a.kb === b.kb &&
+    a.unreadPkg === b.unreadPkg,
 );

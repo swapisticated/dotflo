@@ -185,9 +185,26 @@ export function useNotif() {
   const [st, setSt] = useState<NotifState>(EMPTY);
   const [at, setAt] = useState(Date.now());
   useEffect(() => {
+    // a playing app can report its state many times a second (23 times in 5 s from yt music). take the latest
+    // every 300 ms, and redraw only when the messages, the access or the song shown on screen changed
+    let latest: NotifState = EMPTY;
+    let lastShown = '';
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const shown = (s: NotifState) =>
+      JSON.stringify([s.access, s.messages, s.media ? [s.media.title, s.media.artist, s.media.playing] : null]);
     const take = (s: NotifState) => {
-      setSt(s ?? EMPTY);
-      setAt(Date.now());
+      latest = s ?? EMPTY;
+      if (!t) {
+        t = setTimeout(() => {
+          t = undefined;
+          const now = shown(latest);
+          if (now !== lastShown) {
+            lastShown = now;
+            setSt(latest);
+            setAt(Date.now());
+          }
+        }, 300);
+      }
     };
     const pull = async () => {
       const [state, access] = await Promise.all([Notifs.getState(), Sys.hasNotificationAccess()]);
@@ -197,6 +214,7 @@ export function useNotif() {
     const e = DeviceEventEmitter.addListener('notifState', (s: NotifState) => (count('notifState'), take(s)));
     const a = AppState.addEventListener('change', s => s === 'active' && pull());
     return () => {
+      clearTimeout(t);
       e.remove();
       a.remove();
     };

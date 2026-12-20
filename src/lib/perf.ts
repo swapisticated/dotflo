@@ -1,5 +1,6 @@
 // speed logs for development. they print to the metro terminal as [speed] lines and do nothing in a release build.
 import type { ProfilerOnRenderCallback } from 'react';
+import { AppState } from 'react-native';
 
 const on = typeof __DEV__ !== 'undefined' && __DEV__;
 const t0 = Date.now();
@@ -53,10 +54,12 @@ export function watch() {
   }
   started = true;
   let last = now();
+  // while another app is open, timers here do not run: that gap is not a block
+  AppState.addEventListener('change', s => s === 'active' && (last = now()));
   setInterval(() => {
     const t = now();
     const late = t - last - 100;
-    if (late >= 50) {
+    if (late >= 50 && AppState.currentState === 'active') {
       log(`js thread blocked ~${Math.round(late)} ms`);
     }
     last = t;
