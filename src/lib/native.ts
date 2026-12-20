@@ -2,11 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { AppInfo } from './search';
 import { count, log, timed } from './perf';
+import { useStore } from './store';
 
 type Apps = {
   getApps(): Promise<AppInfo[]>;
   getAppsOf(pkg: string): Promise<AppInfo[]>;
-  getIcon(pkg: string, updated: number): Promise<string | null>;
+  getIcon(pkg: string, updated: number, cls: string, pack: string): Promise<string | null>;
+  getIconPacks(): Promise<{ pkg: string; name: string }[]>;
   launchApp(pkg: string, cls: string): Promise<boolean>;
   openAppInfo(pkg: string): void;
   uninstall(pkg: string): void;
@@ -96,7 +98,7 @@ export async function refreshApps(): Promise<void> {
 async function patchApp(pkg: string, kind: string) {
   const fresh = kind === 'removed' ? [] : ((await Sys.getAppsOf(pkg)) ?? []);
   appList = [...appList.filter(a => a.packageName !== pkg), ...fresh];
-  iconMap.delete(pkg);
+  [...iconMap.keys()].filter(k => k.startsWith(pkg + '|')).forEach(k => iconMap.delete(k));
   log(`app ${kind}: ${pkg}`);
   listChanged();
 }
@@ -121,7 +123,7 @@ export const useApps = (): AppInfo[] => {
 
 // ---------- icons: only for the plain icon style, only when an app is on screen, four at a time ----------
 // the dot icons are drawn from the app's name and need no file. kvaesitso also loads an icon only when it is shown.
-const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package, with the app's update time
+const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package and icon pack, with the app's update time
 const iconSubs = new Set<() => void>();
 const subIcons = (f: () => void) => {
   iconSubs.add(f);
@@ -129,7 +131,7 @@ const subIcons = (f: () => void) => {
     iconSubs.delete(f);
   };
 };
-const queue: AppInfo[] = [];
+const queue: [AppInfo, string][] = []; // app, icon pack
 const pending = new Set<string>();
 let running = 0;
 let notify: ReturnType<typeof setTimeout> | undefined;
@@ -143,38 +145,41 @@ const iconsChanged = () => {
 };
 function pump() {
   while (running < 4 && queue.length) {
-    const a = queue.shift()!;
+    const [a, pack] = queue.shift()!;
+    const key = a.packageName + '|' + pack;
     running++;
-    Sys.getIcon(a.packageName, a.updated)
-      .then(uri => iconMap.set(a.packageName, { u: a.updated, uri: uri ?? null }))
-      .catch(() => iconMap.set(a.packageName, { u: a.updated, uri: null }))
+    Sys.getIcon(a.packageName, a.updated, a.className, pack)
+      .then(uri => iconMap.set(key, { u: a.updated, uri: uri ?? null }))
+      .catch(() => iconMap.set(key, { u: a.updated, uri: null }))
       .finally(() => {
         running--;
-        pending.delete(a.packageName);
+        pending.delete(key);
         iconsChanged();
         pump();
       });
   }
 }
-function wantIcon(a: AppInfo) {
-  if (iconMap.get(a.packageName)?.u === a.updated || pending.has(a.packageName)) {
+function wantIcon(a: AppInfo, pack: string) {
+  const key = a.packageName + '|' + pack;
+  if (iconMap.get(key)?.u === a.updated || pending.has(key)) {
     return;
   }
-  pending.add(a.packageName);
-  queue.push(a);
+  pending.add(key);
+  queue.push([a, pack]);
   pump();
 }
 
 /** the app's one-colour icon file, once loaded. a component redraws only when its own icon arrives */
 export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null => {
   const pkg = app?.packageName;
-  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg)?.uri ?? null : null));
+  const pack = useStore(st => st.pack);
+  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg + '|' + pack)?.uri ?? null : null));
   useEffect(() => {
     if (enabled && app) {
-      wantIcon(app);
+      wantIcon(app, pack);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, pkg, app?.updated]);
+  }, [enabled, pkg, app?.updated, pack]);
   return enabled ? uri : null;
 };
 
@@ -250,4 +255,15 @@ export async function askLocation(): Promise<boolean> {
   }
   const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
   return r === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** the icon packs installed on the phone */
+export function useIconPacks(): { pkg: string; name: string }[] {
+  const [packs, setPacks] = useState<{ pkg: string; name: string }[]>([]);
+  useEffect(() => {
+    Sys.getIconPacks()
+      .then(p => setPacks(p ?? []))
+      .catch(() => setPacks([]));
+  }, []);
+  return packs;
 }

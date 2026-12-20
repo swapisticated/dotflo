@@ -18,6 +18,7 @@ export type Persisted = {
   people: boolean; // contacts in search
   loc: boolean; // approximate location for the weather face
   icons: 'dots' | 'plain'; // the dot-matrix icon pack, or the system's own icons
+  pack: string; // an installed icon pack used for plain icons, '' for the system's
   view: 'list' | 'text' | 'grid' | 'icons'; // how the app list is laid out
   ip: IconStyle; // how the dot-matrix pack looks: shape, colour, fill, dot size, glow
   tray: (string | null)[]; // package names
@@ -40,6 +41,7 @@ export const DEFAULTS: Persisted = {
   people: false,
   loc: false,
   icons: 'plain',
+  pack: '',
   view: 'list',
   ip: ICON_DEFAULTS,
   tray: [null, null, null, null, null, null, null, null],
@@ -81,6 +83,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.people = raw.people === true;
   o.loc = raw.loc === true;
   o.icons = raw.icons === 'dots' ? 'dots' : 'plain';
+  o.pack = pkg(raw.pack) ? raw.pack : '';
   o.ip = sanitizeStyle(raw.ip);
   o.view = raw.view === 'text' || raw.view === 'grid' || raw.view === 'icons' ? raw.view : 'list';
   const slots = (v: unknown, n: number) =>

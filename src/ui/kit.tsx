@@ -184,8 +184,8 @@ export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: n
   if (style === 'dots') {
     return <DotIcon app={app} size={size} look={look} />;
   }
-  if (uri && uri.endsWith('_g.png')) {
-    // an app with no themed icon: its own icon in grey, already in its own shape, so not tinted
+  if (uri && (uri.endsWith('_g.png') || uri.endsWith('_c.png'))) {
+    // its own icon in grey (no themed icon), or a coloured icon from an icon pack: shown as it is, not tinted
     return <Image source={{ uri }} style={{ width: size * 0.78, height: size * 0.78 }} fadeDuration={0} />;
   }
   if (uri) {

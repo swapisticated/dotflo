@@ -28,11 +28,13 @@ import android.os.UserHandle
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Xml
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * Everything dotflo needs from the system that is not notifications: the app list,
@@ -129,16 +131,105 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         }
     }
 
+    // ---- icon packs: any pack in the adw / nova format (lawnicons, arcticons, most packs on the play store) ----
+
+    private val packActions = listOf(
+        "org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.gau.go.launcherex.theme",
+        "com.teslacoilsw.launcher.THEME", "com.anddoes.launcher.THEME", "com.dlto.atom.launcher.THEME",
+    )
+
+    /** installed icon packs: [{ pkg, name }] */
+    @ReactMethod
+    fun getIconPacks(promise: Promise) {
+        io.execute {
+            val out = Arguments.createArray()
+            val seen = HashSet<String>()
+            for (a in packActions) {
+                for (ri in runCatching { pm.queryIntentActivities(Intent(a), 0) }.getOrDefault(emptyList())) {
+                    val p = ri.activityInfo.packageName
+                    if (seen.add(p)) {
+                        out.pushMap(Arguments.createMap().apply { putString("pkg", p); putString("name", ri.loadLabel(pm).toString()) })
+                    }
+                }
+            }
+            promise.resolve(out)
+        }
+    }
+
+    // a pack's appfilter: "package/activity" and "package" to the name of the pack's drawable
+    private val filters = HashMap<String, Map<String, String>>()
+
+    private fun appfilter(pack: String): Map<String, String> = filters.getOrPut(pack) {
+        val m = HashMap<String, String>()
+        val res = pm.getResourcesForApplication(pack)
+        // packs keep it in res/xml, or as a plain file in assets (lawnicons)
+        val parser: XmlPullParser? = runCatching {
+            val id = res.getIdentifier("appfilter", "xml", pack)
+            if (id != 0) res.getXml(id) else null
+        }.getOrNull() ?: runCatching {
+            Xml.newPullParser().apply { setInput(ctx.createPackageContext(pack, 0).assets.open("appfilter.xml"), "utf-8") }
+        }.getOrNull()
+        if (parser != null) {
+            var ev = parser.eventType
+            while (ev != XmlPullParser.END_DOCUMENT) {
+                if (ev == XmlPullParser.START_TAG && parser.name == "item") {
+                    // component="ComponentInfo{com.whatsapp/com.whatsapp.Main}" drawable="whatsapp"
+                    val inner = (parser.getAttributeValue(null, "component") ?: "").substringAfter("{", "").substringBefore("}", "")
+                    val draw = parser.getAttributeValue(null, "drawable") ?: ""
+                    if (inner.isNotEmpty() && draw.isNotEmpty()) {
+                        m.putIfAbsent(inner, draw)
+                        m.putIfAbsent(inner.substringBefore("/"), draw)
+                    }
+                }
+                ev = parser.next()
+            }
+        }
+        m
+    }
+
+    /** a pixel with colour in it: the icon is not one colour, so js must not tint it */
+    private fun oneColour(b: Bitmap): Boolean {
+        for (y in 0 until b.height step 3) for (x in 0 until b.width step 3) {
+            val c = b.getPixel(x, y)
+            if ((c ushr 24) < 40) continue
+            val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
+            if (maxOf(r, g, bl) - minOf(r, g, bl) > 30) return false
+        }
+        return true
+    }
+
+    /** the pack's icon for this app as a file: `_m.png` if it is one colour (tinted in js), `_c.png` if not */
+    private fun packIcon(dir: File, pkg: String, updated: Long, cls: String, pack: String): File? {
+        val base = "${pack}~${pkg}_${updated}"
+        File(dir, "${base}_m.png").takeIf { it.exists() }?.let { return it }
+        File(dir, "${base}_c.png").takeIf { it.exists() }?.let { return it }
+        val name = runCatching { appfilter(pack).let { it["$pkg/$cls"] ?: it[pkg] } }.getOrNull() ?: return null
+        val res = pm.getResourcesForApplication(pack)
+        val id = res.getIdentifier(name, "drawable", pack)
+        if (id == 0) return null
+        val dr = res.getDrawable(id, null) ?: return null
+        val n = 192
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        dr.setBounds(0, 0, n, n)
+        dr.draw(Canvas(bmp))
+        val out = File(dir, "${base}_${if (oneColour(bmp)) "m" else "c"}.png")
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return out
+    }
+
     /**
      * The app's icon in one colour. With a themed (monochrome) icon: a one-colour mask, tinted in js.
      * Without one: the app's own icon in grey, saved as `_g.png` so js shows it untinted.
      */
     @ReactMethod
-    fun getIcon(pkg: String, updated: Double, promise: Promise) {
+    fun getIcon(pkg: String, updated: Double, cls: String, pack: String, promise: Promise) {
         io.execute {
             try {
                 // icons2: the first cache marked apps without a themed icon as having none at all
                 val dir = File(ctx.cacheDir, "icons2").apply { mkdirs() }
+                if (pack.isNotEmpty()) {
+                    packIcon(dir, pkg, updated.toLong(), cls, pack)?.let { return@execute promise.resolve("file://${it.absolutePath}") }
+                }
                 val f = File(dir, "${pkg}_${updated.toLong()}.png")
                 val g = File(dir, "${pkg}_${updated.toLong()}_g.png")
                 if (f.exists()) return@execute promise.resolve("file://${f.absolutePath}")

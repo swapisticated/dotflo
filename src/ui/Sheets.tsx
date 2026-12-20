@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ACCENTS, MONO } from '../lib/theme';
 import type { Task } from '../lib/faces';
-import type { Msg } from '../lib/native';
+import { useIconPacks, type Msg } from '../lib/native';
 import { Head, Ic, AppButton, useLayout, useTheme } from './kit';
 import { HUES, ICON_DEFAULTS, SHAPES, hsl } from '../lib/iconStyle';
 import type { IconStyle } from '../lib/iconStyle';
@@ -285,10 +285,11 @@ type ListView = 'list' | 'text' | 'grid' | 'icons';
  * app is updated once the picking pauses (400 ms) or the sheet closes. Saving on every tap redrew every
  * icon behind the sheet each time, which made the sheet lag.
  */
-export function IconPack({ value, view, pack, onView, onPack, onChange }: { value: IconStyle; view: ListView; pack: Pack; onView: (v: ListView) => void; onPack: (v: Pack) => void; onChange: (ip: IconStyle) => void }) {
+export function IconPack({ value, view, pack, iconPack, onView, onPack, onIconPack, onChange }: { value: IconStyle; view: ListView; pack: Pack; iconPack: string; onView: (v: ListView) => void; onPack: (v: Pack) => void; onIconPack: (pkg: string) => void; onChange: (ip: IconStyle) => void }) {
   const t = useTheme();
   const { h } = useLayout();
-  const [d, setD] = useState({ ip: value, pack, view });
+  const [d, setD] = useState({ ip: value, pack, view, iconPack });
+  const packs = useIconPacks();
   const latest = useRef(d);
   latest.current = d;
   const apply = useRef((_: typeof d) => {});
@@ -301,6 +302,9 @@ export function IconPack({ value, view, pack, onView, onPack, onChange }: { valu
     }
     if (x.view !== view) {
       onView(x.view);
+    }
+    if (x.iconPack !== iconPack) {
+      onIconPack(x.iconPack);
     }
   };
   useEffect(() => {
@@ -326,6 +330,25 @@ export function IconPack({ value, view, pack, onView, onPack, onChange }: { valu
           <Cap>ICONS</Cap>
           <Choice label="icons" items={[['plain', 'mono'], ['dots', 'dot matrix']]} value={d.pack} onChange={k => setD(x => ({ ...x, pack: k as Pack }))} />
         </View>
+        {dots ? null : (
+          <View>
+            <Cap>ICON PACK</Cap>
+            <Choice
+              label="icon pack"
+              items={[['', 'system'] as [string, string], ...packs.map(p => [p.pkg, p.name.toLowerCase()] as [string, string])]}
+              value={d.iconPack}
+              onChange={k => setD(x => ({ ...x, iconPack: k }))}
+            />
+            {packs.length ? null : (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => Linking.openURL('https://github.com/LawnchairLauncher/lawnicons/releases')}
+                style={{ marginTop: 10 }}>
+                <Text style={{ fontSize: 13, color: t.lab }}>no icon pack installed. get lawnicons (free, open source) →</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
         <View>
           <Cap>APP LIST</Cap>
           <Choice label="app list" items={[['list', 'icon + text'], ['text', 'text'], ['grid', 'grid'], ['icons', 'icons']]} value={d.view} onChange={k => setD(x => ({ ...x, view: k as ListView }))} />
