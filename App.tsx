@@ -13,6 +13,7 @@ import { LayoutCtx, ThemeCtx, useMakeLayout } from './src/ui/kit';
 import { Onboarding } from './src/ui/Onboarding';
 import { Overlay, type OverlayHandle } from './src/ui/Overlay';
 import { Pop, type PopItem } from './src/ui/Pop';
+import { type Choices } from './src/lib/setup';
 import { MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
 
 type Sheeted = null | 'settings' | 'message' | 'tasks';
@@ -115,18 +116,19 @@ function Launcher() {
   };
 
   // ----- first run: put the system's own dock and camera in the dock -----
-  const finish = useCallback(
-    async (picked: string[], wantsAccess: boolean) => {
-      const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
-      store.set({
-        done: true,
-        tray: [0, 1, 2, 3].map(i => picked[i] ?? null),
-        dock: [ph ?? null, cam ?? null],
-        msg: wantsAccess,
-      });
-    },
-    [],
-  );
+  const finish = useCallback(async (c: Choices) => {
+    const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
+    store.set({
+      done: true,
+      tray: [0, 1, 2, 3].map(i => c.tray[i] ?? null),
+      dock: [ph ?? null, cam ?? null],
+      acc: c.acc,
+      auto: c.auto,
+      msg: c.notif === true,
+      people: c.contacts === true,
+      loc: c.loc === true,
+    });
+  }, []);
 
   // ----- actions -----
   const closeAll = useCallback(() => {

@@ -229,3 +229,41 @@ export const facesFor = (hasWeather: boolean): FaceName[] =>
 /** the face the field moves to by itself: message, then music, then time */
 export const autoFace = (unread: number, playing: boolean, access: boolean): FaceName =>
   unread && access ? 'message' : playing && access ? 'music' : 'time';
+
+/** setup only: three rows of people, the first one marked */
+export const peopleFace = (): Face => {
+  const on = new Set<number>();
+  const mid = new Set<number>();
+  const hot: number[] = [];
+  [7, 5, 9].forEach((len, n) => {
+    for (const r of [2 + n * 3, 3 + n * 3]) {
+      for (const c of [2, 3]) {
+        if (n === 0) {
+          hot.push(r * W + c);
+        } else {
+          on.add(r * W + c);
+        }
+      }
+      for (let c = 6; c < 6 + len; c++) {
+        (n === 0 ? on : mid).add(r * W + c);
+      }
+    }
+  });
+  return { on, mid, hot, line1: 'maya', line2: 'mom, arjun' };
+};
+
+/** made-up state, so setup can show what each face looks like */
+export const sampleInput = (now: Date): FaceInput => ({
+  now,
+  tasks: [],
+  playing: true,
+  title: 'a song',
+  artist: 'an artist',
+  progress: 0.4,
+  eq: [3, 6, 4, 8, 5, 9, 4, 7, 3, 6, 8, 5, 2, 6, 9, 4, 7, 5, 3, 8, 6, 4, 7, 2, 5, 3, 4],
+  unread: 1,
+  sender: 'maya',
+  last: '7 pm?',
+  access: true,
+  weather: { temp: 27, text: 'clear', place: 'where you are' },
+});

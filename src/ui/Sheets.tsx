@@ -54,8 +54,8 @@ const Seg = ({ items, value, onChange }: { items: [string, string][]; value: str
           accessibilityRole="button"
           accessibilityState={{ selected: k === value }}
           onPress={() => onChange(k)}
-          style={{ height: 36, paddingHorizontal: 15, borderRadius: 18, justifyContent: 'center', backgroundColor: k === value ? t.ink : 'transparent' }}>
-          <Text style={{ fontWeight: '700', fontSize: 14, color: k === value ? t.bg : t.ink }}>{label}</Text>
+          style={{ height: 36, paddingHorizontal: 15, borderRadius: 18, justifyContent: 'center', backgroundColor: k === value ? t.tray : 'transparent', borderWidth: k === value ? 1 : 0, borderColor: t.mut }}>
+          <Text style={{ fontWeight: '700', fontSize: 14, color: k === value ? t.ink : t.mut }}>{label}</Text>
         </Pressable>
       ))}
     </View>
@@ -150,8 +150,8 @@ function ReplyBar({ placeholder, onSend, max, icon, autoFocus }: { placeholder: 
         autoCorrect={false}
         style={{ flex: 1, minWidth: 0, fontSize: 17, color: t.ink, padding: 0 }}
       />
-      <Pressable accessibilityRole="button" accessibilityLabel={icon === 'up' ? 'send' : 'add task'} onPress={send} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
-        <Ic name={icon} size={22} color={t.bg} />
+      <Pressable accessibilityRole="button" accessibilityLabel={icon === 'up' ? 'send' : 'add task'} onPress={send} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: t.sf, borderWidth: 1, borderColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <Ic name={icon} size={22} />
       </Pressable>
     </View>
   );
@@ -200,8 +200,8 @@ export function TasksSheet({ tasks, onTick, onRemove, onAdd }: { tasks: Task[]; 
               accessibilityState={{ checked: done }}
               accessibilityLabel={`done: ${name}`}
               onPress={() => onTick(i)}
-              style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: done ? t.ink : t.mut, backgroundColor: done ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              {done ? <Ic name="check" size={16} color={t.bg} /> : null}
+              style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: done ? t.ink : t.mut, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {done ? <Ic name="check" size={16} /> : null}
             </Pressable>
             <Text numberOfLines={1} style={{ flex: 1, fontSize: 17, color: done ? t.mut : t.ink, textDecorationLine: done ? 'line-through' : 'none' }}>
               {name}

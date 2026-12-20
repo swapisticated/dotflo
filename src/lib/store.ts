@@ -13,6 +13,7 @@ export type Persisted = {
   auto: boolean; // the display changes by itself
   msg: boolean; // messages and music on
   people: boolean; // contacts in search
+  loc: boolean; // approximate location for the weather face
   tray: (string | null)[]; // package names
   dock: (string | null)[];
   hid: string[];
@@ -29,6 +30,7 @@ export const DEFAULTS: Persisted = {
   auto: true,
   msg: true,
   people: false,
+  loc: false,
   tray: [null, null, null, null],
   dock: [null, null],
   hid: [],
@@ -64,6 +66,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.auto = raw.auto !== false;
   o.msg = raw.msg !== false;
   o.people = raw.people === true;
+  o.loc = raw.loc === true;
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
   o.tray = slots(raw.tray, 4) ?? o.tray;

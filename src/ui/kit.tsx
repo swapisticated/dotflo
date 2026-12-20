@@ -106,8 +106,8 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const { s } = useLayout();
   const d = size * s;
   const inv = invert || held;
-  const bg = inv ? t.ink : dotted || plus ? 'transparent' : flat ? 'transparent' : t.sf;
-  const fg = inv ? t.bg : plus ? t.mut : t.ink;
+  const bg = dotted || plus || flat ? 'transparent' : t.sf;
+  const fg = plus ? t.mut : t.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -126,6 +126,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
           transform: [{ scale: pressed ? 0.9 : 1 }],
         },
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
+        inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
       {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} color={fg} />}
       {badge ? (
@@ -164,3 +165,31 @@ export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number
 }
 
 export const styles = StyleSheet.create({ fill: { ...StyleSheet.absoluteFillObject } });
+
+/** the wide button: a dark surface with a thin line. primary has an ink outline, ghost a dotted one */
+export function Pill({ label, onPress, ghost, disabled }: { label: string; onPress: () => void; ghost?: boolean; disabled?: boolean }) {
+  const t = useTheme();
+  const { s } = useLayout();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        height: 54 * s,
+        borderRadius: 27 * s,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: ghost ? 'transparent' : t.sf,
+        borderWidth: 1,
+        borderStyle: ghost ? 'dotted' : 'solid',
+        borderColor: ghost ? t.mut : t.ink,
+        opacity: disabled ? 0.35 : 1,
+        transform: [{ scale: pressed ? 0.95 : 1 }],
+      })}>
+      <Text style={{ color: ghost ? t.lab : t.ink, fontWeight: '700', fontSize: 16 * s }}>{label}</Text>
+    </Pressable>
+  );
+}

@@ -162,3 +162,11 @@ export async function askContacts(): Promise<boolean> {
 export async function hasContacts(): Promise<boolean> {
   return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CONTACTS);
 }
+
+export async function askLocation(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+  const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
+  return r === PermissionsAndroid.RESULTS.GRANTED;
+}

@@ -294,7 +294,7 @@ export function Drawer(p: DrawerProps) {
                   accessibilityLabel={c.label}
                   style={{ width: cw, alignItems: 'center', gap: 7 * s, opacity: c.dim ? 0.45 : 1 }}>
                   <AppButton app={c.app} label={c.label} invert={c.top} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420}>
-                    {c.glyph ? <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: 24 * s, color: c.top ? t.bg : t.ink }}>{c.glyph}</Text> : undefined}
+                    {c.glyph ? <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: 24 * s, color: t.ink }}>{c.glyph}</Text> : undefined}
                   </AppButton>
                   <Text numberOfLines={1} style={{ fontSize: 12, color: t.lab, maxWidth: cw - 4 }}>
                     {c.label}
