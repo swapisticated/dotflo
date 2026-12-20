@@ -1,0 +1,219 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ACCENTS } from '../lib/theme';
+import type { Task } from '../lib/faces';
+import type { Msg } from '../lib/native';
+import { Head, Ic, useLayout, useTheme } from './kit';
+
+export function Sheet({ open, onClose, kb, children }: { open: boolean; onClose: () => void; kb: number; children: React.ReactNode }) {
+  const t = useTheme();
+  const { s, h, bottom } = useLayout();
+  const v = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+    }
+    Animated.timing(v, { toValue: open ? 1 : 0, duration: 360, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start(
+      ({ finished }) => finished && !open && setMounted(false),
+    );
+  }, [open, v]);
+  if (!mounted) {
+    return null;
+  }
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 6 }} pointerEvents={open ? 'auto' : 'none'}>
+      <Pressable accessibilityLabel="close" style={{ flex: 1 }} onPress={onClose} />
+      <Animated.View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: kb,
+          backgroundColor: t.sf,
+          borderTopLeftRadius: 34 * s,
+          borderTopRightRadius: 34 * s,
+          paddingTop: 26 * s,
+          paddingHorizontal: 20 * s,
+          paddingBottom: kb ? 16 * s : Math.max(30 * s, bottom + 14 * s),
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }],
+        }}>
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+const Seg = ({ items, value, onChange }: { items: [string, string][]; value: string; onChange: (k: string) => void }) => {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: t.bg }}>
+      {items.map(([k, label]) => (
+        <Pressable
+          key={k}
+          accessibilityRole="button"
+          accessibilityState={{ selected: k === value }}
+          onPress={() => onChange(k)}
+          style={{ height: 36, paddingHorizontal: 15, borderRadius: 18, justifyContent: 'center', backgroundColor: k === value ? t.ink : 'transparent' }}>
+          <Text style={{ fontWeight: '700', fontSize: 14, color: k === value ? t.bg : t.ink }}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+};
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => {
+  const t = useTheme();
+  return (
+    <View style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ flex: 1, fontSize: 16, color: t.ink }}>{label}</Text>
+      {children}
+    </View>
+  );
+};
+
+type SettingsProps = {
+  dark: boolean;
+  acc: string;
+  auto: boolean;
+  msg: boolean;
+  msgAllowed: boolean;
+  people: boolean;
+  onDark: (v: boolean) => void;
+  onAcc: (c: string) => void;
+  onAuto: (v: boolean) => void;
+  onMsg: (v: boolean) => void;
+  onPeople: (v: boolean) => void;
+};
+
+export function Settings(p: SettingsProps) {
+  const t = useTheme();
+  const onOff: [string, string][] = [['1', 'on'], ['0', 'off']];
+  return (
+    <View>
+      <Head a="Settings" b="hold any app to change it" size={28} />
+      <View style={{ height: 14 }} />
+      <Row label="theme">
+        <Seg items={[['dark', 'dark'], ['light', 'light']]} value={p.dark ? 'dark' : 'light'} onChange={k => p.onDark(k === 'dark')} />
+      </Row>
+      <Row label="accent">
+        <View style={{ flexDirection: 'row', gap: 9 }}>
+          {ACCENTS.map(c => (
+            <Pressable
+              key={c}
+              accessibilityRole="button"
+              accessibilityLabel={`accent ${c}`}
+              accessibilityState={{ selected: c === p.acc }}
+              onPress={() => p.onAcc(c)}
+              style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: c === p.acc ? 2 : 0, borderColor: t.sf, outlineColor: t.ink, ...(c === p.acc ? { shadowColor: t.ink, elevation: 0 } : null) }}>
+              {c === p.acc ? <View style={{ position: 'absolute', left: -5, top: -5, right: -5, bottom: -5, borderRadius: 20, borderWidth: 2, borderColor: t.ink }} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </Row>
+      <Row label="display changes by itself">
+        <Seg items={onOff} value={p.auto ? '1' : '0'} onChange={k => p.onAuto(k === '1')} />
+      </Row>
+      <Row label={p.msg && !p.msgAllowed ? 'messages and music (needs access)' : 'messages and music'}>
+        <Seg items={onOff} value={p.msg ? '1' : '0'} onChange={k => p.onMsg(k === '1')} />
+      </Row>
+      <Row label="people in search">
+        <Seg items={onOff} value={p.people ? '1' : '0'} onChange={k => p.onPeople(k === '1')} />
+      </Row>
+    </View>
+  );
+}
+
+function ReplyBar({ placeholder, onSend, max, icon, autoFocus }: { placeholder: string; onSend: (v: string) => void; max?: number; icon: 'up' | 'plus'; autoFocus?: boolean }) {
+  const t = useTheme();
+  const [v, setV] = useState('');
+  const send = () => {
+    const x = v.trim();
+    if (x) {
+      onSend(x);
+      setV('');
+    }
+  };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: 54, borderRadius: 27, backgroundColor: t.bg, paddingLeft: 20, paddingRight: 6 }}>
+      <TextInput
+        value={v}
+        onChangeText={setV}
+        onSubmitEditing={send}
+        blurOnSubmit={false}
+        autoFocus={autoFocus}
+        maxLength={max}
+        placeholder={placeholder}
+        placeholderTextColor={t.lab}
+        accessibilityLabel={placeholder}
+        selectionColor={t.acc}
+        autoCorrect={false}
+        style={{ flex: 1, minWidth: 0, fontSize: 17, color: t.ink, padding: 0 }}
+      />
+      <Pressable accessibilityRole="button" accessibilityLabel={icon === 'up' ? 'send' : 'add task'} onPress={send} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <Ic name={icon} size={22} color={t.bg} />
+      </Pressable>
+    </View>
+  );
+}
+
+const Outline = ({ label, onPress }: { label: string; onPress: () => void }) => {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, height: 46, borderRadius: 23, borderWidth: 1, borderColor: t.mut, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontWeight: '700', fontSize: 14, color: t.ink }}>{label}</Text>
+    </Pressable>
+  );
+};
+
+export function MessageSheet({ msg, appName, onSend, onOpen, onDone }: { msg: Msg; appName: string; onSend: (t: string) => void; onOpen: () => void; onDone: () => void }) {
+  const t = useTheme();
+  return (
+    <View>
+      <Head a={msg.sender || 'Message'} b={`${appName} · ${msg.lines.length} new`} size={28} />
+      <ScrollView style={{ maxHeight: 150, marginTop: 20, marginBottom: 18 }}>
+        {msg.lines.map((l, i) => (
+          <Text key={i} style={{ fontSize: 19, fontWeight: '700', letterSpacing: -0.3, lineHeight: 25, marginBottom: 6, color: t.ink }}>
+            {l}
+          </Text>
+        ))}
+      </ScrollView>
+      {msg.canReply ? <ReplyBar placeholder="reply" onSend={onSend} icon="up" autoFocus /> : <Text style={{ color: t.lab, fontSize: 14 }}>this app does not allow replies from here</Text>}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        <Outline label="open chat" onPress={onOpen} />
+        <Outline label="mark as read" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+export function TasksSheet({ tasks, onTick, onRemove, onAdd }: { tasks: Task[]; onTick: (i: number) => void; onRemove: (i: number) => void; onAdd: (t: string) => void }) {
+  const t = useTheme();
+  return (
+    <View>
+      <Head a="Tasks" b={`${tasks.filter(x => x[1]).length} of ${tasks.length} done`} size={28} />
+      <View style={{ marginTop: 20, marginBottom: 14 }}>
+        {tasks.map(([name, done], i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 14 }}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: done }}
+              accessibilityLabel={`done: ${name}`}
+              onPress={() => onTick(i)}
+              style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: done ? t.ink : t.mut, backgroundColor: done ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {done ? <Ic name="check" size={16} color={t.bg} /> : null}
+            </Pressable>
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 17, color: done ? t.mut : t.ink, textDecorationLine: done ? 'line-through' : 'none' }}>
+              {name}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`remove ${name}`} onPress={() => onRemove(i)} hitSlop={10}>
+              <Ic name="close" size={20} color={t.lab} />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+      {tasks.length < 5 ? <ReplyBar placeholder="add a task" onSend={onAdd} max={40} icon="plus" /> : <Text style={{ color: t.lab, fontSize: 14 }}>five is all the display can show</Text>}
+    </View>
+  );
+}
+
