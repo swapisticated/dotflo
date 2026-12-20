@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { AppInfo } from './search';
+import { count, log, timed } from './perf';
 
 type Apps = {
   getApps(): Promise<AppInfo[]>;
@@ -59,7 +60,7 @@ export const Notifs = (NativeModules.NotifModule ?? none) as unknown as Notif;
 
 // ---------- apps and icons ----------
 let appList: AppInfo[] = [];
-const iconMap = new Map<string, string | null>();
+const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package, with the app's update time
 const subs = new Set<() => void>();
 let rev = 0;
 const bump = () => {
@@ -80,17 +81,27 @@ export async function refreshApps(): Promise<void> {
   }
   loading = true;
   try {
-    appList = ((await Sys.getApps()) ?? []).filter(a => a && a.packageName);
+    appList = ((await timed('app list from android', () => Sys.getApps())) ?? []).filter(a => a && a.packageName);
+    log(`${appList.length} apps`);
+    const ic0 = Date.now();
     bump();
-    // icons come after the list, a few at a time, so the list never waits for them
-    const todo = appList.filter(a => !iconMap.has(a.packageName));
+    // icons come after the list, a few at a time, so the list never waits for them. only new or
+    // updated apps are fetched, and the screen redraws every 32 icons, not every 8: each redraw
+    // re-renders every icon on screen
+    const todo = appList.filter(a => iconMap.get(a.packageName)?.u !== a.updated);
     for (let i = 0; i < todo.length; i += 8) {
       await Promise.all(
         todo.slice(i, i + 8).map(async a => {
-          iconMap.set(a.packageName, (await Sys.getIcon(a.packageName, a.updated)) ?? null);
+          iconMap.set(a.packageName, { u: a.updated, uri: (await Sys.getIcon(a.packageName, a.updated)) ?? null });
         }),
       );
+      if ((i / 8) % 4 === 3) {
+        bump();
+      }
+    }
+    if (todo.length) {
       bump();
+      log(`${todo.length} icons in ${Date.now() - ic0} ms`);
     }
   } catch (e) {
     console.warn('dotflo: could not read the app list', e);
@@ -105,10 +116,7 @@ export const useApps = (): AppInfo[] => {
     if (!appList.length) {
       refreshApps();
     }
-    const s = DeviceEventEmitter.addListener('packagesChanged', () => {
-      iconMap.clear();
-      refreshApps();
-    });
+    const s = DeviceEventEmitter.addListener('packagesChanged', () => refreshApps());
     return () => s.remove();
   }, []);
   return appList;
@@ -116,7 +124,7 @@ export const useApps = (): AppInfo[] => {
 
 export const useIcon = (pkg: string | undefined): string | null => {
   useSyncExternalStore(sub, () => rev);
-  return pkg ? iconMap.get(pkg) ?? null : null;
+  return pkg ? iconMap.get(pkg)?.uri ?? null : null;
 };
 
 // ---------- notification access: messages and music ----------
@@ -135,7 +143,7 @@ export function useNotif() {
       take({ ...(state ?? EMPTY), access: !!access && !!state?.access });
     };
     pull().catch(e => console.warn('dotflo: notifications', e));
-    const e = DeviceEventEmitter.addListener('notifState', take);
+    const e = DeviceEventEmitter.addListener('notifState', (s: NotifState) => (count('notifState'), take(s)));
     const a = AppState.addEventListener('change', s => s === 'active' && pull());
     return () => {
       e.remove();

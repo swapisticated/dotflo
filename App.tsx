@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View } from 'react-native';
+import React, { Profiler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { log, onRender, sinceStart, timed, watch } from './src/lib/perf';
+
+watch();
+import { AppState, BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Task } from './src/lib/faces';
@@ -64,7 +67,10 @@ function Launcher() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    store.load().then(() => setReady(true));
+    timed('saved state', store.load).then(() => {
+      setReady(true);
+      log(`ready at ${sinceStart()} ms after the bundle started`);
+    });
   }, []);
 
   // ----- what the display knows -----
@@ -76,13 +82,29 @@ function Launcher() {
   const weather = null; // no forecast source yet
 
   useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 500);
     const tc = DeviceEventEmitter.addListener('torchChanged', (on: boolean) => setTorch(!!on));
+    const as = AppState.addEventListener('change', s => s === 'active' && setTick(t => t + 1));
     return () => {
-      clearInterval(id);
       tc.remove();
+      as.remove();
     };
   }, []);
+
+  // the screen redraws when the minute turns, and every second only while a timer runs.
+  // nothing else moves on its own: a redraw every half second kept the js thread busy and made touch lag
+  useEffect(() => {
+    let id: ReturnType<typeof setTimeout>;
+    const next = () => {
+      const t = Date.now();
+      const wait = timerEnd > t ? 1000 - (t % 1000) : 60000 - (t % 60000);
+      id = setTimeout(() => {
+        setTick(n => n + 1);
+        next();
+      }, wait + 15);
+    };
+    next();
+    return () => clearTimeout(id);
+  }, [timerEnd]);
 
   const now = new Date();
   const timerLeft = timerEnd > now.getTime() ? Math.ceil((timerEnd - now.getTime()) / 1000) : 0;
@@ -156,7 +178,7 @@ function Launcher() {
   // opens at once: no animation, no wait
   const launch = (a: AppInfo) => {
     store.set(s => ({ use: { ...s.use, [a.packageName]: (s.use[a.packageName] ?? 0) + 1 } }));
-    Sys.launchApp(a.packageName, a.className).catch(err => console.warn('dotflo: launch failed', err));
+    timed(`open ${a.name}`, () => Sys.launchApp(a.packageName, a.className)).catch(err => console.warn('dotflo: launch failed', err));
     setTimeout(closeAll, 150);
   };
 
@@ -188,6 +210,7 @@ function Launcher() {
 
   const tapWidget = (i: number) => {
     const x = st.wid[i];
+    log(`tap ${x.k} widget`);
     if (edit) {
       setMv(null);
       setSelW(i);
@@ -285,6 +308,14 @@ function Launcher() {
       }),
     }));
 
+  // the widgets get handlers that never change and always run the latest code
+  const latest = useRef({ tapWidget, holdWidget, swipeWidget, dropWidget });
+  latest.current = { tapWidget, holdWidget, swipeWidget, dropWidget };
+  const onWidget = useCallback((i: number) => latest.current.tapWidget(i), []);
+  const onHoldWidget = useCallback((i: number) => latest.current.holdWidget(i), []);
+  const onSwipeWidget = useCallback((i: number, d: 1 | -1) => latest.current.swipeWidget(i, d), []);
+  const onDropWidget = useCallback((i: number, dc: number, dr: number) => latest.current.dropWidget(i, dc, dr), []);
+
   const openDrawer = (typing: boolean, pick: Slot | null = null) => setDrawer({ open: true, typing, pick, rename: null });
 
   // swipe up anywhere on home opens the app list
@@ -338,6 +369,7 @@ function Launcher() {
       <LayoutCtx.Provider value={layout}>
         <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => setSize(e.nativeEvent.layout)} {...pan.panHandlers}>
           <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
+          <Profiler id="home" onRender={onRender}>
           <Home
             head={notice ?? (edit ? editHead : head)}
             tag={notice ? null : tag}
@@ -351,9 +383,9 @@ function Launcher() {
             bars={playing ? Array.from({ length: 12 }, () => 1 + ((Math.random() * 3) | 0)) : []}
             heldSlot={pop ? slotName(pop.slot) : null}
             dimmed={!!pop || !!wpop}
-            onWidget={tapWidget}
-            onHoldWidget={holdWidget}
-            onSwipeWidget={swipeWidget}
+            onWidget={onWidget}
+            onHoldWidget={onHoldWidget}
+            onSwipeWidget={onSwipeWidget}
             onApp={launch}
             onHoldApp={(a, slot) => holdApp(a, slot)}
             onAdd={slot => openDrawer(false, slot)}
@@ -364,11 +396,13 @@ function Launcher() {
             sel={sheet === 'widget' ? selW : null}
             mv={mv}
             onCell={tapCell}
-            onDrop={dropWidget}
+            onDrop={onDropWidget}
             onDone={doneEditing}
             onEditSettings={() => setSheet('settings')}
             onAddWidget={() => (setPickFor({}), setSheet('picker'))}
           />
+          </Profiler>
+          <Profiler id="app list" onRender={onRender}>
           <Drawer
             open={drawer.open}
             typing={drawer.typing}
@@ -409,6 +443,7 @@ function Launcher() {
             }}
             onCall={n => (Sys.dial(n), closeAll())}
           />
+          </Profiler>
           {wpop ? (
             <Pop side="center" bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s) + 68 * layout.s} onClose={() => setWpop(null)} items={wpop} />
           ) : null}

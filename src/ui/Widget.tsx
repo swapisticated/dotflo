@@ -25,6 +25,7 @@ function paths(cols: number, rows: number, o: WOut, y = (r: number) => r * PITCH
 }
 
 type Props = {
+  i: number;
   x: Wid;
   o: WOut;
   title: string; // the song, for the disc
@@ -38,7 +39,7 @@ type Props = {
   onDrop?: (dc: number, dr: number) => void; // cells moved by a drag
 };
 
-export function Widget({ x, o, title, playing, onTap, onHold, onSwipe, edit = false, sel = false, moving = false, onDrop }: Props) {
+function WidgetView({ x, o, title, playing, onTap, onHold, onSwipe, edit = false, sel = false, moving = false, onDrop }: Props) {
   const t = useTheme();
   const { s } = useLayout();
   const [down, setDown] = useState(false);
@@ -208,3 +209,14 @@ export function Widget({ x, o, title, playing, onTap, onHold, onSwipe, edit = fa
     </Animated.View>
   );
 }
+
+/** handlers come from the home and never change, so a widget redraws only when what it shows changes */
+export const Widget = React.memo(
+  WidgetView,
+  (a, b) =>
+    a.i === b.i &&
+    a.x.k === b.x.k && a.x.c === b.x.c && a.x.r === b.x.r && a.x.w === b.x.w && a.x.h === b.x.h && a.x.l === b.x.l &&
+    a.o.sig === b.o.sig &&
+    a.edit === b.edit && a.sel === b.sel && a.moving === b.moving &&
+    (a.x.k !== 'music' || (a.title === b.title && a.playing === b.playing)),
+);

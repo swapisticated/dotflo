@@ -229,10 +229,15 @@ export type WOut = {
   icon?: IconName;
   lit?: boolean; // the whole shape in the accent
   t?: string[]; // texts of the progress rows
+  sig: string; // everything above in one string: a widget redraws only when this changes
 };
 
 const E = () => new Set<number>();
-const out = (o: Partial<WOut>): WOut => ({ on: E(), mid: E(), hot: E(), ...o });
+const out = (o: Partial<WOut>): WOut => {
+  const r = { on: E(), mid: E(), hot: E(), ...o };
+  const sig = [[...r.on].join(), [...r.mid].join(), [...r.hot].join(), r.label, r.icon, r.lit, r.t?.join()].join('|');
+  return { ...r, sig };
+};
 
 export function render(x: Wid, i: WInput): WOut {
   const f = field(x);

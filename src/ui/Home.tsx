@@ -83,6 +83,7 @@ export function Home(p: Props) {
           {p.wid.map((x, i) => (
             <Widget
               key={`${x.k}${x.c}${x.r}${x.w}${x.h}`}
+              i={i}
               x={x}
               o={p.outs[i]}
               title={p.title}
