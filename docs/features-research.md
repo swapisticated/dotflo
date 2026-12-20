@@ -318,3 +318,54 @@ leave out, by our own rules: quotes, news page, five pages of widgets, a dense t
 - his stance: the core is "around 95% complete"; he refuses to become "a launcher with 500 settings".
 
 for dotflo: his main direction is detox and blocking, which we have ruled out, so the two products are moving apart. the drawer complaint applies to us too: show real icons, and put recently installed apps near the top.
+
+## what a real user needs that we do not have yet (2026-12-20)
+
+"complete" means: someone can make dotflo their home app and live with it every day. the prototype covers most of what is on screen. what it does not cover is below, checked against android docs, play policy, reviews of other launchers, and our own prototype. "unverified" means no source confirmed it.
+
+### the app itself
+| need | why | state | how on android |
+|---|---|---|---|
+| a real android app, fast | nothing in the prototype runs on a phone; the 2025 rn app lagged | rn skeleton without the design | open decision rn or kotlin. most items below are native apis either way |
+| every installed app, live | a launcher that misses an app or a new install is broken | 25 fake apps | `LauncherApps` callbacks for install, remove, update |
+| icons in our style for every app | the look depends on it; real phones have 100+ apps | material placeholder glyphs | android 13+: an app's monochrome layer (`AdaptiveIconDrawable.getMonochrome`, api 33). fallback for apps without one: not designed |
+| home button and back | home must always land on the home and close whatever is open; back closes one layer | escape key only, partly | `onNewIntent` on home press; predictive back for the app list, pages, sheets, panel |
+| status bar and gesture bar | android 15 draws apps edge to edge; our layout ignores both bars | not drawn | insets; light or dark bar icons per theme |
+| other screen sizes | phones are 360 to 430dp wide and of many heights; large font and display size shrink the space; android 16 ignores orientation locks on screens 600dp and wider for apps targeting api 36 (required from aug 2026) | fixed 360 by 800 | a scaling rule for the grid, landscape and tablets |
+
+### things people expect from any launcher
+| need | evidence | state | how on android |
+|---|---|---|---|
+| swipe down opens the system notification shade | olauncher reviews treat swipe down for notifications as the way to see them | opens our own messages page | no public api. hidden `StatusBarManager.expandNotificationsPanel` with `EXPAND_STATUS_BAR` via reflection; works on many phones, unverified on 14 and 15 and per oem |
+| other apps' widgets (calendar, notes, google) | the most-asked missing thing in olauncher; reviewers: people who rely on widgets "will feel empty" | parked for after v1 | `AppWidgetHost`, `bindAppWidgetIdIfAllowed`, a one-time system consent dialog, config activities. design question: they will not look like ours |
+| work apps and private space | work phones; android 15 private space | not considered | `LauncherApps` per profile. private space needs `ACCESS_HIDDEN_PROFILES` and being the default home app |
+| backup and restore of the layout | reviewers still ask pixel launcher for it | none | android auto backup covers app settings for free; a file export for sharing setups |
+| more than ten apps close at hand | real users have 15 to 30 daily apps | 8 + 2 slots, then the list | open: folders, a second page, or a bigger list |
+
+### our own widgets need real data
+| widget | source | permission |
+|---|---|---|
+| weather | a weather api and a location or a typed city | location (or none with a typed city); a network cost and a privacy note |
+| month and events | the calendar provider | read calendar |
+| music, messages, codes | notifications, media sessions | notification access (one switch for all three) |
+| battery, charging | the battery broadcast | none |
+| torch | `CameraManager.setTorchMode` | none |
+| timer | our own alarm and notification, or the clock app's `ACTION_SET_TIMER` | set alarm (normal) |
+| tasks | stored by dotflo | none, but they must be backed up |
+
+### edge cases the design has not answered
+- names the dot font cannot draw: it has a to z, digits and a few signs. hindi names, other scripts and emoji in a message ticker need a fallback.
+- screen readers: a dot display says nothing to talkback. every widget and the pill need a text description.
+- large text: the readouts are dots, so they do not grow with the system font size; labels must.
+- a widget without its permission, without data, or offline: each needs its own empty state.
+- first run on a real phone: the dock assumes phone and camera; it should use the phone's default dialer and camera apps.
+- wallpaper: our home is a solid colour. people who rice their phones care about wallpapers. decide: support the wallpaper with a dim layer, or not.
+- the pill animates every 60 ms; the real app must stop every animation when the home is not visible.
+- double tap to lock: needs the accessibility service (play is strict, google rejected paper launcher twice) or device admin (users report the phone then asks for the pin instead of the fingerprint). leaving it out of v1.
+
+### play store
+- a launcher can see launchable apps with a `<queries>` entry for `MAIN` / `LAUNCHER`; `QUERY_ALL_PACKAGES` needs a declaration form and is granted only when "core"; launchers are not named in the permitted list. prefer the narrow way.
+- reading notifications needs a privacy policy and an honest data safety form.
+- new personal developer accounts: 12 testers for 14 days of closed testing (noted earlier).
+
+sources: android developers (widget host, adaptive icons, android 15 and 16 behaviour changes), aosp private space, play console help (query_all_packages), an issue tracker report on private space for third-party launchers, olauncher reviews (neowin, maketecheasier, the developer's substack), android authority on pixel launcher gaps and backups, android central forum on nova's lock methods.
