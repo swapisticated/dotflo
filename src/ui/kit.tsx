@@ -76,6 +76,7 @@ const P = {
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5',
   up: 'M12 19V5M6 11l6-6 6 6',
   check: 'M5 12.5l4.5 4.5L19 7',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
 };
 
 export function Ic({ name, size = 24, color }: { name: keyof typeof P; size?: number; color?: string }) {
@@ -170,30 +171,40 @@ export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number
 
 export const styles = StyleSheet.create({ fill: { ...StyleSheet.absoluteFillObject } });
 
-/** the wide button: a dark surface with a thin line. primary has an ink outline, ghost a dotted one */
+/** the wide button: a dark surface with a thin line. primary has an ink outline and an arrow, ghost a dotted one */
 export function Pill({ label, onPress, ghost, disabled }: { label: string; onPress: () => void; ghost?: boolean; disabled?: boolean }) {
   const t = useTheme();
   const { s } = useLayout();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        flex: 1,
-        height: 54 * s,
-        borderRadius: 27 * s,
+        flex: ghost ? 0.8 : 1.6,
+        height: 58 * s,
+        borderRadius: 29 * s,
+        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 10 * s,
+        paddingHorizontal: 12 * s,
         backgroundColor: ghost ? 'transparent' : t.sf,
         borderWidth: 1,
         borderStyle: ghost ? 'dotted' : 'solid',
         borderColor: ghost ? t.mut : t.ink,
         opacity: disabled ? 0.35 : 1,
-        transform: [{ scale: pressed ? 0.95 : 1 }],
+        transform: [{ scale: pressed ? 0.96 : 1 }],
       })}>
-      <Text style={{ color: ghost ? t.lab : t.ink, fontWeight: '700', fontSize: 16 * s }}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{ color: ghost ? t.lab : t.ink, fontWeight: '600', fontSize: 17 * s, letterSpacing: 0.2, includeFontPadding: false, textAlignVertical: 'center' }}>
+        {label}
+      </Text>
+      {ghost ? null : <Ic name="arrow" size={20 * s} />}
     </Pressable>
   );
 }

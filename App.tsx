@@ -25,9 +25,11 @@ function useKeyboard() {
   useEffect(() => {
     const a = Keyboard.addListener('keyboardDidShow', e => setKb(e.endCoordinates.height));
     const b = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    const c = DeviceEventEmitter.addListener('imeHeight', (h: number) => setKb(h));
     return () => {
       a.remove();
       b.remove();
+      c.remove();
     };
   }, []);
   return kb;
@@ -323,6 +325,7 @@ function Launcher() {
                   Sys.openNotificationAccessSettings();
                 }
               }}
+              onSetup={() => (setSheet(null), store.set({ done: false }))}
               onPeople={async v => {
                 if (v && !(await hasContacts()) && !(await askContacts())) {
                   return;

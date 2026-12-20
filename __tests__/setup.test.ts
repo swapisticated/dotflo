@@ -1,4 +1,4 @@
-import { STEPS, canContinue, ctaFor, cycleFaces, emptyChoices, recap, suggestTray, toggleTray } from '../src/lib/setup';
+import { STEPS, stepIndex, canContinue, ctaFor, cycleFaces, emptyChoices, recap, suggestTray, toggleTray } from '../src/lib/setup';
 
 const c = emptyChoices;
 
@@ -46,8 +46,13 @@ test('recap says what was refused', () => {
   const by = Object.fromEntries(r.map(x => [x.label, x]));
   expect(by['home app'].value).toBe('dotflo');
   expect(by['messages and music'].off).toBeUndefined();
-  expect(by['people in search']).toMatchObject({ value: 'off, allow in settings', off: true });
+  expect(by['people in search']).toMatchObject({ value: 'off', off: true, step: 'contacts' });
   expect(by.weather.off).toBe(true);
   expect(by.tray.value).toBe('A · B');
   expect(recap(c(), p => p).find(x => x.label === 'home app')).toMatchObject({ value: 'not set', off: true });
+});
+
+test('every recap row points at the step that changes it', () => {
+  recap(c(), p => p).forEach(r => expect(stepIndex(r.step)).toBeGreaterThan(0));
+  expect(stepIndex('done')).toBe(STEPS.length - 1);
 });

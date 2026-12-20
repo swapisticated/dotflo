@@ -21,50 +21,50 @@ export const STEPS: Step[] = [
   {
     id: 'hello',
     face: 'time',
-    head: ['Hello.', 'this is dotflo'],
-    body: 'A quiet home screen. One display, a few apps, one search.',
-    cta: 'start',
+    head: ['Hello.', "let's set up dotflo"],
+    body: 'One calm display, four apps and a search, instead of a wall of icons. It takes about a minute.',
+    cta: "let's go",
   },
   {
     id: 'home',
     face: 'day',
     head: ['Make it home', 'step 1 of 3'],
-    body: 'Android will ask which launcher to use. Pick dotflo, then Always.',
-    why: ['dotflo opens when you press home', 'your old home screen stays'],
-    cta: 'set as default',
+    body: 'Android will ask which home app to use. Choose dotflo, then tap Always.',
+    why: ['dotflo opens whenever you press home', 'your old home screen stays as it was'],
+    cta: 'make dotflo home',
   },
   {
     id: 'notif',
     face: 'message',
     head: ['Messages', 'and music'],
-    body: 'dotflo needs notification access to show who wrote and what is playing. Nothing leaves your phone.',
-    why: ['sender and last message, reply from home, the song, play and pause', 'time, weather, day, month and tasks still work'],
-    cta: 'allow',
+    body: 'See who just wrote and what is playing, and reply without opening the app. This needs notification access. It never leaves your phone.',
+    why: ['the sender and last message, reply from home, the song, play and pause', 'time, weather, day, month and tasks still work'],
+    cta: 'allow access',
     skip: 'not now',
   },
   {
     id: 'contacts',
     face: 'people',
     head: ['People', 'in search'],
-    body: 'Type "ma" and call maya without opening anything. Names are read only while you search and never kept.',
+    body: 'Type "ma" and call maya in two taps. dotflo reads names only while you search and keeps nothing.',
     why: ['people next to apps in search', 'search finds apps and sums only'],
-    cta: 'allow',
+    cta: 'allow contacts',
     skip: 'not now',
   },
   {
     id: 'loc',
     face: 'weather',
     head: ['Weather', 'where you are'],
-    body: 'The weather face needs your approximate location, within a few kilometres, and only while dotflo is open.',
-    why: ['temperature and sky for your place', 'the weather face stays out of the way'],
-    cta: 'allow',
+    body: 'The weather face needs your rough location, a few kilometres wide, and only while dotflo is open.',
+    why: ['the temperature and sky for your place', 'the weather face stays out of the way'],
+    cta: 'allow location',
     skip: 'not now',
   },
   {
     id: 'accent',
     face: 'time',
-    head: ['The accent', 'step 3 of 3'],
-    body: 'The one small mark that says "now": the minute, today, an unread message. It is never used for decoration.',
+    head: ['Your accent', 'step 3 of 3'],
+    body: 'One colour marks what is happening now: the current minute, today, an unread message.',
     cta: 'continue',
   },
   {
@@ -78,17 +78,19 @@ export const STEPS: Step[] = [
     id: 'apps',
     face: null,
     head: ['Pick four apps', 'for the tray'],
-    body: 'The dock keeps phone and camera. Hold any app on home to change it.',
+    body: 'The four you open most. Hold one on home later to swap it.',
     cta: 'continue',
   },
   {
     id: 'done',
-    face: 'time',
-    head: ['All set', 'dotflo is home'],
+    face: null,
+    head: ['All set', 'tap a row to change it'],
     body: '',
-    cta: 'go home',
+    cta: 'open dotflo',
   },
 ];
+
+export const stepIndex = (id: StepId): number => STEPS.findIndex(s => s.id === id);
 
 export type Choices = {
   home: boolean | null;
@@ -122,17 +124,17 @@ export const cycleFaces = (auto: boolean, notif: boolean | null): FaceName[] =>
 const LIKELY = ['com.whatsapp', 'com.android.chrome', 'com.google.android.gm', 'com.google.android.apps.maps', 'com.spotify.music', 'com.google.android.youtube'];
 export const suggestTray = (installed: string[]): string[] => LIKELY.filter(p => installed.includes(p)).slice(0, TRAY_SIZE);
 
-export type RecapRow = { label: string; value: string; off?: boolean };
+export type RecapRow = { label: string; value: string; off?: boolean; step: StepId };
 
 export const recap = (c: Choices, appName: (pkg: string) => string): RecapRow[] => {
-  const perm = (v: boolean | null) => (v === true ? { value: 'on' } : { value: 'off, allow in settings', off: true });
+  const perm = (v: boolean | null) => (v === true ? { value: 'on' } : { value: 'off', off: true });
   return [
-    { label: 'home app', ...(c.home ? { value: 'dotflo' } : { value: 'not set', off: true }) },
-    { label: 'messages and music', ...perm(c.notif) },
-    { label: 'people in search', ...perm(c.contacts) },
-    { label: 'weather', ...perm(c.loc) },
-    { label: 'accent', value: `${ACCENTS.indexOf(c.acc) + 1} of ${ACCENTS.length}` },
-    { label: 'display', value: c.auto ? 'changes by itself' : 'stays where you leave it' },
-    { label: 'tray', value: c.tray.map(appName).join(' · ') || 'empty' },
+    { label: 'home app', step: 'home', ...(c.home ? { value: 'dotflo' } : { value: 'not set', off: true }) },
+    { label: 'messages and music', step: 'notif', ...perm(c.notif) },
+    { label: 'people in search', step: 'contacts', ...perm(c.contacts) },
+    { label: 'weather', step: 'loc', ...perm(c.loc) },
+    { label: 'accent', step: 'accent', value: `${ACCENTS.indexOf(c.acc) + 1} of ${ACCENTS.length}` },
+    { label: 'display', step: 'display', value: c.auto ? 'changes by itself' : 'stays put' },
+    { label: 'tray', step: 'apps', value: c.tray.map(appName).join(' · ') || 'empty' },
   ];
 };

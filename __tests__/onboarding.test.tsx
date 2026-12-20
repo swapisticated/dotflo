@@ -28,6 +28,6 @@ test('first run draws its first step and a start button', async () => {
   });
   const t = texts(r);
   expect(t).toContain(STEPS[0].head[0]);
-  expect(t).toContain('start');
-  expect(t).toContain('1/9');
+  expect(t).toContain(STEPS[0].cta);
+  expect(r.root.findAll(n => n.props.accessibilityLabel === 'step 1 of 9').length).toBeGreaterThan(0);
 });

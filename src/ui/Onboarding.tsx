@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, FlatList, Pressable, Text, View } from 'react-native';
+import { Animated, AppState, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { FACE, peopleFace, sampleInput, type Face, type FaceName } from '../lib/faces';
 import { Sys, askContacts, askLocation } from '../lib/native';
 import { nameOf, type AppInfo } from '../lib/search';
-import { STEPS, canContinue, ctaFor, cycleFaces, emptyChoices, recap, suggestTray, toggleTray, type Choices } from '../lib/setup';
+import { STEPS, stepIndex, canContinue, ctaFor, cycleFaces, emptyChoices, recap, suggestTray, toggleTray, type Choices } from '../lib/setup';
 import { ACCENTS, MONO, makeTheme } from '../lib/theme';
 import { DotField } from './DotField';
 import { AppButton, Head, Pill, ThemeCtx, useLayout, useTheme } from './kit';
@@ -25,6 +25,8 @@ export function Onboarding({ apps, access, onFinish }: Props) {
   const [tick, setTick] = useState(0);
   const fade = useRef(new Animated.Value(1)).current;
   const touched = useRef(false);
+  // set while the person is changing one choice from the summary: after it, go back there
+  const [ret, setRet] = useState<number | null>(null);
   const st = STEPS[n];
 
   const dark = useMemo(() => makeTheme(true, c.acc), [c.acc]);
@@ -36,7 +38,20 @@ export function Onboarding({ apps, access, onFinish }: Props) {
       Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
     });
   };
-  const next = () => go(n + 1);
+  const next = () => {
+    const to = ret ?? n + 1;
+    setRet(null);
+    go(to);
+  };
+  const back = () => {
+    const to = ret ?? n - 1;
+    setRet(null);
+    go(to);
+  };
+  const change = (id: Parameters<typeof stepIndex>[0]) => {
+    setRet(STEPS.length - 1);
+    go(stepIndex(id));
+  };
   const set = (p: Partial<Choices>) => setC(x => ({ ...x, ...p }));
 
   // suggest a tray once the app list is there, unless the person already chose
@@ -49,7 +64,7 @@ export function Onboarding({ apps, access, onFinish }: Props) {
   // already home: skip the step. coming back from android's screens: read what happened
   useEffect(() => {
     if (st.id === 'home') {
-      Sys.isDefaultHome().then(d => d && (set({ home: true }), go(n + 1)));
+      Sys.isDefaultHome().then(d => d && (set({ home: true }), next()));
     }
   }, [st.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -135,7 +150,8 @@ export function Onboarding({ apps, access, onFinish }: Props) {
         faceName={faceName}
         apps={apps}
         access={access}
-        onBack={() => go(n - 1)}
+        onBack={back}
+        onChange={change}
         onPrimary={primary}
         onSkip={skip}
         onAcc={acc => set({ acc })}
@@ -159,6 +175,7 @@ type BodyProps = {
   apps: AppInfo[];
   access: boolean;
   onBack: () => void;
+  onChange: (id: Parameters<typeof stepIndex>[0]) => void;
   onPrimary: () => void;
   onSkip: () => void;
   onAcc: (c: string) => void;
@@ -166,7 +183,7 @@ type BodyProps = {
   onTray: (pkg: string) => void;
 };
 
-function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onPrimary, onSkip, onAcc, onAuto, onTray }: BodyProps) {
+function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChange, onPrimary, onSkip, onAcc, onAuto, onTray }: BodyProps) {
   const t = useTheme();
   const { s, top, bottom, dy } = useLayout();
   const st = STEPS[n];
@@ -191,9 +208,14 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onPrim
         <View style={{ position: 'absolute', left: 20 * s, right: 20 * s, top: headTop }}>
           <Head a={headA} b={headB} />
         </View>
-        <View style={{ position: 'absolute', right: 20 * s, top: headTop + 6 * s, flexDirection: 'row', alignItems: 'center', gap: 7 * s }}>
-          <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>{`${n + 1}/${STEPS.length}`}</Text>
-          <View style={{ width: 7 * s, height: 7 * s, backgroundColor: t.acc }} />
+        <View accessible accessibilityLabel={`step ${n + 1} of ${STEPS.length}`} style={{ position: 'absolute', right: 20 * s, top: headTop + 8 * s, flexDirection: 'row', alignItems: 'center', gap: 5 * s }}>
+          {STEPS.map((x, i) =>
+            i === n ? (
+              <View key={x.id} style={{ width: 8 * s, height: 8 * s, backgroundColor: t.acc }} />
+            ) : (
+              <View key={x.id} style={{ width: 4 * s, height: 4 * s, borderRadius: 2 * s, backgroundColor: i < n ? t.ink : t.mut }} />
+            ),
+          )}
         </View>
         {face ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 18 * s, top: dy + 146 * s }}>
@@ -201,26 +223,33 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onPrim
           </View>
         ) : null}
 
-        <View style={{ position: 'absolute', left: 20 * s, right: 20 * s, top: bodyTop, bottom: Math.max(30 * s, bottom + 14 * s) + 70 * s }}>
+        <View style={{ position: 'absolute', left: 20 * s, right: 20 * s, top: bodyTop, bottom: Math.max(30 * s, bottom + 14 * s) + 84 * s }}>
           {st.id === 'apps' ? (
-            <FlatList
-              data={sorted}
-              numColumns={4}
-              keyExtractor={a => a.packageName}
-              showsVerticalScrollIndicator={false}
-              ListFooterComponent={<Note text={st.body} />}
-              renderItem={({ item: a }) => {
-                const on = c.tray.includes(a.packageName);
-                return (
-                  <View style={{ width: cw, alignItems: 'center', marginBottom: 14 * s, gap: 5 }}>
-                    <AppButton app={a} invert={on} onPress={() => onTray(a.packageName)} />
-                    <Text numberOfLines={1} style={{ fontSize: 12, color: on ? t.ink : t.mut, maxWidth: cw - 4 }}>
-                      {nameOf(a, {})}
-                    </Text>
-                  </View>
-                );
-              }}
-            />
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 * s, paddingHorizontal: 14 * s, borderRadius: 30 * s, backgroundColor: t.tray, marginBottom: 14 * s }}>
+                {[0, 1, 2, 3].map(i => {
+                  const a = byPkg(c.tray[i] ?? '');
+                  return a ? <AppButton key={i} app={a} size={46} label={`remove ${a.name}`} onPress={() => onTray(a.packageName)} /> : <AppButton key={i} size={46} plus label="empty slot" onPress={() => {}} />;
+                })}
+              </View>
+              <FlatList
+                data={sorted}
+                numColumns={4}
+                keyExtractor={a => a.packageName}
+                showsVerticalScrollIndicator={false}
+                renderItem={({ item: a }) => {
+                  const on = c.tray.includes(a.packageName);
+                  return (
+                    <View style={{ width: cw, alignItems: 'center', marginBottom: 14 * s, gap: 5 }}>
+                      <AppButton app={a} invert={on} onPress={() => onTray(a.packageName)} />
+                      <Text numberOfLines={1} style={{ fontSize: 12, color: on ? t.ink : t.mut, maxWidth: cw - 4 }}>
+                        {nameOf(a, {})}
+                      </Text>
+                    </View>
+                  );
+                }}
+              />
+            </View>
           ) : st.id === 'accent' ? (
             <View>
               <Row label="accent">
@@ -274,14 +303,20 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onPrim
               <Note text={c.notif === true ? 'The words above follow the display. Swipe it to any face.' : 'Messages and music are off, so it stays on the time. Swipe it for the rest.'} />
             </View>
           ) : st.id === 'done' ? (
-            <View>
+            <ScrollView showsVerticalScrollIndicator={false}>
               {recap(c, p => nameOf(byPkg(p) ?? ({ name: p } as AppInfo), {})).map(r => (
-                <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
-                  <Text style={{ fontSize: 15, color: t.ink }}>{r.label}</Text>
-                  <Text style={{ flexShrink: 1, textAlign: 'right', fontFamily: MONO, fontSize: 11, color: r.off ? t.mut : t.lab }}>{r.value}</Text>
-                </View>
+                <Pressable
+                  key={r.label}
+                  accessibilityRole="button"
+                  accessibilityHint="change this"
+                  onPress={() => onChange(r.step)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 * s, borderBottomWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
+                  <Text style={{ flex: 1, fontSize: 16, color: t.ink }}>{r.label}</Text>
+                  <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', fontFamily: MONO, fontSize: 11, color: r.off ? t.mut : t.lab }}>{r.value}</Text>
+                  <Text style={{ fontFamily: MONO, fontSize: 14, color: t.mut }}>›</Text>
+                </Pressable>
               ))}
-            </View>
+            </ScrollView>
           ) : (
             <View>
               <Text style={{ fontSize: 17 * Math.min(1, s * 1.05), lineHeight: 25 * Math.min(1, s * 1.05), color: t.lab }}>{body}</Text>
@@ -291,7 +326,7 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onPrim
                   <Why k="without" v={st.why[1]} />
                 </View>
               ) : null}
-              {st.id === 'hello' ? <Note text="About a minute. Everything can be changed later: hold an empty spot on home." /> : null}
+              {st.id === 'hello' ? <Note text="nothing here is permanent. hold an empty spot on home to change anything later." /> : null}
             </View>
           )}
         </View>

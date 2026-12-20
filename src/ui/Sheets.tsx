@@ -84,6 +84,7 @@ type SettingsProps = {
   onAuto: (v: boolean) => void;
   onMsg: (v: boolean) => void;
   onPeople: (v: boolean) => void;
+  onSetup: () => void;
 };
 
 export function Settings(p: SettingsProps) {
@@ -119,6 +120,9 @@ export function Settings(p: SettingsProps) {
       </Row>
       <Row label="people in search">
         <Seg items={onOff} value={p.people ? '1' : '0'} onChange={k => p.onPeople(k === '1')} />
+      </Row>
+      <Row label="first-run setup">
+        <Seg items={[['run', 'run again']]} value="" onChange={p.onSetup} />
       </Row>
     </View>
   );
