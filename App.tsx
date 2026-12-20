@@ -337,7 +337,7 @@ function Launcher() {
     <ThemeCtx.Provider value={theme}>
       <LayoutCtx.Provider value={layout}>
         <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => setSize(e.nativeEvent.layout)} {...pan.panHandlers}>
-          <StatusBar translucent backgroundColor="transparent" barStyle={st.dark ? 'light-content' : 'dark-content'} />
+          <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Home
             head={notice ?? (edit ? editHead : head)}
             tag={notice ? null : tag}

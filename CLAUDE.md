@@ -32,7 +32,7 @@ It is a normal launcher in how you use it: apps, a dock, search, an app list, lo
 |---|---|
 | Design | Settled in direction, not final. Lives in `design/braun.html` |
 | Prototype | A single HTML file, runs in a browser, all data is fake |
-| Android app | React Native 0.81 with Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. It does not yet have the newer design in `design/braun.html` (widget grid, edit mode, live pill) |
+| Android app | React Native 0.88 with Expo SDK 58 (bare workflow) and Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. It does not yet have the newer design in `design/braun.html` (widget grid, edit mode, live pill) |
 | Play Store | Not published |
 | Users | None |
 
@@ -106,12 +106,20 @@ These are not decided. Do not pick one silently; raise it.
 - First run is now the real home with empty slots, built from research (see the research file), not yet confirmed by the owner.
 - Pricing leans to a one-time paid app. Not locked.
 
-## 7. Build the old app
+## 7. Run and build the app
+
+The app is React Native 0.88 with Expo SDK 58 in the bare workflow: `android/` is kept in git and edited by hand (it is never regenerated with `expo prebuild`). Expo gives the dev client, `npx expo start` and the Expo modules.
+
+Day to day, with a phone connected over adb (USB or wifi):
 
 ```
 npm install
-export ANDROID_HOME=/path/to/android-sdk
-cd android && ./gradlew assembleRelease
+npm run android   # first time, and after any change under android/ or a new native package
+npm start         # the dev server; press a to open dotflo on the phone, r to reload
 ```
 
-The APK lands in `android/app/build/outputs/apk/release/`. The native module that lists and launches apps is `android/app/src/main/java/com/dotflo/AppListModule.kt`. It sends every icon as a base64 string, which is the likely cause of the lag the owner saw in 2025; this was never profiled.
+`npm run android` builds only for the connected phone's CPU. Do not use an emulator, and do not build release APKs unless the owner asks for one; the owner tests on his phone.
+
+A release APK, when asked: `cd android && ./gradlew assembleRelease`, output in `android/app/build/outputs/apk/release/`.
+
+dotflo's own native code is in `android/app/src/main/java/com/dotflo/`: `AppListModule.kt` (apps, icons drawn to small files, launching, shortcuts, the home role, torch, timer, clock and calendar), `NotifService.kt` and `NotifModule.kt` (messages and music), `MainActivity.kt` (the home button, the keyboard height). The manifest adds the HOME launcher filter, the notification listener and the `dotflo` / `exp+dotflo` link schemes.

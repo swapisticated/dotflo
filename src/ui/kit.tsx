@@ -202,7 +202,7 @@ export const DotIcon = React.memo(function DotIcon({ app, size, color, dim }: { 
   );
 });
 
-export const styles = StyleSheet.create({ fill: { ...StyleSheet.absoluteFillObject } });
+export const styles = StyleSheet.create({ fill: StyleSheet.absoluteFill });
 
 /** the wide button: a dark surface with a thin line. primary has an ink outline and an arrow, ghost a dotted one */
 export function Pill({ label, onPress, ghost, disabled }: { label: string; onPress: () => void; ghost?: boolean; disabled?: boolean }) {

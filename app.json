@@ -1,4 +1,10 @@
 {
-  "name": "dotflo",
-  "displayName": "dotflo"
+  "expo": {
+    "name": "dotflo",
+    "slug": "dotflo",
+    "version": "0.4.0",
+    "platforms": [
+      "android"
+    ]
+  }
 }

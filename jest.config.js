@@ -1,5 +1,5 @@
 module.exports = {
-  preset: 'react-native',
+  preset: 'jest-expo',
   testPathIgnorePatterns: ['/node_modules/', '/design/', '/android/'],
   setupFiles: ['./jest.setup.js'],
 };

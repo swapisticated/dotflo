@@ -45,7 +45,7 @@ export function Drawer(p: DrawerProps) {
   const [menu, setMenu] = useState<AppInfo | null>(null);
   const [warn, setWarn] = useState('');
   const [contacts, setContacts] = useState<{ name: string; number: string }[]>([]);
-  const input = useRef<TextInput>(null);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const list = useRef<FlatList<Item>>(null);
   const scrollY = useRef(0);
   const slide = useRef(new Animated.Value(0)).current;
@@ -315,7 +315,7 @@ export function Drawer(p: DrawerProps) {
               style={{ alignSelf: 'center', marginTop: 8 }}>
               <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>allow contacts to find people</Text>
             </Pressable>
-          ) : null
+          ) : undefined
         }
       />
       {letters.length > 0 && p.kb === 0 ? (

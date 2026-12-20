@@ -29,9 +29,12 @@ it needs an internet connection for the icon fonts. checked in chrome on linux o
 
 two tones and one small orange mark. the orange marks whatever is "now". dots are the main graphic. big type, empty space, almost no shadows. references: braun, teenage engineering, dot-matrix displays, nothing os.
 
-## old app
+## app
+
+react native 0.88 with expo sdk 58 (bare: `android/` is kept in git). with a phone connected over adb:
 
 ```
 npm install
-npx react-native run-android
+npm run android   # first time, and after native changes
+npm start         # press a to open it on the phone, r to reload
 ```
