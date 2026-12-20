@@ -6,7 +6,7 @@ import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import type { IconPaths } from '../lib/dotIcons';
-import { lookFor, type IconStyle } from '../lib/iconStyle';
+import { lookFor, mix, type IconStyle } from '../lib/iconStyle';
 import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
@@ -131,8 +131,10 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   // with the dot pack the icon is its own tile. with one-colour icons the look's colour and tile apply to the
   // button: solid = the usual surface with the glyph in the colour, dim = a light wash of the colour behind it
   // (the material you look of themed icons), none = the glyph alone
+  // tinted: like themed icons on material you, a pastel glyph on a dark wash (dark theme), a deep glyph on a light one
   const plainBg = ip.fill === 'solid' ? t.sf : look.tile;
-  const plainGlyph = ip.fill === 'solid' ? look.tile : look.glyph;
+  const plainGlyph =
+    ip.fill === 'solid' ? look.tile : ip.fill === 'dim' ? mix(look.glyph, t.dark ? '#ffffff' : '#000000', t.dark ? 0.55 : 0.45) : look.glyph;
   const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
   const fg = plus ? t.mut : t.ink;
   const radius = plus || dotted ? d / 2 : look.radius;

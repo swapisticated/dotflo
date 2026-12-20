@@ -59,6 +59,14 @@ export function hsl(h: number, s: number, l: number): string {
 
 export const withAlpha = (hex: string, a: number) => hex + h2(a * 255);
 
+/** a colour moved part of the way (0 to 1) towards another: towards white for a pastel, towards black for a deep tone */
+export function mix(hex: string, to: string, amount: number): string {
+  const a = parseInt(hex.slice(1, 7), 16);
+  const b = parseInt(to.slice(1, 7), 16);
+  const ch = (shift: number) => ((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount;
+  return `#${h2(ch(16))}${h2(ch(8))}${h2(ch(0))}`;
+}
+
 /** black or white, whichever reads on this colour */
 export function contrast(hex: string): string {
   const n = parseInt(hex.slice(1, 7), 16);
