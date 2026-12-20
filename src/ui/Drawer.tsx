@@ -342,12 +342,12 @@ function DrawerView(p: DrawerProps) {
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        // about one screen of rows at a time: seven screens of rows meant ~200 dot icons drawn at once.
-        // 12 rows fill a screen in the list view, whose rows are shorter
+        // rows ahead of the scroll, so fast scrolling does not show empty space. with dot icons this was 3:
+        // a row was hundreds of svg dots. one-colour icons are images, so a row is cheap
         initialNumToRender={12}
-        maxToRenderPerBatch={4}
-        updateCellsBatchingPeriod={50}
-        windowSize={3}
+        maxToRenderPerBatch={8}
+        updateCellsBatchingPeriod={30}
+        windowSize={9}
         removeClippedSubviews
         contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
         renderItem={renderItem}

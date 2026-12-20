@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Task } from './src/lib/faces';
 import { addWidget, drop, moveTo, removeWidget, render, replaceWidget, resize, sz, type Kind, type WInput } from './src/lib/widgets';
-import { Notifs, Sys, hasContacts, askContacts, useApps, useNotif } from './src/lib/native';
+import { Notifs, Sys, hasContacts, askContacts, preloadIcons, useApps, useNotif } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
 import { makeTheme } from './src/lib/theme';
@@ -315,6 +315,13 @@ function Launcher() {
         return n ? { ...x, l: ((x.l ?? 0) + d + n) % n } : x;
       }),
     }));
+
+  // icons load in the background once the app list is known, so scrolling finds them ready
+  useEffect(() => {
+    if (st.icons === 'plain' && apps.length) {
+      preloadIcons(apps, st.pack);
+    }
+  }, [apps, st.icons, st.pack]);
 
   // changes only when the app with an unread message changes, so the app list keeps its rows
   const msgPkg = msg?.pkg ?? '';

@@ -184,6 +184,10 @@ export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: n
   if (style === 'dots') {
     return <DotIcon app={app} size={size} look={look} />;
   }
+  if (uri === undefined) {
+    // not known yet: an empty button for a moment, not a letter that turns into an icon
+    return null;
+  }
   if (uri && (uri.endsWith('_g.png') || uri.endsWith('_c.png'))) {
     // its own logo in grey (no themed icon), or a coloured icon from an icon pack: shown as it is, not tinted
     return <Image source={{ uri }} style={{ width: size * 0.66, height: size * 0.66 }} fadeDuration={0} />;

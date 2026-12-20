@@ -159,21 +159,37 @@ function pump() {
       });
   }
 }
-function wantIcon(a: AppInfo, pack: string) {
+function wantIcon(a: AppInfo, pack: string, urgent = true) {
   const key = a.packageName + '|' + pack;
-  if (iconMap.get(key)?.u === a.updated || pending.has(key)) {
+  if (iconMap.get(key)?.u === a.updated) {
+    return;
+  }
+  if (pending.has(key)) {
+    // already waiting: an app that came on screen jumps the queue
+    const i = urgent ? queue.findIndex(([q, p]) => q.packageName === a.packageName && p === pack) : -1;
+    if (i > 0) {
+      queue.unshift(...queue.splice(i, 1));
+    }
     return;
   }
   pending.add(key);
-  queue.push([a, pack]);
+  urgent ? queue.unshift([a, pack]) : queue.push([a, pack]);
   pump();
 }
 
-/** the app's one-colour icon file, once loaded. a component redraws only when its own icon arrives */
-export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null => {
+/** load every app's icon in the background, so scrolling finds them ready. apps on screen still go first */
+export function preloadIcons(apps: AppInfo[], pack: string) {
+  apps.forEach(a => wantIcon(a, pack, false));
+}
+
+/**
+ * The app's one-colour icon file. undefined while it is not known yet, null when the app has none.
+ * A component redraws only when its own icon arrives.
+ */
+export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null | undefined => {
   const pkg = app?.packageName;
   const pack = useStore(st => st.pack);
-  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg + '|' + pack)?.uri ?? null : null));
+  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg + '|' + pack)?.uri : undefined));
   useEffect(() => {
     if (enabled && app) {
       wantIcon(app, pack);
