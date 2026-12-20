@@ -102,17 +102,21 @@ export function Drawer(p: DrawerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hits, p.open, p.pick, p.rename, query]);
 
+  // handlers read the newest props when they run, so the rows are rebuilt only when what they show changes
+  const cur = useRef(p);
+  cur.current = p;
   const cellOfApp = useCallback(
     (a: AppInfo, extra: Partial<Cell> = {}): Cell => ({
       key: a.packageName,
       label: nameOf(a, p.names),
       app: a,
       badge: p.unreadPkg(a),
-      onPress: e => (p.pick ? p.onPick(a) : p.onOpenApp(a, e)),
-      onLong: () => !p.pick && setMenu(a),
+      onPress: e => (cur.current.pick ? cur.current.onPick(a) : cur.current.onOpenApp(a, e)),
+      onLong: () => !cur.current.pick && setMenu(a),
       ...extra,
     }),
-    [p],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [p.names, p.unreadPkg],
   );
 
   const items: Item[] = useMemo(() => {
@@ -127,9 +131,9 @@ export function Drawer(p: DrawerProps) {
           return cellOfApp(x.app, { top: i === 0 });
         }
         if (x.kind === 'sum') {
-          return { key: 'sum', label: x.label, glyph: '=', top: i === 0, onPress: () => p.onSum(x.detail, x.label.slice(2)) };
+          return { key: 'sum', label: x.label, glyph: '=', top: i === 0, onPress: () => cur.current.onSum(x.detail, x.label.slice(2)) };
         }
-        return { key: 'p' + x.number, label: x.label, glyph: x.label[0], top: i === 0, onPress: () => p.onCall(x.number) };
+        return { key: 'p' + x.number, label: x.label, glyph: x.label[0], top: i === 0, onPress: () => cur.current.onCall(x.number) };
       });
       return chunk(cells, 4).map(c => ({ t: 'cells', cells: c }) as Item);
     }
@@ -144,12 +148,13 @@ export function Drawer(p: DrawerProps) {
     if (hid.size) {
       out.push({ t: 'btn', text: showHid ? 'hide them again' : 'hidden · ' + hid.size, onPress: () => setShowHid(v => !v) });
       if (showHid) {
-        const hv = p.apps.filter(a => hid.has(a.packageName)).map((a): Cell => ({ key: 'h' + a.packageName, label: nameOf(a, p.names), app: a, dim: true, onPress: () => p.onUnhide(a.packageName) }));
+        const hv = p.apps.filter(a => hid.has(a.packageName)).map((a): Cell => ({ key: 'h' + a.packageName, label: nameOf(a, p.names), app: a, dim: true, onPress: () => cur.current.onUnhide(a.packageName) }));
         chunk(hv, 4).forEach(c => out.push({ t: 'cells', cells: c }));
       }
     }
     return out;
-  }, [p, query, hits, ctx, hid, showHid, cellOfApp]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.rename, p.apps, p.names, query, hits, ctx, hid, showHid, cellOfApp]);
 
   const letters = useMemo(() => {
     if (query.trim() || p.rename) {
@@ -234,38 +239,12 @@ export function Drawer(p: DrawerProps) {
   const searching = !!query.trim() || !!p.rename;
   const showPeopleHint = p.open && !p.people && query.trim().length > 0 && !p.rename;
 
-  return (
-    <Animated.View
-      {...pan.panHandlers}
-      pointerEvents={p.open ? 'auto' : 'none'}
-      accessibilityElementsHidden={!p.open}
-      importantForAccessibility={p.open ? 'auto' : 'no-hide-descendants'}
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        top: 0,
-        bottom: 0,
-        zIndex: 2,
-        backgroundColor: t.bg,
-        paddingTop: Math.max(dy + 58 * s, top + 20 * s),
-        paddingHorizontal: 18 * s,
-        transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
-      }}>
-      <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: 2 * s }} />
-      <FlatList
-        ref={list}
-        data={items}
-        keyExtractor={(it, i) => (it.t === 'cells' ? it.cells.map(c => c.key).join('|') : it.t + i)}
-        getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
-        onScroll={e => (scrollY.current = e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={32}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={10}
-        windowSize={7}
-        contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
-        renderItem={({ item }) => {
+  const renderItem = useCallback(
+    ({ item }: { item: Item }) => <ListRow item={item} draw={drawRow} />,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ROW, cw, t, s],
+  );
+  const drawRow = (item: Item) => {
           if (item.t === 'sec') {
             return (
               <View style={{ height: ROW, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
@@ -303,7 +282,40 @@ export function Drawer(p: DrawerProps) {
               ))}
             </View>
           );
-        }}
+  };
+
+  return (
+    <Animated.View
+      {...pan.panHandlers}
+      pointerEvents={p.open ? 'auto' : 'none'}
+      accessibilityElementsHidden={!p.open}
+      importantForAccessibility={p.open ? 'auto' : 'no-hide-descendants'}
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+        zIndex: 2,
+        backgroundColor: t.bg,
+        paddingTop: Math.max(dy + 58 * s, top + 20 * s),
+        paddingHorizontal: 18 * s,
+        transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
+      }}>
+      <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: 2 * s }} />
+      <FlatList
+        ref={list}
+        data={items}
+        keyExtractor={(it, i) => (it.t === 'cells' ? it.cells.map(c => c.key).join('|') : it.t + i)}
+        getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
+        onScroll={e => (scrollY.current = e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={32}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={10}
+        windowSize={7}
+        contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
+        renderItem={renderItem}
         ListFooterComponent={
           showPeopleHint ? (
             <Pressable
@@ -388,3 +400,9 @@ export function Drawer(p: DrawerProps) {
     </Animated.View>
   );
 }
+
+/** one row of the list. it redraws only when its item or the look changes, not on every parent redraw */
+const ListRow = React.memo(
+  ({ item, draw }: { item: Item; draw: (item: Item) => React.ReactElement | null }) => draw(item),
+  (a, b) => a.item === b.item,
+);

@@ -1,5 +1,5 @@
 import React, { Profiler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { log, onRender, sinceStart, timed, watch } from './src/lib/perf';
+import { count, log, onRender, sinceStart, timed, watch } from './src/lib/perf';
 
 watch();
 import { AppState, BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View } from 'react-native';
@@ -29,10 +29,18 @@ const CLOSED: Drawn = { open: false, typing: false, pick: null, rename: null };
 function useKeyboard() {
   const [kb, setKb] = useState(0);
   useEffect(() => {
-    const a = Keyboard.addListener('keyboardDidShow', e => setKb(e.endCoordinates.height));
-    const b = Keyboard.addListener('keyboardDidHide', () => setKb(0));
-    const c = DeviceEventEmitter.addListener('imeHeight', (h: number) => setKb(h));
+    // the keyboard reports its height on every frame while it slides. each report redrew the whole
+    // launcher, and the backlog kept the js thread busy for seconds: take only the height it settles on
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const settle = (h: number) => {
+      clearTimeout(t);
+      t = setTimeout(() => setKb(Math.round(h)), 60);
+    };
+    const a = Keyboard.addListener('keyboardDidShow', e => settle(e.endCoordinates.height));
+    const b = Keyboard.addListener('keyboardDidHide', () => settle(0));
+    const c = DeviceEventEmitter.addListener('imeHeight', (h: number) => (count('imeHeight'), settle(h)));
     return () => {
+      clearTimeout(t);
       a.remove();
       b.remove();
       c.remove();
@@ -308,6 +316,10 @@ function Launcher() {
       }),
     }));
 
+  // changes only when the app with an unread message changes, so the app list keeps its rows
+  const msgPkg = msg?.pkg ?? '';
+  const unreadPkg = useCallback((a: AppInfo) => !!msgPkg && a.packageName === msgPkg, [msgPkg]);
+
   // the widgets get handlers that never change and always run the latest code
   const latest = useRef({ tapWidget, holdWidget, swipeWidget, dropWidget });
   latest.current = { tapWidget, holdWidget, swipeWidget, dropWidget };
@@ -367,7 +379,10 @@ function Launcher() {
   return (
     <ThemeCtx.Provider value={theme}>
       <LayoutCtx.Provider value={layout}>
-        <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => setSize(e.nativeEvent.layout)} {...pan.panHandlers}>
+        <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => {
+            const { width, height } = e.nativeEvent.layout;
+            setSize(o => (o && o.width === width && o.height === height ? o : { width, height }));
+          }} {...pan.panHandlers}>
           <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Profiler id="home" onRender={onRender}>
           <Home
@@ -414,7 +429,7 @@ function Launcher() {
             use={st.use}
             people={st.people}
             kb={kb}
-            unreadPkg={a => !!msg && a.packageName === msg.pkg}
+            unreadPkg={unreadPkg}
             onClose={closeAll}
             onOpenApp={launch}
             onPick={a => {
