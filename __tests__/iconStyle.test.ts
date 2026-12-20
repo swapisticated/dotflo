@@ -38,3 +38,8 @@ test('a style saved by the first round-icon pack starts fresh', () => {
   expect(sanitizeStyle({ fill: 'surface', tone: 'ink', shape: 'circle' })).toEqual(ICON_DEFAULTS);
   expect(sanitizeStyle({ fill: 'tint' })).toEqual(ICON_DEFAULTS);
 });
+
+test('the pack is mono by default: dotflo is two tones and one accent; brand colours are a choice', () => {
+  expect(ICON_DEFAULTS.tone).toBe('ink');
+  expect(ICON_DEFAULTS.glow).toBe(0);
+});

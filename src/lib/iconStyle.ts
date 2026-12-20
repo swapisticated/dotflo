@@ -12,7 +12,7 @@ export type IconStyle = {
   ghost: boolean; // the faint unlit dots
 };
 
-export const ICON_DEFAULTS: IconStyle = { shape: 'squircle', tone: 'app', hue: 24, fill: 'solid', dots: 1, glow: 0, ghost: false };
+export const ICON_DEFAULTS: IconStyle = { shape: 'squircle', tone: 'ink', hue: 24, fill: 'solid', dots: 1, glow: 0, ghost: false };
 
 export const SHAPES: IconStyle['shape'][] = ['circle', 'squircle', 'square'];
 export const TONES: IconStyle['tone'][] = ['ink', 'accent', 'app', 'custom'];
