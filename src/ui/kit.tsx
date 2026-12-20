@@ -164,7 +164,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 /** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
 export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number; color: string }) {
   const style = useStore(st => st.icons);
-  const uri = useIcon(app?.packageName);
+  const uri = useIcon(app, style === 'plain');
   const t = useTheme();
   if (!app) {
     return null;

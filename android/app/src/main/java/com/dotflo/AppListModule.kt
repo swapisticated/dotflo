@@ -2,12 +2,12 @@ package com.dotflo
 
 import android.app.Activity
 import android.app.role.RoleManager
-import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -22,6 +22,7 @@ import android.os.Looper
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.os.Process
+import android.os.UserHandle
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
@@ -41,13 +42,20 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     private val io = Executors.newSingleThreadExecutor()
     private val pm get() = ctx.packageManager
 
-    private val packageReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context?, i: Intent?) {
-            if (ctx.hasActiveReactInstance()) {
-                ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-                    .emit("packagesChanged", null)
-            }
-        }
+    private val launcherApps get() = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+
+    /** one package added, removed or changed: js updates that one entry instead of reading every app again */
+    private fun changed(pkg: String, kind: String) =
+        emit("packageChanged", Arguments.createMap().apply { putString("pkg", pkg); putString("kind", kind) })
+
+    private val appsCb = object : LauncherApps.Callback() {
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(packageName, "removed")
+        override fun onPackageAdded(packageName: String, user: UserHandle) = changed(packageName, "added")
+        override fun onPackageChanged(packageName: String, user: UserHandle) = changed(packageName, "changed")
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            packageNames.forEach { changed(it, "added") }
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            packageNames.forEach { changed(it, "removed") }
     }
 
     override fun getName() = "AppListModule"
@@ -66,44 +74,56 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     }
 
     override fun initialize() {
-        val f = IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addDataScheme("package")
-        }
-        ctx.registerReceiver(packageReceiver, f)
+        runCatching { launcherApps.registerCallback(appsCb, Handler(Looper.getMainLooper())) }
         runCatching { cams.registerTorchCallback(torchCb, Handler(Looper.getMainLooper())) }
     }
 
     override fun invalidate() {
-        runCatching { ctx.unregisterReceiver(packageReceiver) }
+        runCatching { launcherApps.unregisterCallback(appsCb) }
         runCatching { cams.unregisterTorchCallback(torchCb) }
         super.invalidate()
     }
 
+    /** one app as js sees it. 'updated' is when the app's apk was last written: it changes on every update */
+    private fun appMap(i: LauncherActivityInfo) = Arguments.createMap().apply {
+        putString("name", i.label.toString())
+        putString("packageName", i.applicationInfo.packageName)
+        putString("className", i.componentName.className)
+        putDouble("updated", File(i.applicationInfo.sourceDir).lastModified().toDouble())
+        putDouble("installed", i.firstInstallTime.toDouble())
+        putBoolean("system", (i.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
+    }
+
+    /** the launchable apps of this phone's own profile, one activity per package. pkg = null: every app */
+    private fun apps(pkg: String?) = Arguments.createArray().also { out ->
+        val seen = HashSet<String>()
+        for (i in launcherApps.getActivityList(pkg, Process.myUserHandle())) {
+            val p = i.applicationInfo.packageName
+            if (p == ctx.packageName || !seen.add(p)) continue
+            out.pushMap(appMap(i))
+        }
+    }
+
+    /**
+     * Every launchable app, in one call to the system. The old way asked the package manager once more per
+     * app for its update time: 163 apps took over a second on a moto g34.
+     */
     @ReactMethod
     fun getApps(promise: Promise) {
         io.execute {
             try {
-                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val out = Arguments.createArray()
-                val seen = HashSet<String>()
-                for (ri in pm.queryIntentActivities(intent, 0)) {
-                    val ai = ri.activityInfo
-                    if (ai.packageName == ctx.packageName || !seen.add(ai.packageName)) continue
-                    out.pushMap(Arguments.createMap().apply {
-                        putString("name", ri.loadLabel(pm).toString())
-                        putString("packageName", ai.packageName)
-                        putString("className", ai.name)
-                        putDouble("updated", runCatching { pm.getPackageInfo(ai.packageName, 0).lastUpdateTime.toDouble() }.getOrDefault(0.0))
-                        putBoolean("system", (ai.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0)
-                    })
-                }
-                promise.resolve(out)
+                promise.resolve(apps(null))
             } catch (e: Exception) {
                 promise.reject("apps", e.message, e)
             }
+        }
+    }
+
+    /** the launchable activities of one package: empty when it was removed */
+    @ReactMethod
+    fun getAppsOf(pkg: String, promise: Promise) {
+        io.execute {
+            promise.resolve(runCatching { apps(pkg) }.getOrElse { Arguments.createArray() })
         }
     }
 

@@ -5,6 +5,7 @@ export type AppInfo = {
   packageName: string;
   className: string;
   updated: number;
+  installed?: number; // first install time, for showing new apps
   system: boolean;
 };
 

@@ -5,6 +5,7 @@ import { count, log, timed } from './perf';
 
 type Apps = {
   getApps(): Promise<AppInfo[]>;
+  getAppsOf(pkg: string): Promise<AppInfo[]>;
   getIcon(pkg: string, updated: number): Promise<string | null>;
   launchApp(pkg: string, cls: string): Promise<boolean>;
   openAppInfo(pkg: string): void;
@@ -59,18 +60,18 @@ export const Sys = (NativeModules.AppListModule ?? none) as unknown as Apps;
 export const Notifs = (NativeModules.NotifModule ?? none) as unknown as Notif;
 
 // ---------- apps and icons ----------
+// ---------- the app list: read once, then patched one package at a time ----------
 let appList: AppInfo[] = [];
-const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package, with the app's update time
-const subs = new Set<() => void>();
-let rev = 0;
-const bump = () => {
-  rev++;
-  subs.forEach(f => f());
+const listSubs = new Set<() => void>();
+let listRev = 0;
+const listChanged = () => {
+  listRev++;
+  listSubs.forEach(f => f());
 };
-const sub = (f: () => void) => {
-  subs.add(f);
+const subList = (f: () => void) => {
+  listSubs.add(f);
   return () => {
-    subs.delete(f);
+    listSubs.delete(f);
   };
 };
 
@@ -83,26 +84,7 @@ export async function refreshApps(): Promise<void> {
   try {
     appList = ((await timed('app list from android', () => Sys.getApps())) ?? []).filter(a => a && a.packageName);
     log(`${appList.length} apps`);
-    const ic0 = Date.now();
-    bump();
-    // icons come after the list, a few at a time, so the list never waits for them. only new or
-    // updated apps are fetched, and the screen redraws every 32 icons, not every 8: each redraw
-    // re-renders every icon on screen
-    const todo = appList.filter(a => iconMap.get(a.packageName)?.u !== a.updated);
-    for (let i = 0; i < todo.length; i += 8) {
-      await Promise.all(
-        todo.slice(i, i + 8).map(async a => {
-          iconMap.set(a.packageName, { u: a.updated, uri: (await Sys.getIcon(a.packageName, a.updated)) ?? null });
-        }),
-      );
-      if ((i / 8) % 4 === 3) {
-        bump();
-      }
-    }
-    if (todo.length) {
-      bump();
-      log(`${todo.length} icons in ${Date.now() - ic0} ms`);
-    }
+    listChanged();
   } catch (e) {
     console.warn('dotflo: could not read the app list', e);
   } finally {
@@ -110,21 +92,90 @@ export async function refreshApps(): Promise<void> {
   }
 }
 
+/** an app was installed, removed or updated: swap only its entry (kvaesitso does the same) */
+async function patchApp(pkg: string, kind: string) {
+  const fresh = kind === 'removed' ? [] : ((await Sys.getAppsOf(pkg)) ?? []);
+  appList = [...appList.filter(a => a.packageName !== pkg), ...fresh];
+  iconMap.delete(pkg);
+  log(`app ${kind}: ${pkg}`);
+  listChanged();
+}
+
+let listening = false;
 export const useApps = (): AppInfo[] => {
-  useSyncExternalStore(sub, () => rev);
+  useSyncExternalStore(subList, () => listRev);
   useEffect(() => {
     if (!appList.length) {
       refreshApps();
     }
-    const s = DeviceEventEmitter.addListener('packagesChanged', () => refreshApps());
-    return () => s.remove();
+    if (!listening) {
+      listening = true;
+      DeviceEventEmitter.addListener('packageChanged', (e: { pkg: string; kind: string }) => {
+        count('packageChanged');
+        patchApp(e.pkg, e.kind).catch(err => console.warn('dotflo: app update', err));
+      });
+    }
   }, []);
   return appList;
 };
 
-export const useIcon = (pkg: string | undefined): string | null => {
-  useSyncExternalStore(sub, () => rev);
-  return pkg ? iconMap.get(pkg)?.uri ?? null : null;
+// ---------- icons: only for the plain icon style, only when an app is on screen, four at a time ----------
+// the dot icons are drawn from the app's name and need no file. kvaesitso also loads an icon only when it is shown.
+const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package, with the app's update time
+const iconSubs = new Set<() => void>();
+const subIcons = (f: () => void) => {
+  iconSubs.add(f);
+  return () => {
+    iconSubs.delete(f);
+  };
+};
+const queue: AppInfo[] = [];
+const pending = new Set<string>();
+let running = 0;
+let notify: ReturnType<typeof setTimeout> | undefined;
+const iconsChanged = () => {
+  if (!notify) {
+    notify = setTimeout(() => {
+      notify = undefined;
+      iconSubs.forEach(f => f());
+    }, 50);
+  }
+};
+function pump() {
+  while (running < 4 && queue.length) {
+    const a = queue.shift()!;
+    running++;
+    Sys.getIcon(a.packageName, a.updated)
+      .then(uri => iconMap.set(a.packageName, { u: a.updated, uri: uri ?? null }))
+      .catch(() => iconMap.set(a.packageName, { u: a.updated, uri: null }))
+      .finally(() => {
+        running--;
+        pending.delete(a.packageName);
+        iconsChanged();
+        pump();
+      });
+  }
+}
+function wantIcon(a: AppInfo) {
+  if (iconMap.get(a.packageName)?.u === a.updated || pending.has(a.packageName)) {
+    return;
+  }
+  pending.add(a.packageName);
+  queue.push(a);
+  pump();
+}
+
+/** the app's one-colour icon file, once loaded. a component redraws only when its own icon arrives */
+export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null => {
+  const pkg = app?.packageName;
+  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg)?.uri ?? null : null));
+  useEffect(() => {
+    if (enabled && app) {
+      wantIcon(app);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, pkg, app?.updated]);
+  return enabled ? uri : null;
 };
 
 // ---------- notification access: messages and music ----------
