@@ -1,107 +1,132 @@
 # the prototype
 
-`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v5.html` are frozen earlier steps and are not edited.
+`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v6.html` are frozen earlier steps and are not edited.
 
-All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux, with a mouse.
+All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux with a mouse, plus a scripted run of 52 taps, holds and swipes (2026-12-20). Nobody has used it with a thumb on a phone.
 
-The page shows a 360 by 800 phone on the left and notes plus test buttons on the right: one button per face, `light / dark`, `new message`, `first run`.
+**The rule this version was built to:** nothing on screen is only for show. Every visible thing answers a tap. Holds and swipes are extra ways to do something a tap can also reach.
 
-## state the prototype keeps
+The page shows a 360 by 800 phone on the left. On the right: one button per display, and `light / dark`, `new message`, `first run`.
 
-- which face the dot field shows
-- music playing or paused
-- unread message count (starts at 2, from "maya")
-- whether notification access is "granted"
-- tray apps (4 slots) and dock apps (2 slots)
-- per-app use counts, hidden apps, renamed apps
-- theme and accent
+## how the code is laid out
+
+One file, plain JavaScript, in sections marked by comments: data, state (`S`), markup, the dot field, drawing the home, opening an app, app list and search, menus, sheets, full pages, the action table (`ACT`), touch handling, the clock tick.
+
+- All state lives in the object `S`.
+- Every tappable element carries `data-act` (and often `data-v`). One click handler looks the action up in `ACT`. To add a behaviour, add an entry to `ACT` and put `data-act` on the element.
+- Each display is a function in `FACES` returning `[lit dots, grey dots, accent dots, headline, second line]`.
+- Each full page is a function in `PAGES` returning `{h: [headline, second line], b: body html, f: footer html}`.
 
 ## home screen
 
 | element | tap | hold | swipe |
 |---|---|---|---|
-| dot field | depends on the face, see below | | left or right: next or previous face |
-| music disc | play or pause | | |
+| headline | opens the full page of the current display | | |
+| small label, top right | next display | | |
+| dot field | depends on the display, see below | | left or right: next or previous display |
+| music disc | play or pause | menu: previous, next, open spotify | left or right: next or previous song |
+| song title | opens the music app | | |
 | tray app | opens the app | menu: app shortcuts, `change app`, `remove`, `app info` | |
-| empty tray or dock slot (`+`) | opens the app list in "pick an app" mode | | |
-| dock circle (phone, camera) | opens the app | same menu as tray apps | |
-| dock pill | opens search with the keyboard up | | |
-| empty space | | settings sheet | up: app list without the keyboard |
+| tray | | | left or right: the other page of four apps |
+| two dots under the tray | the other page of four apps | | |
+| empty slot (`+`) | opens the app list to pick an app for that slot | | |
+| dock circle | opens the app | same menu as tray apps | |
+| dock pill | search with the keyboard up | | |
+| empty space | | settings | up: all apps. down: messages |
 
-Hold times: 380ms on home apps, 420ms on apps in the list, 520ms on empty space.
+The tray holds eight apps on two pages. With the two dock circles that is ten apps on the home.
 
-## the seven faces of the dot field
+Hold times: 380ms on apps and the disc, 420ms on apps in the list, 520ms on empty space.
 
-| face | dots | headline | tap |
-|---|---|---|---|
-| time | hours on the first row of digits, minutes on the second | weekday / date | next face |
-| weather | a sun | "27° and clear / in Bangalore" | next face |
-| day | dots fill left to right, top to bottom, as the day passes; each dot is about 3 minutes; the current dot is the accent | "% of today / time left" | next face |
-| month | each day is a 2 by 2 block, seven columns starting Monday; past days lit, today accent, future days grey | month / days left | next face |
-| tasks | one row per task: a 2 by 2 marker and a bar whose length is the estimated effort; done is lit, the next task has an accent marker, the rest are grey | "n of m done / next: task name" | tapping a row ticks or unticks it |
-| music | bars that move while playing, and a progress line with an accent playhead | song / artist, or "paused" | play or pause |
-| message | an envelope outline; a 2 by 2 accent block in the corner when unread | sender / last message | opens the message sheet |
+## the seven displays of the dot field
 
-**The field changes by itself.** Priority: unread message, then music playing, then time. The user can still swipe to any face. Automatic switching can be turned off in settings. Without notification access, message and music are skipped and the message face says "allow access in settings".
+| display | dots | headline | tap on the dots | full page |
+|---|---|---|---|---|
+| time | hours over minutes. while a timer runs: minutes over seconds counting down | weekday / date, or "Timer / time left" | opens the page | clock |
+| weather | a sun | temperature and sky / place | opens the page | weather |
+| day | dots fill as the day passes, about 3 minutes each; the current dot is the accent | "% of today / time left" | opens the page | today |
+| month | each day a 2 by 2 block; past lit, today accent, future grey | month / days left | opens the page | month |
+| tasks | one row per task (first five): marker and a bar for effort; done lit, next has an accent marker | "n of m done / next: name" | on a row: tick or untick. elsewhere: opens the page | today |
+| music | moving bars, a progress line with an accent playhead | song / artist or "paused" | play or pause | (headline opens the music app) |
+| message | an envelope; one accent block per conversation, up to two | newest sender, "+n" if more / last message | one conversation: its sheet. several: the page | messages |
 
-Known gap: task names do not fit in the dots, so only the next task's name is visible, in the headline. There is no way to add a task yet.
+**Automatic switching.** When something live changes, the field moves to: unread message, else running timer, else playing music, else time. It does not move on its own otherwise, so a display the user swiped to stays. Can be turned off. Displays can be switched off one by one in settings; time cannot.
+
+Without notification access, message and music show "tap to allow" and a tap opens the permission sheet.
+
+## full pages
+
+Each slides up over the home, has the two-line headline, a scrolling body and a footer with one action and a close button. Swiping down or the close button returns home.
+
+- **clock:** alarms with on and off, timer of 5, 10 or 25 minutes (or stop), `open clock`.
+- **weather:** next 12 hours as columns of dots (the current hour in the accent), seven days with a dot bar and high and low, a °C / °F switch.
+- **month:** the month as circles (past filled, today accent, future outlined, selected inverted, a small accent dot under days with events). Tapping a day shows its events and puts the first one in the headline. `open calendar`.
+- **today:** every task with its name. Tap to tick, the cross removes it, the field at the bottom adds one.
+- **messages:** one row per conversation with app, sender, last message and a count. Tapping a row opens its sheet. `clear all`. This page is also what a swipe down on the home opens; it stands in for the notification shade.
 
 ## dock pill
 
-The pill's grille is 12 by 4 dots and is alive: the top row lights one accent dot per unread message, and the lower rows move while music plays.
+The grille is 12 by 4 dots. Top row: one accent dot per unread message. Lower rows move while music plays.
 
 ## app list and search
 
 - Opens from the pill (keyboard up) or a swipe up (keyboard down).
-- Headline: "All apps / n installed", or "Search / best match" while typing.
-- First section "most used": the four apps opened most. Then "all", alphabetical.
-- A letter rail on the right edge: drag along it to jump to that letter.
-- Typing filters apps by name. Search also finds contacts, and evaluates simple sums ("12*4" gives "= 48").
-- Results are ranked: names that start with the query first, then by how often the app is used.
-- While searching, results sit just above the search bar, near the thumb. The best match is inverted.
-- Enter opens the best match. If exactly one app is left after two or more letters, it opens by itself after 450ms.
-- Hold an app: `rename` or `hide`. Hidden apps leave the list and search; a "hidden · n" button at the end of the list shows them and lets you bring them back.
-- The on-screen keyboard in the prototype is a stand-in. The real app uses the system keyboard.
+- "most used" (four apps), then "all", alphabetical. A letter rail on the right edge jumps to a letter.
+- Search finds apps, then contacts, and evaluates sums. If nothing matches, the one result is "search the web".
+- Ranking: names starting with the query, then most used.
+- Results sit just above the search bar. Enter opens the best one. One app left after two or more letters opens by itself after 450ms.
+- Tapping a contact offers `call` and `message`.
+- Hold an app: `rename` or `hide`. Hidden apps leave the list, search and the home; "hidden · n" at the end of the list, or the row in settings, brings them back.
+- The on-screen keyboard is a stand-in for the system keyboard.
 
-## message sheet
+## sheets
 
-Tap the message face while there is an unread message. A sheet shows the sender, the app, the messages, a reply field, `open chat` and `mark as read`. Sending clears the unread count, shows "Sent / to maya" in the headline for a moment, and the field moves on to the next thing by priority.
-
-## settings sheet
-
-Hold an empty spot. Rows: theme (dark or light), accent (five colours), display changes by itself (on or off), messages and music (on or off; this stands for notification access).
+- **message:** sender, app, the messages, a reply field, `open chat`, `mark as read`. Sending removes the conversation and shows "Sent / to name" for a moment.
+- **settings** (hold empty space): theme, accent, 24 or 12 hour clock, °C or °F, automatic switching, messages and music, which displays are on, home app, hidden apps.
+- **permission:** one paragraph on why notification access is needed, `not now` and `allow`. Shown only when the user touches something that needs it.
+- **home app:** "Make dotflo your home?", `later` and `make it home`.
 
 ## first run
 
-The `first run` button plays the setup a new user would see: a welcome, "make it home" (default launcher), pick four apps for the tray, and a request for notification access with `allow` and `not now`. Choosing `not now` leaves the launcher fully usable without message and music.
+No wizard. The `first run` button resets to what a new user sees: the real home, the time display working, an empty tray of `+` circles, and the headline "Pick your apps / tap a circle". After two apps are picked, the home-app sheet appears once and can be dismissed. Notification access is asked only when the user taps the message or music display, the disc or the song title. Basis: see "first run" in `features-research.md`.
+
+## known gaps
+
+- One page of the tray can look empty next to a full one; no folders.
+- Alarms and timers are stand-ins; the real app would hand these to the clock app or its own service.
+- The messages page is not the system notification shade. A real launcher would open the system shade on swipe down and keep this page for conversations.
+- Task names longer than the row are cut with an ellipsis; only five tasks fit in the dot display.
+- The edge panel (volume, sound mode, torch) is not built.
+- Weather, calendar, contacts and usage numbers are invented.
 
 ## what is backed by evidence
 
-Research means other launchers do it or Android documents it (see `features-research.md`). Nothing here has been tested with real users.
+Research means other launchers do it or Android documents it. Nothing has been tested with users.
 
 | feature | basis |
 |---|---|
 | most used first; search across apps, contacts, sums; auto-open on one match | research: KISS, Kvaesitso, Olauncher |
-| hide and rename apps | research: common, and often requested |
-| letter rail | research: Niagara |
-| read and reply on home | research: Niagara does it; Android mechanism checked |
-| hold an app for shortcuts and app info | research: Pixel launcher; Android API checked |
-| hold empty space for settings | research: stock Android and Lawnchair convention |
-| music and messages behind one permission | research: Android documentation |
-| the dot field and its seven faces | owner's idea, faces chosen by an agent; not researched |
-| automatic face switching and its priority | owner's decision; not researched |
-| the three dock behaviours | an agent's proposals; not researched; not yet accepted |
-| what the settings sheet contains | an agent's choice |
-| first-run setup | added by an agent without research |
+| hide and rename apps; letter rail | research: common; Niagara |
+| read and reply on home | research: Niagara; Android mechanism checked |
+| hold an app for shortcuts; hold empty space for settings | research: Pixel launcher, Lawnchair |
+| first run without a wizard, permission asked in context | research: Olauncher, Kvaesitso, and complaints about bare or long first runs |
+| swipe on the disc for the next song | research: Paper Launcher ships it |
+| a full page behind each display | reasoning: a tap that did nothing was the main complaint about the previous version; pages in the home's style are what Paper does |
+| the dot field, its displays, automatic switching | owner's idea and decision; not researched |
+| two tray pages | an agent's choice to get past six apps; not researched, not confirmed by the owner |
+| timer shown in the time display | an agent's addition; not researched |
+| the three dock behaviours | an agent's proposals; not yet accepted or rejected one by one |
 
 ## how to check a change
 
-Render the page and look at it. For a given state, append a script that drives the page and take a screenshot:
+Render the page and look at it:
 
 ```
-(cat design/braun.html; echo '<script>T.open(true,true);T.inp.value="ma";T.fill()</script>') > /tmp/t.html
+(cat design/braun.html; echo '<script>T.page("weather")</script>') > /tmp/t.html
 google-chrome-stable --headless=new --disable-gpu --hide-scrollbars --window-size=432,872 \
   --virtual-time-budget=4000 --screenshot=/tmp/out.png file:///tmp/t.html
 ```
 
-The page exposes a small test handle `window.T`: `T.go(n)` picks a face, `T.st(unread, playing)` sets state, `T.open(show, withKeyboard)`, `T.settings()`, `T.note()`, `T.hold('whatsapp')`, `T.ob(step)`, and `T.p` is the phone element (toggle the `dark` class for the theme).
+The page exposes `window.T`: `T.S` (state), `T.go(n)` picks a display, `T.set({...})` changes state and redraws, `T.open(show, withKeyboard)`, `T.page(name)`, `T.settings()`, `T.note(i)`, `T.prime()`, `T.hold('whatsapp')`, `T.menuDisc()`, `T.newMsg()`, `T.firstRun()`, and `T.p` is the phone element (toggle the `dark` class).
+
+To test behaviour, dispatch real `pointerdown`, `pointerup` and `click` events on elements and assert on `T.S`.

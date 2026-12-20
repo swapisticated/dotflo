@@ -172,3 +172,140 @@ for dotflo:
 - gpl-3.0: copying its code would force dotflo to be gpl too. take the idea, write our own.
 - inside the launcher only, we need no accessibility service: the home activity can catch volume keys itself and draw the edge shape in its own window. working over other apps is the part that needs accessibility, and play reviews that strictly.
 - this is the "side notch" from an earlier reference the owner liked. fits the hardware-hinted look: the ui grows out of the real buttons.
+
+## first run (2026-12-20)
+
+what other launchers do on first open (from reviews and guides, not from running the apps ourselves):
+
+| launcher | first open |
+|---|---|
+| olauncher | no wizard. home shows the clock and four slots that say "select"; tap one to pick an app. long-press for settings. asks for no permissions |
+| discreet launcher | opens on the bare wallpaper; a reviewer waited, confused. swiping down reveals "set as default launcher" and instructions. the same review calls the first minute "slightly confusing" |
+| pie launcher | bare screen, hold to see the menu. a reviewer wrote users may think it crashed and uninstall; it needs a tutorial |
+| kiss | hn commenter: "pure shit when you first install it" until you configure it. another could not find how to add apps to home at all and gave up, several times |
+| kvaesitso | has an initial setup; permissions are asked per feature (contacts, calendar, notification access). one user was "shocked" by the permission list until told they are optional |
+| niagara | terms screen, pick favourites (up to eight in one guide), set as default, permission prompts. has an intro tutorial that one guide says new users often skip. one hn user uninstalled almost at once because of messages on top of the app list he could not dismiss |
+| nothing launcher beta | shipped with no setup; added a "how to set up" page on first open after user feedback |
+| minimaa | not found |
+
+android mechanics:
+- default launcher: on android 10+ `RoleManager.createRequestRoleIntent(ROLE_HOME)` shows a system dialog. check `isRoleAvailable` and `isRoleHeld` first, otherwise the dialog returns cancelled silently. fallback: open the system home-app settings. settings paths differ per phone maker.
+- declaring the home intent filter only makes the app eligible; the user still has to choose it.
+
+permissions, general app research:
+- common guidance: ask for a permission when the user reaches the feature that needs it, not all at the start; critical ones can be asked up front. a custom explain-first screen before the system dialog raises acceptance (figures of 20 to 40% come from vendor blogs, not studies).
+- a 2018 chi paper found users denied 24% of permission requests.
+
+what this says for dotflo:
+- a bare, unexplained first screen loses people; a long wizard gets skipped. the middle that works: the real home with empty slots that say what to do.
+- people try a launcher before making it default; guides even advise it. so "make it home" should not block anything.
+- notification access should be asked at the moment the user taps the message or music display, with one line on why.
+- our current first-run (welcome → default → pick four apps → notification access) asks for the default and the permission before the user has seen the home. it should change.
+
+### reddit posts worth reading (links)
+
+how one indie launcher (minimaa) was introduced and grown:
+- pre-launch screenshots, built what commenters asked for: https://www.reddit.com/r/HowToMen/comments/1ralfcw/app_minimal_launcher_guy_again/
+- launch post with free codes: https://www.reddit.com/r/HowToMen/comments/1rehobe/minimal_launcher_guy_again_and_again_app_promo/
+- "100 downloads" giveaway, 188 comments: https://www.reddit.com/r/HowToMen/comments/1rkdx72/minima_launcher_100_downloads_promo_app/
+- asking users to post their setups elsewhere: https://www.reddit.com/r/minimaa/comments/1rt9zu5/help_needed/
+- r/IndiaTech, 329 points: https://www.reddit.com/r/IndiaTech/comments/1rugi7c/developing_a_minimal_android_launcher_from_india/
+- after the youtube feature: https://www.reddit.com/r/HowToMen/comments/1sb5eee/got_featured_in_howtomen_now_top_4_in_charts/
+- why paid once and not a subscription: https://www.reddit.com/r/minimaa/comments/1s9cige/why_minimaa_is_a_paid_app_and_not_freemium/
+- "what do you like and what is overrated" feedback thread (real complaints): https://www.reddit.com/r/minimaa/comments/1s53xvp/hey_you_yes_you_what_do_you_genuinely_like_and/
+- 11,000 downloads recap: https://www.reddit.com/r/minimaa/comments/1uywvq9/11000_downloads_minimaa_minimal_launcher/
+
+other launcher launches, for format and reception:
+- hyprtile on r/AndroidHomescreen: https://www.reddit.com/r/AndroidHomescreen/comments/1x85e7a/tiling_my_phone_like_hyprland_tokyo_night/
+- phosphor on r/tui, 416 points (niche that matches the idea): https://www.reddit.com/r/tui/comments/1x85f3k/a_tui_as_my_android_home_screen_one_character/
+- one4home on r/androidthemes: https://www.reddit.com/r/androidthemes/comments/1wpxx5v/promotion_one4home_launcher/
+- terminal launcher with pro codes on r/HowToMen, 149 comments: https://www.reddit.com/r/HowToMen/comments/1x3ftjq/app_made_a_terminal_launcher_for_android_control/
+- free minimal launcher on r/dumbphones: https://www.reddit.com/r/dumbphones/comments/1sics84/i_built_a_completely_free_and_open_source_minimal/
+
+what users want from a launcher:
+- "what features matter when switching": https://www.reddit.com/r/androidapps/comments/1v775s4/what_features_are_most_important_to_you_when/
+- why nova users cannot find a replacement: https://www.reddit.com/r/NovaLauncher/comments/1qjcvg9/this_is_why_you_havent_found_a_good_replacement/
+- "failed switching from nova to niagara": https://www.reddit.com/r/androidapps/comments/1b823ci/failed_switching_from_nova_to_niagara/
+- former niagara users: https://www.reddit.com/r/androidapps/comments/1m3tnbo/former_niagara_users_your_thoughts/
+
+not done yet: a list of communities for visual inspiration (braun, teenage engineering, dot-matrix, cassette futurism). the look so far came from the owner's own saved references, not from reddit.
+
+## communities for inspiration (2026-12-20)
+
+sizes from third-party trackers; they disagree by a few thousand.
+
+| sub | size | what is there | use for |
+|---|---|---|---|
+| r/cassettefuturism | ~182k, +39% in a year | real 70s-80s tech, film stills (alien, silent running), concept builds, teenage engineering gear. avg ~360 upvotes a post. dislikes plain "old tech" and the cliché green-on-black terminal | the look. also the best identity match for showing dotflo later |
+| r/teenageengineering | ~37k | op-1, tx-6, ep-133 photos and ui | the look. self-promotion not allowed |
+| r/AndroidHomescreen | ~52k, +60 to 73% in a year, ~620 posts a month | setups, and since autumn 2026 a lot of indie launchers | what people build and ask for; reception of new launchers |
+| r/androidthemes | ~200k | themes, kwgt widgets, wallpapers | widget ideas |
+| r/NOTHINGHomescreens | small, ~6 posts a day | nothing os setups, dot-matrix widgets | dot-matrix done on a real phone |
+| r/iOSsetups | ~289k | ios home and lock screens, widgets | widget and lock-screen ideas from the other platform |
+| r/unixporn | ~517k | linux rices | the ricing side |
+| r/kwgt, r/kustom, r/homescreens (~35k) | | custom widgets | widget ideas |
+| r/ui_design (~200k), r/userexperience (~300k) | | craft and critique | feedback on the prototype |
+
+### paper launcher: read this one
+
+a launcher from a solo dev in hanoi, published 2026-11-10, free, no ads, optional tips. look: bone-white paper, black ink, one red accent, big bold numbers, a grid of resizable tiles with widgets in one style. source: https://stringers.io/en/apps/play_com.paperlauncher.html (a third-party write-up; its vote counts are marked unverified).
+
+- origin: someone posted an ai mock of a "printed poster" home screen on r/AndroidHomescreen and commenters kept asking where to download it. he built it and posted "turned that print poster ai mock into an actual android launcher" (10-23).
+- recruited the 12 closed-test users google requires for new developer accounts on r/AndroidClosedTesting; they became the first people posting screenshots.
+- quiet for three weeks, then a user post ("longtime niagara user, kinda liking this new paper launcher") took off; installs went from dozens a day to about 1,000 a day (1,774 → 6,271 between 12-02 and 12-07).
+- he ships fast and asks the sub what to build next; update posts get 126 to 150 points.
+- r/AndroidHomescreen bans ads; a free app lets users speak for it.
+
+how close is it to dotflo: not very, once you see its screenshots (the owner checked, 2026-12-20). paper is dense: condensed poster type, boxed tiles edge to edge, illustrations, bars and charts, many things per screen. dotflo is sparse: one dot field, circles, a two-line headline, empty space. what the two share is only the principle of two tones plus one accent. worth learning from paper: every screen (all apps, settings, weather detail) is drawn in the same style as the home, and its growth came from users posting their own setups.
+
+### feature ideas seen while searching (not evaluated)
+
+- ratio: all chats from every messaging app in one place, merged per person. reviewers love the idea; replies break after one or two messages in its beta.
+- fewer: home shows today's task and how many times you picked up the phone today.
+- octopi: drag one widget onto another to make a stack; different layouts per screen and per rotation.
+- a launcher where swiping up on an icon opens that app's widget.
+- paper: e-ink style transitions, photo tile turned into newspaper halftone.
+
+## feature and interaction list from what people post and ask for (2026-12-20)
+
+coverage, honestly: reddit blocked direct reading and the search tool hit its limit. this is built from one week's top list of r/AndroidHomescreen, the feature list of the launcher that sub currently loves (paper launcher on play, most of it shipped after its dev read "hundreds of comments"), earlier threads from nova and niagara users, and write-ups on cassette-futurism interfaces. it is not a full read of a year of top posts.
+
+### asked for and shipped by paper (demand shown)
+gestures you can assign (tap, swipe, pinch → drawer, notifications, quick settings, an app, a page) · animated weather · lock-screen options · news and search pages · grid app drawer as well as a list · folders and categories in the drawer · foldable layouts · quick settings · agenda and notes · to-do and notes written right on the home · music with lyrics, swipe to change song · battery with temperature, signal, storage and ram · screen time today and most-used apps · brightness and volume sliders · multi-city clock · quotes · photo turned into newspaper halftone · up to five pages · saved layouts with previews, export to a file · work-profile and private-space apps · icon packs, rename, change icon, hide · landscape · search inside settings · six languages · e-ink style transitions
+
+note: google rejected paper twice because double-tap-to-lock uses the accessibility service; it passed after a long explanation in the store listing.
+
+### seen in other posts
+- a home theme that also changes the watch face
+- a clock + compass widget that turns as the phone moves
+- a music visualiser as the home screen
+- a "dynamic island" pill: otp code with one tap, charging watts, timers
+- from nova users, the most missed things: swipe up or down on an icon for a second action; tap a folder to open its first app, swipe to open the folder; backup to a file
+
+### cassette-futurism interface traits
+uppercase status headers, segmented readouts, indicator lamps with short labels, a boot sequence, a strict grid, one phosphor colour, key clicks.
+
+### how these could look in dotflo (proposals, nothing decided)
+
+new faces for the dot field:
+| face | dots | tap |
+|---|---|---|
+| battery | a level that fills; accent while charging; headline "78% / 2 h left" or watts while charging | battery settings |
+| timer | digits counting down, a ring of dots emptying | pause; hold to reset |
+| otp | the code in dot digits when a code arrives | copies it |
+| agenda | rows like tasks, one per event, length = duration, next one accent | opens the event |
+| screen time | one bar per app for today | opens usage |
+| compass | a needle drawn in dots that turns with the phone | |
+| photo | the sender's picture in halftone dots when a message arrives | opens the message |
+| world clock | a second time under the first | |
+
+interactions:
+- swipe sideways on the music disc: next or previous song
+- swipe up or down on an app circle: a second app or action (the thing nova users miss most)
+- every face opens a full page in the same style when held or tapped twice: weather for the week, the whole month, all tasks, all messages
+- lyrics: the current line as the second headline line
+- a short boot ripple of the dots when the phone is unlocked; optional key click sound
+- saved setups: tray apps, accent, faces on or off, exported to a file
+- the edge panel (already decided): volume, sound mode, torch, more apps
+
+leave out, by our own rules: quotes, news page, five pages of widgets, a dense tile grid, anything needing the accessibility service in version 1 (double-tap lock included).

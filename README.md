@@ -21,7 +21,7 @@ open `design/braun.html` in chrome. click and drag with the mouse like a finger.
 - hold an empty spot for settings: light/dark, accent colour
 - "first run" plays the setup a new user sees
 
-`design/braun-v1.html` to `braun-v5.html` are earlier steps of the same design.
+`design/braun-v1.html` to `braun-v6.html` are earlier steps of the same design.
 
 it needs an internet connection for the icon fonts. checked in chrome on linux only.
 

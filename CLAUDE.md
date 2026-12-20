@@ -66,6 +66,8 @@ Details and reasons are in `docs/DECISIONS.md`.
 
 ## 5. How to work on this repo
 
+**The current priority, in the owner's words: usable end to end.** Nothing visible may be only for show. Every element must answer a tap with something real, in the same style. Finish what exists before adding niche features; new things are welcome when they complete the product.
+
 **Who decides.** The owner (Swapnil) makes the design calls. An agent proposes, builds a small thing, shows it, and waits. When he likes one detail of a reference, add that detail; do not redesign the screen around it. This exact mistake cost several rejected drafts.
 
 **Change one thing at a time.** Before a larger change to the prototype, copy the current file to the next frozen version (`design/braun-v6.html`, and so on) and keep working in `design/braun.html`. The frozen files are never edited.
@@ -95,10 +97,10 @@ These are not decided. Do not pick one silently; raise it.
 
 - React Native (current repo) or native Kotlin. Hosting other apps' widgets is the feature that would force Kotlin. It is parked for after version 1.
 - Which of the three dock ideas stay: pill opens search with keyboard, hold on dock circles for shortcuts, live dots in the pill.
-- The home shows only four apps in the tray plus two in the dock. Probably too few. No folders or second page yet.
-- How several notifications from different apps are shown.
+- Apps on the home: the tray now has two pages of four, plus two dock circles. This was an agent's choice and the owner has not confirmed it. No folders.
+- Several notifications are shown as conversations on a messages page; whether that is the right model is not confirmed.
 - The edge panel (volume slider and a handle with apps and actions growing from the screen edge): wanted, not built.
-- The first-run setup was added without research. It may change completely.
+- First run is now the real home with empty slots, built from research (see the research file), not yet confirmed by the owner.
 - Pricing leans to a one-time paid app. Not locked.
 
 ## 7. Build the old app
