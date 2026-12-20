@@ -17,7 +17,7 @@ async function toStep(page, id) {
   await page.waitForTimeout(300);
 }
 
-test("everything allowed, light theme, new accent, four apps, ends on home", async ({ page }) => {
+test("everything allowed, new accent, four apps, ends on home", async ({ page }) => {
   await open(page);
   await expect(head(page)).toContainText("Hello.");
   await next(page).click();
@@ -52,9 +52,7 @@ test("everything allowed, light theme, new accent, four apps, ends on home", asy
   await sys(page, "While using").click();
 
   // look
-  await expect(head(page)).toContainText("The look");
-  await page.getByRole("button", { name: "light", exact: true }).click();
-  await expect(page.locator(".p")).not.toHaveClass(/dark/);
+  await expect(head(page)).toContainText("The accent");
   await page.getByLabel("accent #6aa9ff").click();
   expect(await page.locator(".p").evaluate((e) => e.style.getPropertyValue("--acc"))).toBe("#6aa9ff");
   await next(page).click();
@@ -106,7 +104,7 @@ test("every permission can be refused and the recap says so", async ({ page }) =
   await next(page).click();
   await sys(page, "Don't allow").click();
 
-  await expect(head(page)).toContainText("The look");
+  await expect(head(page)).toContainText("The accent");
   await next(page).click();
   // without notification access the display says why it stays on the time
   await expect(page.locator(".pri .off")).toHaveCount(2);
@@ -147,8 +145,33 @@ test("back button and escape go back a step", async ({ page }) => {
 test("start again forgets every choice", async ({ page }) => {
   await open(page);
   await toStep(page, "look");
-  await page.getByRole("button", { name: "light", exact: true }).click();
+  await page.getByLabel("accent #6aa9ff").click();
   await page.locator(".rs").click();
   await expect(head(page)).toContainText("Hello.");
-  await expect(page.locator(".p")).toHaveClass(/dark/);
+  expect(await page.evaluate(() => T.S.acc)).toBe("#ff5a1f");
 });
+
+test("dark only: no light fill on any button, and no theme switch", async ({ page }) => {
+  await open(page);
+  await expect(page.getByText("light / dark")).toHaveCount(0);
+  const light = (c) => {
+    const m = c.match(/\d+/g).map(Number);
+    return (m[0] + m[1] + m[2]) / 3 > 140 && (m[3] ?? 1) !== 0;
+  };
+  for (const id of T_STEPS) {
+    await page.evaluate((i) => T.go(T.steps.indexOf(i)), id);
+    await page.waitForTimeout(260);
+    const bad = await page.evaluate(() =>
+      [...document.querySelectorAll(".p button, .p .a")]
+        .filter((b) => b.offsetParent)
+        .filter((b) => !b.style.background)
+        .map((b) => getComputedStyle(b).backgroundColor)
+        .filter((c) => {
+          const m = c.match(/[\d.]+/g).map(Number);
+          return m.length < 4 || m[3] > 0 ? (m[0] + m[1] + m[2]) / 3 > 120 : false;
+        }),
+    );
+    expect(bad, id).toEqual([]);
+  }
+});
+const T_STEPS = ["hello", "home", "notif", "contacts", "loc", "look", "auto", "apps", "done"];
