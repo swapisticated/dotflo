@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ACCENTS } from './theme';
+import { ICON_DEFAULTS, sanitizeStyle } from './iconStyle';
+import type { IconStyle } from './iconStyle';
 import type { Task } from './faces';
 import { DEFAULT_WID, sanitizeWid, type Wid } from './widgets';
 
@@ -16,6 +18,8 @@ export type Persisted = {
   people: boolean; // contacts in search
   loc: boolean; // approximate location for the weather face
   icons: 'dots' | 'plain'; // the dot-matrix icon pack, or the system's own icons
+  view: 'list' | 'text' | 'grid' | 'icons'; // how the app list is laid out
+  ip: IconStyle; // how the dot-matrix pack looks: shape, colour, fill, dot size, glow
   tray: (string | null)[]; // package names
   dock: (string | null)[];
   hid: string[];
@@ -36,6 +40,8 @@ export const DEFAULTS: Persisted = {
   people: false,
   loc: false,
   icons: 'dots',
+  view: 'list',
+  ip: ICON_DEFAULTS,
   tray: [null, null, null, null, null, null, null, null],
   dock: [null, null],
   hid: [],
@@ -75,6 +81,8 @@ export function sanitize(raw: unknown): Persisted | null {
   o.people = raw.people === true;
   o.loc = raw.loc === true;
   o.icons = raw.icons === 'plain' ? 'plain' : 'dots';
+  o.ip = sanitizeStyle(raw.ip);
+  o.view = raw.view === 'text' || raw.view === 'grid' || raw.view === 'icons' ? raw.view : 'list';
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
   // the tray grew from four apps to eight: an older four keeps its apps and gets four empty slots

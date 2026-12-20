@@ -4,7 +4,10 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
-import { GRID, dotArt, dotPaths } from '../lib/dotIcons';
+import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
+import type { IconPaths } from '../lib/dotIcons';
+import { lookFor } from '../lib/iconStyle';
+import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
 
@@ -119,8 +122,13 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const { s } = useLayout();
   const d = size * s;
   const inv = invert || held;
-  const bg = dotted || plus || flat ? 'transparent' : t.sf;
+  const ip = useStore(st => st.ip);
+  const pack = useStore(st => st.icons);
+  const look = lookFor(ip, t, app?.packageName ?? '', app?.name ?? '', d);
+  // with the dot pack the icon is its own tile; with plain icons it sits on a surface in the chosen shape
+  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : t.sf;
   const fg = plus ? t.mut : t.ink;
+  const radius = plus || dotted ? d / 2 : look.radius;
   return (
     <Pressable
       accessibilityRole="button"
@@ -132,7 +140,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         {
           width: d,
           height: d,
-          borderRadius: d / 2,
+          borderRadius: radius,
           backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
@@ -141,7 +149,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} color={fg} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : t.ink }} />}
       {badge ? (
         <View
           style={{
@@ -162,15 +170,15 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 }
 
 /** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
-export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number; color: string }) {
+export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number; look: Look }) {
   const style = useStore(st => st.icons);
   const uri = useIcon(app, style === 'plain');
-  const t = useTheme();
+  const color = look.glyph;
   if (!app) {
     return null;
   }
   if (style === 'dots') {
-    return <DotIcon app={app} size={size * 0.68} color={color} dim={t.dot} />;
+    return <DotIcon app={app} size={size} look={look} />;
   }
   if (uri) {
     return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
@@ -183,21 +191,26 @@ export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number
 }
 
 const PITCH = 10;
-const pathCache = new Map<string, { on: string; off: string }>();
+const pathCache = new Map<string, IconPaths>();
+const DASH = `0.01 ${PITCH}`;
 
-/** one app icon on a 9 by 9 grid of dots: lit dots in ink, the rest faint */
-export const DotIcon = React.memo(function DotIcon({ app, size, color, dim }: { app: AppInfo; size: number; color: string; dim: string }) {
-  const key = app.packageName + '|' + app.name;
+/** one app icon: a tile of dots on a 19 by 19 grid with the app's glyph lit on it, like a real app icon */
+export const DotIcon = React.memo(function DotIcon({ app, size, look }: { app: AppInfo; size: number; look: Look }) {
+  const key = `${app.packageName}|${app.name}|${look.shape}`;
   let p = pathCache.get(key);
   if (!p) {
-    p = dotPaths(dotArt(app.packageName, app.name).rows, PITCH, 3.4, 1.3);
+    p = iconPaths(dotArt(app.packageName, app.name).rows, look.shape, PITCH);
     pathCache.set(key, p);
   }
   const box = GRID * PITCH;
+  const w = PITCH * look.dotR * 2;
+  const dots = { strokeLinecap: 'round' as const, strokeDasharray: DASH, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`}>
-      <Path d={p.off} fill={dim} />
-      <Path d={p.on} fill={color} />
+      {look.ghost !== 'transparent' ? <Path d={p.ghost} stroke={look.ghost} strokeWidth={2.4} {...dots} /> : null}
+      {look.tile !== 'transparent' ? <Path d={p.tile} stroke={look.tile} strokeWidth={w} {...dots} /> : null}
+      {look.glow ? <Path d={p.halo} stroke={look.glyph} strokeOpacity={look.glow === 2 ? 0.3 : 0.22} strokeWidth={w + (look.glow === 2 ? 6.4 : 3.6)} {...dots} /> : null}
+      <Path d={p.glyph} stroke={look.glyph} strokeWidth={w} {...dots} />
     </Svg>
   );
 });

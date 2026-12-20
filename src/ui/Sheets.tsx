@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { ACCENTS } from '../lib/theme';
+import { ACCENTS, MONO } from '../lib/theme';
 import type { Task } from '../lib/faces';
 import type { Msg } from '../lib/native';
-import { Head, Ic, useLayout, useTheme } from './kit';
+import { Head, Ic, AppButton, useLayout, useTheme } from './kit';
+import { HUES, ICON_DEFAULTS, SHAPES, hsl } from '../lib/iconStyle';
+import type { IconStyle } from '../lib/iconStyle';
+import type { AppInfo } from '../lib/search';
 
 export function Sheet({ open, onClose, kb, children }: { open: boolean; onClose: () => void; kb: number; children: React.ReactNode }) {
   const t = useTheme();
@@ -88,6 +91,7 @@ type SettingsProps = {
   onSetup: () => void;
   onEdit: () => void;
   onIcons: (v: 'dots' | 'plain') => void;
+  onCustomise: () => void;
 };
 
 export function Settings(p: SettingsProps) {
@@ -130,6 +134,11 @@ export function Settings(p: SettingsProps) {
       <Row label="app icons">
         <Seg items={[['dots', 'dot matrix'], ['plain', 'plain']]} value={p.icons} onChange={k => p.onIcons(k as 'dots' | 'plain')} />
       </Row>
+      {p.icons === 'dots' ? (
+        <Row label="icon pack look">
+          <Seg items={[['go', 'customise']]} value="" onChange={p.onCustomise} />
+        </Row>
+      ) : null}
       <Row label="first-run setup">
         <Seg items={[['run', 'run again']]} value="" onChange={p.onSetup} />
       </Row>
@@ -230,3 +239,112 @@ export function TasksSheet({ tasks, onTick, onRemove, onAdd }: { tasks: Task[]; 
   );
 }
 
+
+const SAMPLE: AppInfo[] = [
+  ['com.whatsapp', 'WhatsApp'], ['com.instagram.android', 'Instagram'], ['com.spotify.music', 'Spotify'],
+  ['com.google.android.apps.maps', 'Maps'], ['in.swiggy.android', 'Swiggy'], ['com.phonepe.app', 'PhonePe'],
+].map(([packageName, name]) => ({ packageName, name, className: '', updated: 0, system: false }));
+
+/** a small caption above a control */
+const Cap = ({ children }: { children: string }) => {
+  const t = useTheme();
+  return <Text style={{ fontFamily: MONO, fontSize: 11, letterSpacing: 1.4, color: t.lab, marginBottom: 8 }}>{children}</Text>;
+};
+
+/** equal-width choices that fill the row */
+function Choice({ items, value, onChange, label }: { items: [string, string][]; value: string; onChange: (k: string) => void; label: string }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', padding: 3, borderRadius: 20, backgroundColor: t.bg }}>
+      {items.map(([k, text]) => {
+        const on = k === value;
+        return (
+          <Pressable
+            key={k}
+            accessibilityRole="radio"
+            accessibilityLabel={text}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(k)}
+            style={{ flex: 1, height: 38, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.ink : 'transparent' }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: on ? '700' : '500', color: on ? t.bg : t.lab, includeFontPadding: false }}>
+              {text}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** change how the dot-matrix icons and the app list look, with a live preview */
+export function IconPack({ value, view, onView, onChange }: { value: IconStyle; view: string; onView: (v: 'list' | 'text' | 'grid' | 'icons') => void; onChange: (patch: Partial<IconStyle>) => void }) {
+  const t = useTheme();
+  const { h } = useLayout();
+  const lv = (names: string[]): [string, string][] => names.map((n, i) => [String(i), n]);
+  return (
+    <View>
+      <Head a="How apps look" b="changes show as you pick" size={28} />
+      <View style={{ height: 14 }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 24, backgroundColor: t.bg }}>
+        {SAMPLE.map(a => (
+          <AppButton key={a.packageName} app={a} size={46} />
+        ))}
+      </View>
+      <ScrollView style={{ maxHeight: h * 0.44, marginTop: 18 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 18, paddingBottom: 6 }}>
+        <View>
+          <Cap>APP LIST</Cap>
+          <Choice label="app list" items={[['list', 'icon + text'], ['text', 'text'], ['grid', 'grid'], ['icons', 'icons']]} value={view} onChange={k => onView(k as 'list' | 'text' | 'grid' | 'icons')} />
+        </View>
+        <View>
+          <Cap>SHAPE</Cap>
+          <Choice label="shape" items={SHAPES.map(k => [k, k])} value={value.shape} onChange={k => onChange({ shape: k as IconStyle['shape'] })} />
+        </View>
+        <View>
+          <Cap>COLOUR</Cap>
+          <Choice label="colour" items={[['app', 'app'], ['ink', 'mono'], ['accent', 'accent'], ['custom', 'custom']]} value={value.tone} onChange={k => onChange({ tone: k as IconStyle['tone'] })} />
+          {value.tone === 'custom' ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+              {HUES.map(hue => (
+                <Pressable
+                  key={hue}
+                  accessibilityRole="button"
+                  accessibilityLabel={`hue ${hue}`}
+                  accessibilityState={{ selected: hue === value.hue }}
+                  onPress={() => onChange({ hue })}
+                  style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: hsl(hue, 62, t.dark ? 52 : 46), borderWidth: hue === value.hue ? 2 : 0, borderColor: t.ink }}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+        <View>
+          <Cap>TILE</Cap>
+          <Choice label="tile" items={[['solid', 'solid'], ['dim', 'dim'], ['none', 'none']]} value={value.fill} onChange={k => onChange({ fill: k as IconStyle['fill'] })} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Cap>DOT SIZE</Cap>
+            <Choice label="dot size" items={lv(['s', 'm', 'l'])} value={String(value.dots)} onChange={k => onChange({ dots: Number(k) as IconStyle['dots'] })} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Cap>GLOW</Cap>
+            <Choice label="glow" items={lv(['off', 'soft', 'high'])} value={String(value.glow)} onChange={k => onChange({ glow: Number(k) as IconStyle['glow'] })} />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}>
+            <Cap>FAINT DOTS</Cap>
+            <Choice label="faint dots" items={[['1', 'on'], ['0', 'off']]} value={value.ghost ? '1' : '0'} onChange={k => onChange({ ghost: k === '1' })} />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="reset to default"
+            onPress={() => onChange(ICON_DEFAULTS)}
+            style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 14, color: t.lab }}>reset</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

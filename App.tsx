@@ -17,10 +17,10 @@ import { LayoutCtx, ThemeCtx, useMakeLayout } from './src/ui/kit';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { type Choices } from './src/lib/setup';
-import { MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
+import { IconPack, MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
 import { Picker, WidgetSheet } from './src/ui/Edit';
 
-type Sheeted = null | 'settings' | 'message' | 'tasks' | 'widget' | 'picker';
+type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks' | 'widget' | 'picker';
 // the picker adds at a free cell {c, r}, replaces widget {i}, or adds at the first free place {}
 type PickFor = { c?: number; r?: number; i?: number };
 type Drawn = { open: boolean; typing: boolean; pick: Slot | null; rename: AppInfo | null };
@@ -419,6 +419,7 @@ function Launcher() {
           </Profiler>
           <Profiler id="app list" onRender={onRender}>
           <Drawer
+            onLook={() => setSheet('icons')}
             open={drawer.open}
             typing={drawer.typing}
             pick={!!drawer.pick}
@@ -480,6 +481,7 @@ function Launcher() {
               people={st.people}
               icons={st.icons}
               onIcons={v => store.set({ icons: v })}
+              onCustomise={() => setSheet('icons')}
               onDark={v => store.set({ dark: v })}
               onAcc={c => store.set({ acc: c })}
               onAuto={v => store.set({ auto: v })}
@@ -498,6 +500,9 @@ function Launcher() {
                 store.set({ people: v });
               }}
             />
+          </Sheet>
+          <Sheet open={sheet === 'icons'} onClose={() => setSheet(null)} kb={kb}>
+            <IconPack value={st.ip} view={st.view} onView={v => store.set({ view: v })} onChange={patch => store.set(s => ({ ip: { ...s.ip, ...patch } }))} />
           </Sheet>
           <Sheet open={sheet === 'message' && !!msg} onClose={() => setSheet(null)} kb={kb}>
             {msg ? (
