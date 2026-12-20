@@ -36,7 +36,7 @@ export function Sheet({ open, onClose, kb, children }: { open: boolean; onClose:
           paddingTop: 26 * s,
           paddingHorizontal: 20 * s,
           paddingBottom: kb ? 16 * s : Math.max(30 * s, bottom + 14 * s),
-          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }],
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
         }}>
         {children}
       </Animated.View>

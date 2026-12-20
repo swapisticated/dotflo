@@ -14,9 +14,13 @@ export const ThemeCtx = createContext<Theme>(null as unknown as Theme);
 export const useLayout = () => useContext(LayoutCtx);
 export const useTheme = () => useContext(ThemeCtx);
 
-export function useMakeLayout(): Layout {
-  const { width, height } = useWindowDimensions();
+/** the size of the real screen. `measured` is the root view's own size: on some phones the window
+ *  height reports less than the view really covers, which left the closed app list peeking in */
+export function useMakeLayout(measured: { width: number; height: number } | null): Layout {
+  const win = useWindowDimensions();
   const ins = useSafeAreaInsets();
+  const width = measured?.width || win.width;
+  const height = Math.max(measured?.height ?? 0, win.height);
   return useMemo(() => {
     const s = Math.min(width / 360, height / 800);
     return { s, w: width, h: height, top: ins.top, bottom: ins.bottom, dy: Math.max(0, (height - 800 * s) / 2) };

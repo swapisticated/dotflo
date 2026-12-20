@@ -36,7 +36,8 @@ function useKeyboard() {
 function Launcher() {
   const st = store.useAll();
   const theme = useMemo(() => makeTheme(st.dark, st.acc), [st.dark, st.acc]);
-  const layout = useMakeLayout();
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const layout = useMakeLayout(size);
   const apps = useApps();
   const notif = useNotif();
   const kb = useKeyboard();
@@ -231,7 +232,7 @@ function Launcher() {
   return (
     <ThemeCtx.Provider value={theme}>
       <LayoutCtx.Provider value={layout}>
-        <View style={{ flex: 1, backgroundColor: theme.bg }} {...pan.panHandlers}>
+        <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => setSize(e.nativeEvent.layout)} {...pan.panHandlers}>
           <StatusBar translucent backgroundColor="transparent" barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Home
             face={shownFace}

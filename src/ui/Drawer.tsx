@@ -250,7 +250,7 @@ export function Drawer(p: DrawerProps) {
         backgroundColor: t.bg,
         paddingTop: Math.max(dy + 58 * s, top + 20 * s),
         paddingHorizontal: 18 * s,
-        transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }],
+        transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
       }}>
       <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: 2 * s }} />
       <FlatList
