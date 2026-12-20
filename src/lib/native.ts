@@ -18,6 +18,10 @@ type Apps = {
   copy(text: string): void;
   openNotificationAccessSettings(): void;
   hasNotificationAccess(): Promise<boolean>;
+  torch(on: boolean): Promise<boolean>;
+  startTimer(seconds: number): Promise<boolean>;
+  openClock(timers: boolean): void;
+  openCalendar(): void;
 };
 
 export type Msg = {

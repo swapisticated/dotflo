@@ -13,8 +13,14 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.os.Process
 import android.provider.ContactsContract
 import android.provider.MediaStore
@@ -46,6 +52,19 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
 
     override fun getName() = "AppListModule"
 
+    private fun emit(event: String, value: Any?) {
+        if (ctx.hasActiveReactInstance()) {
+            ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit(event, value)
+        }
+    }
+
+    private val cams get() = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+
+    /** the torch can also be switched from quick settings: the widget follows it */
+    private val torchCb = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) = emit("torchChanged", enabled)
+    }
+
     override fun initialize() {
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -54,10 +73,12 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
             addDataScheme("package")
         }
         ctx.registerReceiver(packageReceiver, f)
+        runCatching { cams.registerTorchCallback(torchCb, Handler(Looper.getMainLooper())) }
     }
 
     override fun invalidate() {
         runCatching { ctx.unregisterReceiver(packageReceiver) }
+        runCatching { cams.unregisterTorchCallback(torchCb) }
         super.invalidate()
     }
 
@@ -246,6 +267,45 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun dial(number: String) {
         val i = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { ctx.startActivity(i) }
+    }
+
+    // ---- the home's small actions: torch, timer, clock, calendar ----
+
+    /** setTorchMode needs no camera permission. resolves to the state the torch ended up in */
+    @ReactMethod
+    fun torch(on: Boolean, promise: Promise) {
+        val r = runCatching {
+            val id = cams.cameraIdList.firstOrNull {
+                cams.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return@runCatching false
+            cams.setTorchMode(id, on)
+            on
+        }
+        promise.resolve(r.getOrDefault(false))
+    }
+
+    /** a real timer in the clock app, so it rings even when dotflo is not running */
+    @ReactMethod
+    fun startTimer(seconds: Int, promise: Promise) {
+        val i = Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        promise.resolve(runCatching { ctx.startActivity(i) }.isSuccess)
+    }
+
+    /** the clock app's timers (or alarms on older phones): where a running timer is stopped */
+    @ReactMethod
+    fun openClock(timers: Boolean) {
+        val action = if (timers && Build.VERSION.SDK_INT >= 26) AlarmClock.ACTION_SHOW_TIMERS else AlarmClock.ACTION_SHOW_ALARMS
+        runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** the calendar app at today */
+    @ReactMethod
+    fun openCalendar() {
+        val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").appendPath(System.currentTimeMillis().toString()).build()
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     // ---- small things ----

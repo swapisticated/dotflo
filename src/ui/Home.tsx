@@ -1,30 +1,29 @@
 import React from 'react';
 import { Pressable, Text, View, type GestureResponderEvent } from 'react-native';
-import { DotField } from './DotField';
-import { Disc, PillDots } from './Disc';
+import { PillDots } from './Disc';
+import { Widget } from './Widget';
 import { AppButton, Head, Mono, useLayout, useTheme } from './kit';
-import type { Face } from '../lib/faces';
+import type { WOut, Wid } from '../lib/widgets';
 import type { AppInfo } from '../lib/search';
 
 export type Slot = { kind: 't' | 'd'; i: number };
 
 type Props = {
-  face: Face;
-  faceName: string;
-  faceNo: number;
-  faceCount: number;
+  head: [string, string];
+  tag: string | null; // what is live, shown top right; null when the headline shows the date
+  wid: Wid[];
+  outs: WOut[];
+  title: string;
   tray: (AppInfo | null)[];
   dock: (AppInfo | null)[];
   unread: number;
   playing: boolean;
   bars: number[];
-  caption: [string, string] | null;
   heldSlot: string | null;
   dimmed: boolean;
-  onTapField: (row: number) => void;
-  onHoldField: () => void;
-  onSwipeField: (d: 1 | -1) => void;
-  onDisc: () => void;
+  onWidget: (i: number) => void;
+  onHoldWidget: (i: number) => void;
+  onSwipeWidget: (i: number, d: 1 | -1) => void;
   onApp: (a: AppInfo, e: GestureResponderEvent) => void;
   onHoldApp: (a: AppInfo, slot: Slot, e: GestureResponderEvent) => void;
   onAdd: (slot: Slot) => void;
@@ -48,7 +47,7 @@ export function Home(p: Props) {
         flat={dotted}
         held={p.heldSlot === slot.kind + slot.i}
         badge={p.unread > 0 && p.whatsAppPkg(a)}
-        badgeRing={t.tray}
+        badgeRing={t.bg}
         onPress={e => p.onApp(a, e)}
         onLongPress={e => p.onHoldApp(a, slot, e)}
       />
@@ -61,39 +60,37 @@ export function Home(p: Props) {
       <Pressable accessible={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} delayLongPress={520} onLongPress={p.onEmptyHold} />
       <View pointerEvents="box-none" style={{ flex: 1, opacity: p.dimmed ? 0.15 : 1 }}>
         <View pointerEvents="none" style={{ position: 'absolute', left: 20 * s, right: 20 * s, top: headTop }}>
-          <Head a={p.face.line1} b={p.face.line2} />
+          <Head a={p.head[0]} b={p.head[1]} />
         </View>
-        <View pointerEvents="none" style={{ position: 'absolute', right: 20 * s, top: headTop + 6 * s, flexDirection: 'row', alignItems: 'center', gap: 7 * s }}>
-          <Mono>{`${p.faceName} ${p.faceNo}/${p.faceCount}`}</Mono>
-          <View style={{ width: 7 * s, height: 7 * s, backgroundColor: t.acc }} />
-        </View>
-        <View style={{ position: 'absolute', left: 18 * s, top: y(146) }}>
-          <DotField face={p.face} label={p.faceName} onTap={p.onTapField} onHold={p.faceName === 'tasks' ? p.onHoldField : undefined} onSwipe={p.onSwipeField} />
-        </View>
-        <View style={{ position: 'absolute', left: 18 * s, right: 18 * s, top: y(382), flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Disc playing={p.playing} onPress={p.onDisc} />
-          <View
-            style={{
-              width: 154 * s,
-              height: 154 * s,
-              borderRadius: 38 * s,
-              backgroundColor: t.tray,
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              padding: 9 * s,
-            }}>
-            {p.tray.map((a, i) => (
-              <View key={i} style={{ width: '50%', height: '50%', alignItems: 'center', justifyContent: 'center' }}>
-                {slotBtn(a, { kind: 't', i }, 60, false)}
-              </View>
-            ))}
-          </View>
-        </View>
-        {p.caption ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: 20 * s, right: 20 * s, top: y(552) }}>
-            <Head a={p.caption[0]} b={p.caption[1]} size={17} />
+        {p.tag ? (
+          <View pointerEvents="none" style={{ position: 'absolute', right: 20 * s, top: headTop + 6 * s, flexDirection: 'row', alignItems: 'center', gap: 7 * s }}>
+            <Mono>{p.tag}</Mono>
+            <View style={{ width: 7 * s, height: 7 * s, backgroundColor: t.acc }} />
           </View>
         ) : null}
+        {/* the widget area: 4 by 4 cells of 76 with gaps of 8 */}
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 16 * s, top: y(146), width: 328 * s, height: 328 * s }}>
+          {p.wid.map((x, i) => (
+            <Widget
+              key={`${x.k}${x.c}${x.r}${x.w}${x.h}`}
+              x={x}
+              o={p.outs[i]}
+              title={p.title}
+              playing={p.playing}
+              onTap={() => p.onWidget(i)}
+              onHold={() => p.onHoldWidget(i)}
+              onSwipe={d => p.onSwipeWidget(i, d)}
+            />
+          ))}
+        </View>
+        {/* eight apps in two rows of four */}
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 16 * s, top: y(482), width: 328 * s, flexDirection: 'row', flexWrap: 'wrap' }}>
+          {p.tray.map((a, i) => (
+            <View key={i} style={{ width: '25%', alignItems: 'center', marginVertical: 8 * s }}>
+              {slotBtn(a, { kind: 't', i }, 60, false)}
+            </View>
+          ))}
+        </View>
       </View>
       <View
         pointerEvents="box-none"

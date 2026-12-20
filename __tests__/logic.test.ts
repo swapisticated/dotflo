@@ -119,7 +119,7 @@ describe('store.sanitize', () => {
     expect(s.done).toBe(true);
     expect(s.dark).toBe(false);
     expect(s.acc).toBe(DEFAULTS.acc);
-    expect(s.tray).toEqual(['a.b', null, 'c.d', null]);
+    expect(s.tray).toEqual(['a.b', null, 'c.d', null, null, null, null, null]); // an old four-app tray grows to eight
     expect(s.dock).toEqual(DEFAULTS.dock);
     expect(s.names).toEqual({ 'a.b': 'mail' });
     expect(s.use).toEqual({ 'a.b': 4 });

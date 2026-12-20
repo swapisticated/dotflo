@@ -79,6 +79,11 @@ const P = {
   up: 'M12 19V5M6 11l6-6 6 6',
   check: 'M5 12.5l4.5 4.5L19 7',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  torch: 'M8 3h8v3l-2 4v11h-4V10L8 6zM12 13v3',
+  timer: 'M10 2h4M12 9v5l3 2M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8 5v14M16 5v14',
+  musicOff: 'M9 18V6l10-2v9M3 3l18 18M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
 };
 
 export function Ic({ name, size = 24, color }: { name: keyof typeof P; size?: number; color?: string }) {

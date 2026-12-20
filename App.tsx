@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { FACE, facesFor, autoFace, type FaceName, type Task } from './src/lib/faces';
-import { Notifs, Sys, hasContacts, askContacts, progress, useApps, useNotif } from './src/lib/native';
+import { type Task } from './src/lib/faces';
+import { render, sz, type WInput } from './src/lib/widgets';
+import { Notifs, Sys, hasContacts, askContacts, useApps, useNotif } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
 import { makeTheme } from './src/lib/theme';
@@ -45,13 +46,14 @@ function Launcher() {
   const byPkg = useMemo(() => new Map(apps.map(a => [a.packageName, a])), [apps]);
   const get = (k: string | null) => (k ? byPkg.get(k) ?? null : null);
 
-  const [mode, setMode] = useState<FaceName>('time');
   const [drawer, setDrawer] = useState<Drawn>(CLOSED);
   const [sheet, setSheet] = useState<Sheeted>(null);
   const [pop, setPop] = useState<null | { app: AppInfo; slot: Slot; shortcuts: { id: string; label: string }[] }>(null);
   const [notice, setNotice] = useState<[string, string] | null>(null);
   const [tick, setTick] = useState(0);
-  const [eq, setEq] = useState<number[]>(Array(27).fill(1));
+  const [torch, setTorch] = useState(false);
+  const [timerEnd, setTimerEnd] = useState(0);
+  const [wpop, setWpop] = useState<PopItem[] | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -64,52 +66,51 @@ function Launcher() {
   const unread = access ? notif.messages.length : 0;
   const media = access ? notif.media : null;
   const playing = !!media?.playing;
-  const weather = null;
-  const faces = facesFor(!!weather);
+  const weather = null; // no forecast source yet
 
   useEffect(() => {
     const id = setInterval(() => setTick(t => t + 1), 500);
-    return () => clearInterval(id);
+    const tc = DeviceEventEmitter.addListener('torchChanged', (on: boolean) => setTorch(!!on));
+    return () => {
+      clearInterval(id);
+      tc.remove();
+    };
   }, []);
 
-  useEffect(() => {
-    if (playing && mode === 'music') {
-      setEq(Array.from({ length: 27 }, () => 1 + ((Math.random() * 9) | 0)));
-    } else if (mode === 'music') {
-      setEq(Array(27).fill(1));
-    }
-  }, [tick, playing, mode]);
+  const now = new Date();
+  const timerLeft = timerEnd > now.getTime() ? Math.ceil((timerEnd - now.getTime()) / 1000) : 0;
+  const input: WInput = {
+    now,
+    h24: true,
+    unit: 'C',
+    weather,
+    loc: st.loc,
+    tasks: st.tasks,
+    access,
+    unread,
+    senders: access ? new Set(notif.messages.map(m => m.sender)).size : 0,
+    sender: msg?.sender ?? '',
+    playing,
+    torch,
+    timerLeft,
+    tmin: st.tmin,
+  };
+  // tick makes the minute and the timer move
+  void tick;
+  const outs = st.wid.map(x => render(x, input));
 
-  // the field moves by itself: message, then music, then time
-  useEffect(() => {
-    if (st.auto) {
-      setMode(autoFace(unread, playing, access));
-    }
-  }, [st.auto, unread, playing, access]);
-
-  const minute = Math.floor(Date.now() / 15000);
-  const base = useMemo(
-    () => ({
-      now: new Date(),
-      tasks: st.tasks,
-      playing,
-      title: media?.title ?? '',
-      artist: media?.artist ?? '',
-      progress: progress(media, Date.now()),
-      eq,
-      unread,
-      sender: msg?.sender ?? '',
-      last: msg?.lines.at(-1) ?? '',
-      access,
-      weather,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [st.tasks, playing, media?.title, media?.artist, eq, unread, msg, access, minute, playing ? tick : 0],
-  );
-  const face = FACE[mode](base);
-  const shown = notice ?? [face.line1, face.line2];
-  const shownFace = notice ? { ...face, line1: notice[0], line2: notice[1] } : face;
-  void shown;
+  // the headline follows what is live: a message, a running timer, a song, otherwise the date
+  const live = !st.auto ? 'date' : unread ? 'message' : timerLeft ? 'timer' : playing ? 'music' : 'date';
+  const senders = input.senders;
+  const head: [string, string] =
+    live === 'message'
+      ? [(msg?.sender ?? '') + (senders > 1 ? ` +${senders - 1}` : ''), msg?.lines.at(-1) ?? '']
+      : live === 'timer'
+        ? ['Timer', `${(timerLeft / 60) | 0} min ${timerLeft % 60} s left`]
+        : live === 'music'
+          ? [media?.title ?? '', media?.artist ?? '']
+          : [now.toLocaleDateString('en', { weekday: 'long' }), now.toLocaleDateString('en', { month: 'long', day: 'numeric' })];
+  const tag = live === 'date' ? null : live === 'music' ? 'playing' : live;
 
   const say = (a: string, b: string) => {
     setNotice([a, b]);
@@ -121,7 +122,7 @@ function Launcher() {
     const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
     store.set({
       done: true,
-      tray: [0, 1, 2, 3].map(i => c.tray[i] ?? null),
+      tray: [0, 1, 2, 3, 4, 5, 6, 7].map(i => c.tray[i] ?? null),
       dock: [ph ?? null, cam ?? null],
       acc: c.acc,
       auto: c.auto,
@@ -137,6 +138,7 @@ function Launcher() {
     setDrawer(CLOSED);
     setSheet(null);
     setPop(null);
+    setWpop(null);
     Keyboard.dismiss();
   }, []);
 
@@ -162,29 +164,68 @@ function Launcher() {
 
   const toggleTask = (i: number) => store.set(s => ({ tasks: s.tasks.map((t, j) => (j === i ? ([t[0], !t[1]] as Task) : t)) }));
 
-  const step = (d: 1 | -1) => setMode(m => faces[(faces.indexOf(m) + d + faces.length) % faces.length]);
-
-  const tapField = (row: number) => {
-    if (mode === 'tasks') {
-      const i = Math.floor((row - 2) / 3);
-      if (row >= 2 && st.tasks[i]) {
-        toggleTask(i);
-      }
-    } else if (mode === 'music') {
-      Notifs.togglePlay();
-    } else if (mode === 'message') {
-      unread ? setSheet('message') : step(1);
+  // ----- widgets -----
+  const startTimer = async (min: number) => {
+    store.set({ tmin: min });
+    if (await Sys.startTimer(min * 60)) {
+      setTimerEnd(Date.now() + min * 60000);
+      say('Timer', `${min} min`);
     } else {
-      step(1);
+      say('No clock app', 'to run the timer');
     }
   };
+
+  const tapWidget = (i: number) => {
+    const x = st.wid[i];
+    switch (x.k) {
+      case 'time':
+        return Sys.openClock(false);
+      case 'month':
+        return Sys.openCalendar();
+      case 'day':
+      case 'tasks':
+        return setSheet('tasks');
+      case 'weather':
+        return say('Weather', st.loc ? 'no forecast source yet' : 'location is off');
+      case 'music':
+        return access ? Notifs.togglePlay() : Sys.openNotificationAccessSettings();
+      case 'message':
+        return !access ? Sys.openNotificationAccessSettings() : unread ? setSheet('message') : say('Messages', 'nothing new');
+      case 'torch':
+        return Sys.torch(!torch).then(on => setTorch(!!on));
+      case 'timer':
+        return timerLeft ? Sys.openClock(true) : startTimer(st.tmin);
+    }
+  };
+
+  // a hold gives the widget's own actions
+  const holdWidget = (i: number) => {
+    const x = st.wid[i];
+    if (x.k === 'timer') {
+      setWpop([
+        ...[5, 10, 25].map(m => ({ label: `${m} min`, onPress: () => (setWpop(null), startTimer(m)) })),
+        { label: 'open clock', outline: true, onPress: () => (setWpop(null), Sys.openClock(true)) },
+      ]);
+    } else if (x.k === 'music' && access) {
+      setWpop([{ label: playing ? 'pause' : 'play', onPress: () => (setWpop(null), Notifs.togglePlay()) }]);
+    }
+  };
+
+  // a sideways swipe moves the widget to its next level
+  const swipeWidget = (i: number, d: 1 | -1) =>
+    store.set(s => ({
+      wid: s.wid.map((x, j) => {
+        const n = j === i && x.k === 'day' && sz(x) === '2x2' ? 4 : 0;
+        return n ? { ...x, l: ((x.l ?? 0) + d + n) % n } : x;
+      }),
+    }));
 
   const openDrawer = (typing: boolean, pick: Slot | null = null) => setDrawer({ open: true, typing, pick, rename: null });
 
   // swipe up anywhere on home opens the app list
   const swipe = useRef({ open: (_t: boolean) => {}, can: true });
   swipe.current.open = t => openDrawer(t);
-  swipe.current.can = !drawer.open && !sheet && !pop;
+  swipe.current.can = !drawer.open && !sheet && !pop && !wpop;
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => swipe.current.can && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
@@ -233,22 +274,21 @@ function Launcher() {
         <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => setSize(e.nativeEvent.layout)} {...pan.panHandlers}>
           <StatusBar translucent backgroundColor="transparent" barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Home
-            face={shownFace}
-            faceName={mode}
-            faceNo={faces.indexOf(mode) + 1}
-            faceCount={faces.length}
+            head={notice ?? head}
+            tag={notice ? null : tag}
+            wid={st.wid}
+            outs={outs}
+            title={media?.title ?? ''}
             tray={trayApps}
             dock={dockApps}
             unread={unread}
             playing={playing}
             bars={playing ? Array.from({ length: 12 }, () => 1 + ((Math.random() * 3) | 0)) : []}
-            caption={media ? [media.title, media.artist] : null}
             heldSlot={pop ? slotName(pop.slot) : null}
-            dimmed={!!pop}
-            onTapField={tapField}
-            onHoldField={() => setSheet('tasks')}
-            onSwipeField={step}
-            onDisc={() => media && Notifs.togglePlay()}
+            dimmed={!!pop || !!wpop}
+            onWidget={tapWidget}
+            onHoldWidget={holdWidget}
+            onSwipeWidget={swipeWidget}
             onApp={launch}
             onHoldApp={(a, slot) => holdApp(a, slot)}
             onAdd={slot => openDrawer(false, slot)}
@@ -296,6 +336,9 @@ function Launcher() {
             }}
             onCall={n => (Sys.dial(n), closeAll())}
           />
+          {wpop ? (
+            <Pop side="center" bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s) + 68 * layout.s} onClose={() => setWpop(null)} items={wpop} />
+          ) : null}
           {pop ? (
             <Pop
               side={pop.slot.kind === 'd' ? (pop.slot.i === 0 ? 'left' : 'right') : 'center'}

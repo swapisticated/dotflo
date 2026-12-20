@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ACCENTS } from './theme';
 import type { Task } from './faces';
+import { DEFAULT_WID, sanitizeWid, type Wid } from './widgets';
 
 const KEY = 'dotflo.v1';
 
@@ -21,6 +22,8 @@ export type Persisted = {
   names: Record<string, string>;
   use: Record<string, number>;
   tasks: Task[];
+  wid: Wid[]; // widgets on the 4 by 4 grid
+  tmin: number; // minutes a tap on the timer starts
 };
 
 export const DEFAULTS: Persisted = {
@@ -33,12 +36,14 @@ export const DEFAULTS: Persisted = {
   people: false,
   loc: false,
   icons: 'dots',
-  tray: [null, null, null, null],
+  tray: [null, null, null, null, null, null, null, null],
   dock: [null, null],
   hid: [],
   names: {},
   use: {},
   tasks: [],
+  wid: DEFAULT_WID,
+  tmin: 5,
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -72,7 +77,8 @@ export function sanitize(raw: unknown): Persisted | null {
   o.icons = raw.icons === 'plain' ? 'plain' : 'dots';
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
-  o.tray = slots(raw.tray, 4) ?? o.tray;
+  // the tray grew from four apps to eight: an older four keeps its apps and gets four empty slots
+  o.tray = slots(raw.tray, 8) ?? slots(raw.tray, 4)?.concat([null, null, null, null]) ?? o.tray;
   o.dock = slots(raw.dock, 2) ?? o.dock;
   if (Array.isArray(raw.hid)) {
     o.hid = raw.hid.filter(pkg);
@@ -93,6 +99,10 @@ export function sanitize(raw: unknown): Persisted | null {
   }
   if (Array.isArray(raw.tasks) && raw.tasks.length <= 5 && raw.tasks.every(okTask)) {
     o.tasks = raw.tasks.map(t => [t[0], t[1]] as Task);
+  }
+  o.wid = sanitizeWid(raw.wid) ?? DEFAULT_WID.map(x => ({ ...x }));
+  if (Number.isInteger(raw.tmin) && [5, 10, 25].includes(raw.tmin as number)) {
+    o.tmin = raw.tmin as number;
   }
   return o;
 }

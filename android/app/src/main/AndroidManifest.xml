@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- a normal permission: starts a timer in the clock app -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <application
       android:name=".MainApplication"
