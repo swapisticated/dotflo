@@ -187,6 +187,28 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         m
     }
 
+    /**
+     * The icon without its filled background. An adaptive icon is a background layer (a filled shape) under a
+     * foreground: drawing all of it gave a filled square, which a tint turned into a solid block. Take the
+     * monochrome layer if there is one, else the foreground, and keep the middle 72 of its 108 units.
+     */
+    private fun glyphBitmap(d: android.graphics.drawable.Drawable): Bitmap {
+        val a = d as? AdaptiveIconDrawable
+        val layer = a?.let { (if (Build.VERSION.SDK_INT >= 33) it.monochrome else null) ?: it.foreground }
+        if (layer == null) {
+            val n = 192
+            return Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { b ->
+                d.setBounds(0, 0, n, n)
+                d.draw(Canvas(b))
+            }
+        }
+        val full = 288
+        val big = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888)
+        layer.setBounds(0, 0, full, full)
+        layer.draw(Canvas(big))
+        return Bitmap.createBitmap(big, full / 6, full / 6, full * 2 / 3, full * 2 / 3)
+    }
+
     /** a pixel with colour in it: the icon is not one colour, so js must not tint it */
     private fun oneColour(b: Bitmap): Boolean {
         for (y in 0 until b.height step 3) for (x in 0 until b.width step 3) {
@@ -208,10 +230,7 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         val id = res.getIdentifier(name, "drawable", pack)
         if (id == 0) return null
         val dr = res.getDrawable(id, null) ?: return null
-        val n = 192
-        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        dr.setBounds(0, 0, n, n)
-        dr.draw(Canvas(bmp))
+        val bmp = glyphBitmap(dr)
         val out = File(dir, "${base}_${if (oneColour(bmp)) "m" else "c"}.png")
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return out
@@ -225,8 +244,8 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun getIcon(pkg: String, updated: Double, cls: String, pack: String, promise: Promise) {
         io.execute {
             try {
-                // icons2: the first cache marked apps without a themed icon as having none at all
-                val dir = File(ctx.cacheDir, "icons2").apply { mkdirs() }
+                // icons3: icons2 still drew adaptive icons with their filled background
+                val dir = File(ctx.cacheDir, "icons3").apply { mkdirs() }
                 if (pack.isNotEmpty()) {
                     packIcon(dir, pkg, updated.toLong(), cls, pack)?.let { return@execute promise.resolve("file://${it.absolutePath}") }
                 }
@@ -237,14 +256,13 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
                 val icon = pm.getApplicationIcon(pkg)
                 val mono = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
                 if (mono == null) {
-                    // no themed icon: draw the app's own icon with its colour taken out
-                    val n = 192
-                    val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-                    val grey = icon.mutate()
-                    grey.setBounds(0, 0, n, n)
-                    grey.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-                    grey.draw(Canvas(bmp))
-                    FileOutputStream(g).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    // no themed icon: the app's own logo, without its background, with its colour taken out
+                    val bmp = glyphBitmap(icon.mutate())
+                    val grey = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+                    Canvas(grey).drawBitmap(bmp, 0f, 0f, android.graphics.Paint().apply {
+                        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+                    })
+                    FileOutputStream(g).use { grey.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     return@execute promise.resolve("file://${g.absolutePath}")
                 }
                 // the adaptive layer is 108dp and only the middle 72dp is shown

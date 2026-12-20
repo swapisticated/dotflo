@@ -342,7 +342,7 @@ export function IconPack({ value, view, pack, iconPack, onView, onPack, onIconPa
             {packs.length ? null : (
               <Pressable
                 accessibilityRole="link"
-                onPress={() => Linking.openURL('https://github.com/LawnchairLauncher/lawnicons/releases')}
+                onPress={() => Linking.openURL('market://details?id=app.lawnchair.lawnicons.play').catch(() => Linking.openURL('https://play.google.com/store/apps/details?id=app.lawnchair.lawnicons.play'))}
                 style={{ marginTop: 10 }}>
                 <Text style={{ fontSize: 13, color: t.lab }}>no icon pack installed. get lawnicons (free, open source) →</Text>
               </Pressable>
