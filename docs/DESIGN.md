@@ -2,6 +2,8 @@
 
 Read `CLAUDE.md` first. This file gives the reasoning and the exact values used in `design/braun.html`. When the prototype and this file disagree, the prototype is right and this file needs fixing.
 
+**Changed on 2026-12-20, by the owner:** the colour will come from the wallpaper (see "colour"), and the type is Inter Tight with Instrument Serif (see "type"). The home layout itself is being redone: see `docs/instruments.md` and `design/instruments.html`. The values below still describe `design/braun.html` and the home in the app.
+
 ## the idea in four words
 
 The owner describes the look as "material retro futurism aesthetic".
@@ -33,15 +35,17 @@ Two tones and one accent. No gradients, almost no shadows.
 
 Accent choices offered in settings: `#ff5a1f` (default), `#f2b01e`, `#9fb58a`, `#e0bfb9`, `#6aa9ff`.
 
+**Decided 2026-12-20, not built yet:** the colours are taken from the wallpaper instead: a background, two surface tones, the three text strengths and one accent, all from the wallpaper's hue. The table above is what the app uses until that is built. `design/instruments.html` shows it with Material roles worked out from the wallpaper (three built-in examples: dusk, moss, clay), in two strengths, tonal and quiet. On Android 12 and later the same roles are the system's dynamic colour resources and need no permission; see `docs/instruments.md`. Since 12-21 the mock also offers the orange above as a third choice, on the quiet surfaces.
+
 **Accent rule:** the accent marks what is "now" or needs attention. The current minute, today's date, the next task, an unread count, the playhead. Aim for one accent mark per view. It is never used for decoration or for large areas.
 
 Selected state is shown by inversion: ink background, bg-coloured content. Not by the accent.
 
 ## type
 
-- Main: a neutral grotesk. `'Helvetica Neue', Inter, 'Nimbus Sans', Arial, sans-serif`.
-- Small technical labels: `'JetBrains Mono'`, 11px, in `--lab`.
-- Headline: 34px, weight 700, line-height 1.02, letter-spacing -1.2px. Always two lines: line one in `--ink`, line two in `--mut`.
+- In the app since 2026-12-20: **Inter Tight** for all text (regular and bold) and **Instrument Serif italic** for the second headline line. Both are open-licence (OFL) and ship as files in `android/app/src/main/assets/fonts/`, with their licences beside them. The small labels that were monospace are Inter Tight too.
+- In `design/braun.html`, still the older choice: a neutral grotesk (`'Helvetica Neue', Inter, 'Nimbus Sans', Arial, sans-serif`) and `'JetBrains Mono'` 11px for small labels.
+- Headline: 34px, weight 700, line-height 1.02, letter-spacing -1.2px. Always two lines: line one in `--ink`, line two in `--mut`. In the app the second line is the serif, 12% larger so it sits level with the sans.
 - Secondary titles (song name): 17px, weight 700, same two-line pattern.
 - UI labels are lowercase. Headlines use sentence case for the first word ("Sunday", "Search", "All apps").
 - Dot-matrix is used for the big display only, never for body text.
