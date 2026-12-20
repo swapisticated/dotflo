@@ -28,7 +28,7 @@ export const STEPS: Step[] = [
   {
     id: 'home',
     face: 'day',
-    head: ['Make it home', 'step 1 of 3'],
+    head: ['Make it home', 'so it opens on home'],
     body: 'Android will ask which home app to use. Choose dotflo, then tap Always.',
     why: ['dotflo opens whenever you press home', 'your old home screen stays as it was'],
     cta: 'make dotflo home',
@@ -63,14 +63,14 @@ export const STEPS: Step[] = [
   {
     id: 'accent',
     face: 'time',
-    head: ['Your accent', 'step 3 of 3'],
-    body: 'One colour marks what is happening now: the current minute, today, an unread message.',
+    head: ['Your look', 'colour and icons'],
+    body: 'The accent marks what is happening now: the current minute, today, an unread message. Dot matrix draws every app in dots, like the display.',
     cta: 'continue',
   },
   {
     id: 'display',
     face: 'cycle',
-    head: ['The display', 'step 3 of 3'],
+    head: ['The display', 'what the dots show'],
     body: '',
     cta: 'continue',
   },
@@ -99,10 +99,11 @@ export type Choices = {
   loc: boolean | null;
   acc: string;
   auto: boolean;
+  icons: 'dots' | 'plain';
   tray: string[]; // package names
 };
 
-export const emptyChoices = (): Choices => ({ home: null, notif: null, contacts: null, loc: null, acc: ACCENTS[0], auto: true, tray: [] });
+export const emptyChoices = (): Choices => ({ home: null, notif: null, contacts: null, loc: null, acc: ACCENTS[0], auto: true, icons: 'dots', tray: [] });
 
 export const TRAY_SIZE = 4;
 
@@ -134,6 +135,7 @@ export const recap = (c: Choices, appName: (pkg: string) => string): RecapRow[] 
     { label: 'people in search', step: 'contacts', ...perm(c.contacts) },
     { label: 'weather', step: 'loc', ...perm(c.loc) },
     { label: 'accent', step: 'accent', value: `${ACCENTS.indexOf(c.acc) + 1} of ${ACCENTS.length}` },
+    { label: 'app icons', step: 'accent', value: c.icons === 'dots' ? 'dot matrix' : 'plain' },
     { label: 'display', step: 'display', value: c.auto ? 'changes by itself' : 'stays put' },
     { label: 'tray', step: 'apps', value: c.tray.map(appName).join(' · ') || 'empty' },
   ];

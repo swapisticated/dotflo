@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { FACE, peopleFace, sampleInput, type Face, type FaceName } from '../lib/faces';
 import { Sys, askContacts, askLocation } from '../lib/native';
+import { set as saveStore } from '../lib/store';
 import { nameOf, type AppInfo } from '../lib/search';
 import { STEPS, stepIndex, canContinue, ctaFor, cycleFaces, emptyChoices, recap, suggestTray, toggleTray, type Choices } from '../lib/setup';
 import { ACCENTS, MONO, makeTheme } from '../lib/theme';
@@ -155,6 +156,7 @@ export function Onboarding({ apps, access, onFinish }: Props) {
         onPrimary={primary}
         onSkip={skip}
         onAcc={acc => set({ acc })}
+        onIcons={icons => (set({ icons }), saveStore({ icons }))}
         onAuto={auto => set({ auto })}
         onTray={pkg => {
           touched.current = true;
@@ -179,11 +181,12 @@ type BodyProps = {
   onPrimary: () => void;
   onSkip: () => void;
   onAcc: (c: string) => void;
+  onIcons: (v: 'dots' | 'plain') => void;
   onAuto: (v: boolean) => void;
   onTray: (pkg: string) => void;
 };
 
-function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChange, onPrimary, onSkip, onAcc, onAuto, onTray }: BodyProps) {
+function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChange, onPrimary, onSkip, onAcc, onIcons, onAuto, onTray }: BodyProps) {
   const t = useTheme();
   const { s, top, bottom, dy } = useLayout();
   const st = STEPS[n];
@@ -263,6 +266,20 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
                       onPress={() => onAcc(a)}
                       style={{ width: 30 * s, height: 30 * s, borderRadius: 15 * s, backgroundColor: a, ...(a === c.acc ? { borderWidth: 3, borderColor: t.bg } : null) }}>
                       {a === c.acc ? <View style={{ position: 'absolute', left: -6, top: -6, right: -6, bottom: -6, borderRadius: 24, borderWidth: 1.5, borderColor: t.ink }} /> : null}
+                    </Pressable>
+                  ))}
+                </View>
+              </Row>
+              <Row label="app icons">
+                <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: t.sf }}>
+                  {(['dots', 'plain'] as const).map(k => (
+                    <Pressable
+                      key={k}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: c.icons === k }}
+                      onPress={() => onIcons(k)}
+                      style={{ paddingHorizontal: 16 * s, height: 38 * s, borderRadius: 19 * s, justifyContent: 'center', borderWidth: 1, borderColor: c.icons === k ? t.ink : 'transparent', backgroundColor: c.icons === k ? t.bg : 'transparent' }}>
+                      <Text style={{ fontSize: 15, fontWeight: '600', color: c.icons === k ? t.ink : t.mut }}>{k === 'dots' ? 'dot matrix' : 'plain'}</Text>
                     </Pressable>
                   ))}
                 </View>

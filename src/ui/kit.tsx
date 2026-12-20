@@ -4,6 +4,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
+import { GRID, dotArt, dotPaths } from '../lib/dotIcons';
+import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
 
 // the prototype is drawn on a 360 by 800 phone. everything here is in those units and scaled.
@@ -153,11 +155,16 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   );
 }
 
-/** the app's themed one-colour icon, or its first letter if it has none */
+/** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
 export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number; color: string }) {
+  const style = useStore(st => st.icons);
   const uri = useIcon(app?.packageName);
+  const t = useTheme();
   if (!app) {
     return null;
+  }
+  if (style === 'dots') {
+    return <DotIcon app={app} size={size * 0.68} color={color} dim={t.dot} />;
   }
   if (uri) {
     return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
@@ -168,6 +175,26 @@ export function Glyph({ app, size, color }: { app?: AppInfo | null; size: number
     </Text>
   );
 }
+
+const PITCH = 10;
+const pathCache = new Map<string, { on: string; off: string }>();
+
+/** one app icon on a 9 by 9 grid of dots: lit dots in ink, the rest faint */
+export const DotIcon = React.memo(function DotIcon({ app, size, color, dim }: { app: AppInfo; size: number; color: string; dim: string }) {
+  const key = app.packageName + '|' + app.name;
+  let p = pathCache.get(key);
+  if (!p) {
+    p = dotPaths(dotArt(app.packageName, app.name).rows, PITCH, 3.4, 1.3);
+    pathCache.set(key, p);
+  }
+  const box = GRID * PITCH;
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`}>
+      <Path d={p.off} fill={dim} />
+      <Path d={p.on} fill={color} />
+    </Svg>
+  );
+});
 
 export const styles = StyleSheet.create({ fill: { ...StyleSheet.absoluteFillObject } });
 

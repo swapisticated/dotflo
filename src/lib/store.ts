@@ -14,6 +14,7 @@ export type Persisted = {
   msg: boolean; // messages and music on
   people: boolean; // contacts in search
   loc: boolean; // approximate location for the weather face
+  icons: 'dots' | 'plain'; // the dot-matrix icon pack, or the system's own icons
   tray: (string | null)[]; // package names
   dock: (string | null)[];
   hid: string[];
@@ -31,6 +32,7 @@ export const DEFAULTS: Persisted = {
   msg: true,
   people: false,
   loc: false,
+  icons: 'dots',
   tray: [null, null, null, null],
   dock: [null, null],
   hid: [],
@@ -67,6 +69,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.msg = raw.msg !== false;
   o.people = raw.people === true;
   o.loc = raw.loc === true;
+  o.icons = raw.icons === 'plain' ? 'plain' : 'dots';
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
   o.tray = slots(raw.tray, 4) ?? o.tray;

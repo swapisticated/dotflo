@@ -79,12 +79,14 @@ type SettingsProps = {
   msg: boolean;
   msgAllowed: boolean;
   people: boolean;
+  icons: 'dots' | 'plain';
   onDark: (v: boolean) => void;
   onAcc: (c: string) => void;
   onAuto: (v: boolean) => void;
   onMsg: (v: boolean) => void;
   onPeople: (v: boolean) => void;
   onSetup: () => void;
+  onIcons: (v: 'dots' | 'plain') => void;
 };
 
 export function Settings(p: SettingsProps) {
@@ -120,6 +122,9 @@ export function Settings(p: SettingsProps) {
       </Row>
       <Row label="people in search">
         <Seg items={onOff} value={p.people ? '1' : '0'} onChange={k => p.onPeople(k === '1')} />
+      </Row>
+      <Row label="app icons">
+        <Seg items={[['dots', 'dot matrix'], ['plain', 'plain']]} value={p.icons} onChange={k => p.onIcons(k as 'dots' | 'plain')} />
       </Row>
       <Row label="first-run setup">
         <Seg items={[['run', 'run again']]} value="" onChange={p.onSetup} />

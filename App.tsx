@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View, type GestureResponderEvent } from 'react-native';
+import { BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FACE, facesFor, autoFace, type FaceName, type Task } from './src/lib/faces';
@@ -11,7 +11,6 @@ import { Drawer } from './src/ui/Drawer';
 import { Home, type Slot } from './src/ui/Home';
 import { LayoutCtx, ThemeCtx, useMakeLayout } from './src/ui/kit';
 import { Onboarding } from './src/ui/Onboarding';
-import { Overlay, type OverlayHandle } from './src/ui/Overlay';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { type Choices } from './src/lib/setup';
 import { MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
@@ -54,7 +53,6 @@ function Launcher() {
   const [tick, setTick] = useState(0);
   const [eq, setEq] = useState<number[]>(Array(27).fill(1));
   const [ready, setReady] = useState(false);
-  const overlay = useRef<OverlayHandle>(null);
 
   useEffect(() => {
     store.load().then(() => setReady(true));
@@ -127,6 +125,7 @@ function Launcher() {
       dock: [ph ?? null, cam ?? null],
       acc: c.acc,
       auto: c.auto,
+      icons: c.icons,
       msg: c.notif === true,
       people: c.contacts === true,
       loc: c.loc === true,
@@ -141,14 +140,11 @@ function Launcher() {
     Keyboard.dismiss();
   }, []);
 
-  const launch = (a: AppInfo, e?: GestureResponderEvent) => {
+  // opens at once: no animation, no wait
+  const launch = (a: AppInfo) => {
     store.set(s => ({ use: { ...s.use, [a.packageName]: (s.use[a.packageName] ?? 0) + 1 } }));
-    const ne = e?.nativeEvent;
-    overlay.current?.play(ne?.pageX ?? layout.w / 2, ne?.pageY ?? layout.h * 0.8, nameOf(a, st.names));
-    setTimeout(() => {
-      Sys.launchApp(a.packageName, a.className).catch(err => console.warn('dotflo: launch failed', err));
-      setTimeout(closeAll, 300);
-    }, 380);
+    Sys.launchApp(a.packageName, a.className).catch(err => console.warn('dotflo: launch failed', err));
+    setTimeout(closeAll, 150);
   };
 
   const holdApp = async (a: AppInfo, slot: Slot) => {
@@ -316,6 +312,8 @@ function Launcher() {
               msg={st.msg}
               msgAllowed={notif.access}
               people={st.people}
+              icons={st.icons}
+              onIcons={v => store.set({ icons: v })}
               onDark={v => store.set({ dark: v })}
               onAcc={c => store.set({ acc: c })}
               onAuto={v => store.set({ auto: v })}
@@ -366,7 +364,6 @@ function Launcher() {
               onAdd={t => st.tasks.length < 5 && store.set(s => ({ tasks: [...s.tasks, [t.replace(/\s+/g, ' ').slice(0, 40), false] as Task] }))}
             />
           </Sheet>
-          <Overlay ref={overlay} />
           {!st.done ? <Onboarding apps={apps} access={notif.access} onFinish={finish} /> : null}
         </View>
       </LayoutCtx.Provider>
