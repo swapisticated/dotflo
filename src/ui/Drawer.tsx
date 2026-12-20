@@ -274,8 +274,11 @@ export function Drawer(p: DrawerProps) {
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        initialNumToRender={10}
-        windowSize={7}
+        initialNumToRender={12}
+        maxToRenderPerBatch={8}
+        updateCellsBatchingPeriod={30}
+        windowSize={5}
+        removeClippedSubviews
         contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
         renderItem={({ item }) => {
           if (item.t === 'sec') {

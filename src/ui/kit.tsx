@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
+import type { IconPaths } from '../lib/dotIcons';
 import { lookFor } from '../lib/iconStyle';
 import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
@@ -184,23 +185,26 @@ export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number;
 }
 
 const PITCH = 10;
-const pathCache = new Map<string, ReturnType<typeof iconPaths>>();
+const pathCache = new Map<string, IconPaths>();
+const DASH = `0.01 ${PITCH}`;
 
-/** one app icon: a tile of dots on a 15 by 15 grid with the app's glyph lit on it, like a real app icon */
+/** one app icon: a tile of dots on a 19 by 19 grid with the app's glyph lit on it, like a real app icon */
 export const DotIcon = React.memo(function DotIcon({ app, size, look }: { app: AppInfo; size: number; look: Look }) {
-  const key = `${app.packageName}|${app.name}|${look.shape}|${look.dotR}|${look.glow}`;
+  const key = `${app.packageName}|${app.name}|${look.shape}`;
   let p = pathCache.get(key);
   if (!p) {
-    p = iconPaths(dotArt(app.packageName, app.name).rows, look.shape, PITCH, PITCH * look.dotR, 1.2, look.glow ? PITCH * look.dotR + (look.glow === 2 ? 3.2 : 1.8) : 0);
+    p = iconPaths(dotArt(app.packageName, app.name).rows, look.shape, PITCH);
     pathCache.set(key, p);
   }
   const box = GRID * PITCH;
+  const w = PITCH * look.dotR * 2;
+  const dots = { strokeLinecap: 'round' as const, strokeDasharray: DASH, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`}>
-      <Path d={p.ghost} fill={look.ghost} />
-      <Path d={p.tile} fill={look.tile} />
-      {p.halo ? <Path d={p.halo} fill={look.glyph} fillOpacity={look.glow === 2 ? 0.3 : 0.22} /> : null}
-      <Path d={p.glyph} fill={look.glyph} />
+      {look.ghost !== 'transparent' ? <Path d={p.ghost} stroke={look.ghost} strokeWidth={2.4} {...dots} /> : null}
+      {look.tile !== 'transparent' ? <Path d={p.tile} stroke={look.tile} strokeWidth={w} {...dots} /> : null}
+      {look.glow ? <Path d={p.halo} stroke={look.glyph} strokeOpacity={look.glow === 2 ? 0.3 : 0.22} strokeWidth={w + (look.glow === 2 ? 6.4 : 3.6)} {...dots} /> : null}
+      <Path d={p.glyph} stroke={look.glyph} strokeWidth={w} {...dots} />
     </Svg>
   );
 });

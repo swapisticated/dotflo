@@ -59,10 +59,13 @@ test('every glyph sits inside the squircle tile', () => {
   );
 });
 
-test('iconPaths splits glyph, tile and outside dots', () => {
-  const p = iconPaths(GLYPHS.phone, 'circle', 10, 3.8, 1.2, 0);
-  expect(p.glyph.match(/M/g)!.length).toBeGreaterThan(10);
-  expect(p.tile.match(/M/g)!.length).toBeGreaterThan(50);
-  expect(p.ghost.match(/M/g)!.length).toBeGreaterThan(10);
-  expect(p.halo).toBe('');
+test('iconPaths draws each kind of dot as runs, never a circle per dot', () => {
+  const p = iconPaths(GLYPHS.phone, 'circle', 10);
+  expect(p.glyph).toMatch(/^M[\d. ]+H[\d.]+/);
+  expect(p.glyph.match(/M/g)!.length).toBeLessThan(GRID * 3);
+  expect(p.tile.length).toBeGreaterThan(0);
+  expect(p.ghost.length).toBeGreaterThan(0);
+  // a run of n dots spans (n - 1) pitches: the first glyph run on a row ends after it starts
+  const m = /M([\d.]+) ([\d.]+)H([\d.]+)/.exec(p.glyph)!;
+  expect(Number(m[3])).toBeGreaterThanOrEqual(Number(m[1]));
 });

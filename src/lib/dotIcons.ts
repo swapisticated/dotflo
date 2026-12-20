@@ -236,29 +236,39 @@ export const inTile = (i: number, j: number, shape: TileShape): boolean => {
   return Math.pow(x, EXP[shape]) + Math.pow(y, EXP[shape]) <= 1;
 };
 
-const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+/** a run of dots on one row as a single line: draw it with a round-capped dashed stroke, one dot per `pitch` */
+const run = (x1: number, x2: number, y: number) => `M${x1} ${y}H${x2 + 0.02}`; // a lone dot still has a hair of length
 
-/** svg path data for one icon on a GRID by GRID box of `pitch` units: lit glyph dots, tile dots, dots outside the tile, and a halo */
-export function iconPaths(rows: string[], shape: TileShape, pitch: number, r: number, rGhost: number, rHalo: number) {
-  let glyph = '';
-  let tile = '';
-  let ghost = '';
-  let halo = '';
-  rows.forEach((row, j) =>
-    [...row].forEach((ch, i) => {
-      const x = i * pitch + pitch / 2;
-      const y = j * pitch + pitch / 2;
-      if (!inTile(i, j, shape)) {
-        ghost += circle(x, y, rGhost);
-      } else if (ch === '#') {
-        glyph += circle(x, y, r);
-        if (rHalo > 0) {
-          halo += circle(x, y, rHalo);
+export type IconPaths = { glyph: string; tile: string; ghost: string; halo: string };
+
+/**
+ * svg path data for one icon on a GRID by GRID box of `pitch` units. each kind of dot is drawn as
+ * horizontal runs, so an icon is a few dozen short lines instead of hundreds of circles: the
+ * caller strokes them with a round cap and the dash pattern [0, pitch]
+ */
+export function iconPaths(rows: string[], shape: TileShape, pitch: number): IconPaths {
+  const out: IconPaths = { glyph: '', tile: '', ghost: '', halo: '' };
+  rows.forEach((row, j) => {
+    const y = j * pitch + pitch / 2;
+    let kind: keyof IconPaths | '' = '';
+    let start = 0;
+    const flush = (end: number) => {
+      if (kind) {
+        out[kind] += run(start * pitch + pitch / 2, end * pitch + pitch / 2, y);
+        if (kind === 'glyph') {
+          out.halo += run(start * pitch + pitch / 2, end * pitch + pitch / 2, y);
         }
-      } else {
-        tile += circle(x, y, r);
       }
-    }),
-  );
-  return { glyph, tile, ghost, halo };
+    };
+    for (let i = 0; i < GRID; i++) {
+      const k: keyof IconPaths = !inTile(i, j, shape) ? 'ghost' : row[i] === '#' ? 'glyph' : 'tile';
+      if (k !== kind) {
+        flush(i - 1);
+        kind = k;
+        start = i;
+      }
+    }
+    flush(GRID - 1);
+  });
+  return out;
 }
