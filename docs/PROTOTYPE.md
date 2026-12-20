@@ -164,7 +164,7 @@ Research means other launchers do it or Android documents it. Nothing has been t
 | widgets on a grid with apps below | owner's decision (2026-12-20), after Nothing OS and Minimaa |
 | the 4 by 4 widget area, the default six widgets, which sizes each kind takes, the day rows, torch and timer as widgets | an agent's choice; not confirmed |
 | the three dock behaviours | an agent's proposals; not yet accepted or rejected one by one |
-| the pill as a live dot display that opens into a panel; which things count as live and their order | owner asked for a dynamic pill (2026-12-20); the form is an agent's choice. idea seen in research: a \"dynamic island\" pill for codes, charging, timers |
+| the pill as a live dot display that opens into a panel; which things count as live and their order | owner asked for a dynamic pill (2026-12-20); the form is an agent's choice. idea seen in research: a "dynamic island" pill for codes, charging, timers |
 | reading a one-time code from notifications | Android: needs notification access, like messages |
 
 ## how to check a change
