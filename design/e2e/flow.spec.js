@@ -146,13 +146,13 @@ test.describe("home", () => {
     await returning(page);
     await search(page, "ma");
     await expect(phone(page)).toHaveClass(/inapp/);
-    await expect(appTitle(page)).toContainText("maps");
+    await expect(appTitle(page)).toContainText(/maps/i);
 
     await swipeUp(page, page.locator(".app .hb"));
     await expect(phone(page)).not.toHaveClass(/inapp/);
 
     await page.locator(".tray [data-a=chrome]").click();
-    await expect(appTitle(page)).toContainText("chrome");
+    await expect(appTitle(page)).toContainText("Browser");
     await page.keyboard.press("Escape");
     await expect(phone(page)).not.toHaveClass(/inapp/);
   });
@@ -167,6 +167,7 @@ test.describe("home", () => {
     await expect(page.locator(".hd")).toContainText("Sent");
 
     await page.locator(".tray [data-a=whatsapp]").click();
+    await page.locator('.app [data-do="open:maya"]').click();
     const th = page.locator(".app .th");
     await expect(th.locator("p").first()).toHaveText("see you tomorrow?");
     await expect(th.locator("p.me").last()).toHaveText("on my way");

@@ -1,9 +1,13 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width"
-  /><title>dotflo</title
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+  /><meta name="theme-color" content="#0d0d0d" /><meta
+    name="mobile-web-app-capable"
+    content="yes"
+  /><meta name="apple-mobile-web-app-capable" content="yes" /><title>
+    dotflo</title
   ><link
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=JetBrains+Mono&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"
@@ -19,13 +23,8 @@
     body {
       background: #c9c7c2;
       color: #111110;
-      font:
-        15px/1.5 "Helvetica Neue",
-        Inter,
-        "Nimbus Sans",
-        "Google Sans Flex",
-        Arial,
-        sans-serif;
+      font: 15px/1.5 "Helvetica Neue", Inter, "Nimbus Sans", "Google Sans Flex",
+        Arial, sans-serif;
       padding: 36px;
       display: grid;
       grid-template-columns: 360px 340px;
@@ -54,9 +53,7 @@
       user-select: none;
       touch-action: none;
       outline: 9px solid #161616;
-      transition:
-        background 0.3s,
-        color 0.3s;
+      transition: background 0.3s, color 0.3s;
     }
     .p.dark {
       --bg: #0d0d0d;
@@ -114,9 +111,7 @@
       position: absolute;
       right: 20px;
       top: 64px;
-      font:
-        11px "JetBrains Mono",
-        monospace;
+      font: 11px "JetBrains Mono", monospace;
       color: var(--lab);
       display: flex;
       align-items: center;
@@ -138,9 +133,7 @@
     .fld circle {
       fill: var(--dot);
       r: 2.3px;
-      transition:
-        fill 0.35s,
-        r 0.35s;
+      transition: fill 0.35s, r 0.35s;
     }
     .fld .on {
       fill: var(--ink);
@@ -276,10 +269,7 @@
       align-items: center;
       justify-content: center;
       padding: 0 12px;
-      transition:
-        background 0.3s,
-        color 0.3s,
-        transform 0.12s;
+      transition: background 0.3s, color 0.3s, transform 0.12s;
     }
     .sg:active {
       transform: scale(0.94);
@@ -296,9 +286,7 @@
       text-overflow: ellipsis;
       font-weight: 700;
       font-size: 15px;
-      transition:
-        max-width 0.45s cubic-bezier(0.2, 0.9, 0.2, 1),
-        opacity 0.3s,
+      transition: max-width 0.45s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.3s,
         margin 0.45s;
     }
     .sg.live {
@@ -329,9 +317,7 @@
     .pill circle {
       fill: var(--mut);
       opacity: 0.5;
-      transition:
-        fill 0.3s,
-        opacity 0.3s;
+      transition: fill 0.3s, opacity 0.3s;
     }
     .pill .l {
       fill: var(--ink);
@@ -372,9 +358,7 @@
       font-size: 15px;
       opacity: 0;
       transform: translateY(16px) scale(0.9);
-      transition:
-        opacity 0.2s,
-        transform 0.28s cubic-bezier(0.2, 1.3, 0.4, 1);
+      transition: opacity 0.2s, transform 0.28s cubic-bezier(0.2, 1.3, 0.4, 1);
     }
     .pop.on {
       pointer-events: auto;
@@ -396,9 +380,7 @@
     }
     .sec {
       grid-column: 1/-1;
-      font:
-        11px "JetBrains Mono",
-        monospace;
+      font: 11px "JetBrains Mono", monospace;
       color: var(--lab);
       padding: 0 8px;
       margin-bottom: -8px;
@@ -443,9 +425,7 @@
       flex-direction: column;
       justify-content: space-between;
       align-items: center;
-      font:
-        10px "JetBrains Mono",
-        monospace;
+      font: 10px "JetBrains Mono", monospace;
       color: var(--lab);
       touch-action: none;
       cursor: ns-resize;
@@ -859,18 +839,14 @@
       opacity: 0;
       visibility: hidden;
       transform: scale(0.96);
-      transition:
-        opacity 0.22s,
-        transform 0.3s cubic-bezier(0.2, 0.9, 0.2, 1),
+      transition: opacity 0.22s, transform 0.3s cubic-bezier(0.2, 0.9, 0.2, 1),
         visibility 0s 0.3s;
     }
     .inapp .app {
       opacity: 1;
       visibility: visible;
       transform: none;
-      transition:
-        opacity 0.22s,
-        transform 0.3s cubic-bezier(0.2, 0.9, 0.2, 1);
+      transition: opacity 0.22s, transform 0.3s cubic-bezier(0.2, 0.9, 0.2, 1);
     }
     .app .big {
       margin: auto;
@@ -1045,6 +1021,720 @@
       color: #aaa;
       cursor: default;
     }
+    /* ===== fit to any device ===== */
+    html {
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    .p {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+    }
+    .p {
+      overflow: hidden;
+      overflow: clip;
+    }
+    .p input,
+    .p textarea {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    html.mob body {
+      display: block;
+      padding: 0;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--page, #0d0d0d);
+    }
+    html.mob aside {
+      display: none;
+    }
+    html.mob .p {
+      position: fixed;
+      left: 0;
+      top: 0;
+      outline: 0;
+      border-radius: 0;
+      transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--s, 1));
+      transform-origin: 0 0;
+    }
+
+    /* ===== the phone's own keyboard: the real one would shrink the screen ===== */
+    .kbd {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 7;
+      background: var(--bg);
+      border-top: 1px dotted var(--mut);
+      padding: 10px 6px 16px;
+      display: grid;
+      gap: 7px;
+      transform: translateY(105%);
+      transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+    .kbo .kbd {
+      transform: none;
+    }
+    .kbd div {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+    }
+    .kbd button {
+      flex: 1;
+      max-width: 32px;
+      height: 44px;
+      border-radius: 9px;
+      background: var(--sf);
+      font-size: 17px;
+    }
+    .kbd button:active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .kbd .w {
+      max-width: 46px;
+      font-size: 15px;
+    }
+    .kbd .w[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .kbd .sp {
+      max-width: 150px;
+      font-size: 14px;
+    }
+    .kbd .ret {
+      max-width: 78px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .kbo .st {
+      bottom: 232px;
+    }
+    .kbo .app {
+      padding-bottom: 244px;
+    }
+    .kbo .hb {
+      display: none;
+    }
+    .inapp .st {
+      z-index: 6;
+    }
+
+    /* ===== shared parts of every app ===== */
+    .app h2 {
+      min-height: 70px;
+      flex: none;
+    }
+    .u-bk {
+      position: absolute;
+      right: 20px;
+      top: 64px;
+      font: 11px "JetBrains Mono", monospace;
+      color: var(--lab);
+      padding: 6px 10px;
+      border: 1px dotted var(--mut);
+      border-radius: 12px;
+    }
+    .ab {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-width: none;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 14px;
+    }
+    .ab::-webkit-scrollbar {
+      display: none;
+    }
+    .u-l {
+      display: grid;
+    }
+    .u-r {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 64px;
+    }
+    .u-m {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-align: left;
+      min-height: 64px;
+    }
+    .u-r .a {
+      width: 46px;
+      height: 46px;
+      flex: none;
+      font-size: 18px;
+    }
+    .u-r .a .ic,
+    .u-r .a .nf {
+      font-size: 22px;
+    }
+    .u-t {
+      flex: 1;
+      min-width: 0;
+      display: grid;
+    }
+    .u-t b {
+      font-size: 17px;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .u-t small {
+      color: var(--mut);
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .u-r.un .u-t b {
+      color: var(--ink);
+    }
+    .u-r:not(.un) .u-t b {
+      font-weight: 400;
+    }
+    .u-r em {
+      font-style: normal;
+      font: 11px "JetBrains Mono", monospace;
+      color: var(--lab);
+    }
+    .u-r .dotn {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--acc);
+      flex: none;
+    }
+    .av {
+      font-size: 18px;
+      text-transform: lowercase;
+    }
+    .u-bt {
+      height: 46px;
+      padding: 0 20px;
+      border-radius: 23px;
+      border: 1px solid var(--mut);
+      font-weight: 700;
+      font-size: 15px;
+      flex: none;
+    }
+    .u-bt.pr {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .u-bt.sm {
+      height: 36px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+    .u-bt[disabled] {
+      opacity: 0.4;
+    }
+    .u-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+      flex: none;
+    }
+    .u-bar > * {
+      flex: 1;
+    }
+    .u-f {
+      width: 100%;
+      min-width: 0;
+      background: var(--sf);
+      border: 0;
+      border-radius: 22px;
+      padding: 13px 18px;
+      color: inherit;
+      font: inherit;
+      font-size: 17px;
+      outline: 0;
+      caret-color: var(--acc);
+      user-select: text;
+    }
+    .u-f:focus {
+      outline: 2px solid var(--acc);
+    }
+    .u-f.tall {
+      flex: 1;
+      resize: none;
+      border-radius: 26px;
+      line-height: 1.4;
+    }
+    .u-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 24px;
+      background: var(--sf);
+      flex: none;
+    }
+    .u-tabs button {
+      flex: 1;
+      height: 38px;
+      border-radius: 19px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .u-tabs [aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .u-e {
+      color: var(--mut);
+      text-align: center;
+      margin: 24px 0;
+      font-size: 15px;
+    }
+    .u-big {
+      font-size: 56px;
+      font-weight: 700;
+      letter-spacing: -2px;
+      text-align: center;
+      margin: 22px 0 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .u-sub {
+      color: var(--mut);
+      text-align: center;
+      font-size: 15px;
+    }
+    .u-k {
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+      margin-top: auto;
+      flex: none;
+      padding-bottom: 6px;
+    }
+    .u-k.c4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .u-k.c3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .u-k .a {
+      width: 64px;
+      height: 64px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .u-k .a.op {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .u-card {
+      background: var(--sf);
+      border-radius: 26px;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+      flex: none;
+    }
+    .u-card img,
+    .u-im {
+      width: 100%;
+      border-radius: 16px;
+      display: block;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      background: var(--tray);
+    }
+    .u-card b {
+      font-size: 16px;
+    }
+    .u-card p,
+    .app .u-card p {
+      text-align: left;
+      margin: 0;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .u-act {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .u-act button {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 17px;
+      border: 1px solid var(--mut);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .u-act button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .u-act .ic {
+      font-size: 16px;
+    }
+    .u-g {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      flex: none;
+    }
+    .u-g button {
+      aspect-ratio: 1;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--sf);
+    }
+    .u-g img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .u-view {
+      width: 100%;
+      border-radius: 22px;
+      background: var(--sf);
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      display: block;
+    }
+    .u-sw {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 58px;
+      font-size: 16px;
+    }
+    .u-sw small {
+      display: block;
+      color: var(--mut);
+      font-size: 13px;
+    }
+    .u-rng {
+      width: 100%;
+      accent-color: var(--ink);
+    }
+    .u-prog {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--sf);
+      overflow: hidden;
+      margin: 14px 0 4px;
+      flex: none;
+    }
+    .u-prog i {
+      display: block;
+      height: 100%;
+      background: var(--ink);
+      width: 0;
+    }
+    .u-time {
+      display: flex;
+      justify-content: space-between;
+      font: 11px "JetBrains Mono", monospace;
+      color: var(--lab);
+    }
+    .u-term {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      font: 13px/1.5 "JetBrains Mono", monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--ink);
+      touch-action: pan-y;
+      user-select: text;
+    }
+    .u-pr {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font: 14px "JetBrains Mono", monospace;
+      flex: none;
+    }
+    .u-pr input {
+      flex: 1;
+      min-width: 0;
+      background: none;
+      border: 0;
+      outline: 0;
+      color: inherit;
+      font: inherit;
+      caret-color: var(--acc);
+    }
+    .u-addr {
+      display: flex;
+      gap: 8px;
+      flex: none;
+    }
+    .u-pg {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      scrollbar-width: none;
+      touch-action: pan-y;
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+    .u-pg h3 {
+      font-size: 22px;
+      letter-spacing: -0.6px;
+      line-height: 1.1;
+    }
+    .u-pg p,
+    .app .u-pg p {
+      text-align: left;
+      margin: 0;
+      color: var(--lab);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .u-lk {
+      text-align: left;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--sf);
+      display: grid;
+      gap: 2px;
+    }
+    .u-lk b {
+      font-size: 16px;
+    }
+    .u-lk small {
+      color: var(--mut);
+      font-size: 13px;
+    }
+    .u-map {
+      width: 100%;
+      height: auto;
+      flex: none;
+    }
+    .u-map circle {
+      fill: var(--dot);
+      r: 2.3px;
+    }
+    .u-map .mid {
+      fill: var(--mid);
+      r: 3.1px;
+    }
+    .u-map .on {
+      fill: var(--ink);
+      r: 4.2px;
+    }
+    .u-map .hot {
+      fill: var(--acc);
+      r: 5px;
+    }
+    .vf {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #000;
+    }
+    .vf video,
+    .vf canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .vf .fl {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .vf .fl.on {
+      animation: fl 0.35s;
+    }
+    @keyframes fl {
+      0% {
+        opacity: 0.85;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+    .cb {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: none;
+      padding: 6px 4px 2px;
+    }
+    .cb .sh {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      border: 3px solid var(--ink);
+      background: var(--ink);
+      box-shadow: inset 0 0 0 4px var(--bg);
+    }
+    .cb .sh:active {
+      transform: scale(0.92);
+    }
+    .cb .a {
+      width: 54px;
+      height: 54px;
+      overflow: hidden;
+    }
+    .cb .a img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .dsc {
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      background: var(--sf);
+      display: grid;
+      place-items: center;
+      margin: 6px auto 4px;
+      flex: none;
+    }
+    .dsc .a {
+      width: 84px;
+      height: 84px;
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .dsc .a .ic {
+      font-size: 38px;
+    }
+    .u-ctl {
+      display: flex;
+      justify-content: center;
+      gap: 22px;
+      flex: none;
+    }
+    .u-ctl .a {
+      width: 56px;
+      height: 56px;
+    }
+    .u-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%);
+      z-index: 8;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .app .rp {
+      background: var(--sf);
+      flex: none;
+    }
+    .app .big {
+      margin: 20px auto;
+      flex: none;
+    }
+    .app .nb {
+      flex: none;
+      margin-top: 4px;
+    }
+    .app .nb button {
+      padding: 0 12px;
+    }
+    .ab .th {
+      flex: 1;
+      min-height: 0;
+      padding-top: 6px;
+      touch-action: pan-y;
+    }
+    .u-bub {
+      font: 11px "JetBrains Mono", monospace;
+      color: var(--lab);
+      text-align: center;
+    }
+    .u-pbar {
+      display: inline-block;
+      width: 64px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--sf);
+      overflow: hidden;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    .u-pbar i {
+      display: block;
+      height: 100%;
+      background: var(--ink);
+    }
+    .u-cal {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      flex: none;
+    }
+    .u-cal span {
+      font: 10px "JetBrains Mono", monospace;
+      color: var(--lab);
+      text-align: center;
+      padding: 4px 0;
+    }
+    .u-cal button {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      font-size: 14px;
+      position: relative;
+    }
+    .u-cal button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .u-cal .ev:after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      margin-left: -2px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .u-cal .td {
+      outline: 2px solid var(--acc);
+      outline-offset: -2px;
+    }
+    .u-cal .gap {
+      visibility: hidden;
+    }
+
     @media (max-width: 860px) {
       body {
         grid-template-columns: 360px;
@@ -1121,6 +1811,7 @@
         phone: "call",
         messages: "chat_bubble",
         camera: "photo_camera",
+        store: "storefront",
         whatsapp: "nf232",
         spotify: "nf1bc",
         chrome: "nf268",
@@ -1161,13 +1852,13 @@
         const v = A[k] || k;
         return A[k] && /^nf/.test(v)
           ? `<span class="nf">${String.fromCharCode(
-              parseInt(v.slice(1), 16),
+              parseInt(v.slice(1), 16)
             )}</span>`
           : `<span class="ic">${v}</span>`;
       };
       const a = (k, n) =>
         `<button class="a ${n ? "n" : ""}" data-a="${k}" aria-label="${k}">${ic(
-          k,
+          k
         )}</button>`;
       const W = 27,
         H = 18,
@@ -1196,7 +1887,7 @@
         (_, k) =>
           `<circle cx="${(k % 12) * 7 + 3.5}" cy="${
             ((k / 12) | 0) * 7 + 3.5
-          }" r="1.9"/>`,
+          }" r="1.9"/>`
       ).join("")}</svg></button><span class="ds"></span></div>
 <div class="dr"><h2></h2><div class="dg"></div><div class="rail"></div><div class="sb"><label><span class="ic">search</span><input aria-label="search apps" placeholder="type a name" autocomplete="off" spellcheck="false"></label><button class="a cl" aria-label="close"><span class="ic">close</span></button></div><div class="kb">${[
         "qwertyuiop",
@@ -1207,10 +1898,10 @@
           (w) =>
             `<div>${[...w]
               .map((c) => `<button data-c="${c}">${c}</button>`)
-              .join("")}</div>`,
+              .join("")}</div>`
         )
         .join(
-          "",
+          ""
         )}<div><button class="wd sp" data-c=" ">space</button><button class="wd" data-c="del">delete</button><button class="wd" data-c="go">open</button></div></div></div><div class="pop"></div><div class="st"></div><div class="ob"></div><div class="app"></div><h2 class="go"></h2><div class="sys"></div>`;
       const cs = [...p.querySelectorAll(".fld circle")],
         show = (on, mid, hot) =>
@@ -1242,7 +1933,7 @@
             const t = (k * Math.PI) / 4;
             o.add(
               Math.round(8.5 + Math.sin(t) * r) * W +
-                Math.round(13 + Math.cos(t) * r),
+                Math.round(13 + Math.cos(t) * r)
             );
           }
         return o;
@@ -1255,7 +1946,7 @@
         AUTO = true,
         ACCESS = true,
         hold = 0;
-      const un = () => (ACCESS ? unread : 0);
+      const un = () => (ACCESS && !DATA.set.dnd ? unread : 0);
       const TRAY = ["whatsapp", "chrome", "gmail", "maps"],
         DOCK = ["phone", "camera"],
         POOL = [
@@ -1331,8 +2022,8 @@
             x < d.getDate()
               ? b.forEach((k) => on.add(k))
               : x === d.getDate()
-                ? hot.push(...b)
-                : b.forEach((k) => mid.add(k));
+              ? hot.push(...b)
+              : b.forEach((k) => mid.add(k));
           }
           return [
             on,
@@ -1368,7 +2059,7 @@
         music: () => {
           if (play) {
             eq = rng(0, W).map(() => 1 + ((Math.random() * 9) | 0));
-            pp = ((Date.now() / 3000) | 0) % W;
+            pp = Math.min(W - 1, Math.floor((pos / TR[trk].d) * W));
           } else eq = eq.length ? eq.map(() => 1) : rng(0, W).map(() => 1);
           const on = new Set(),
             mid = new Set();
@@ -1381,8 +2072,8 @@
             on,
             mid,
             [15 * W + pp],
-            "self control",
-            play ? "frank ocean" : "paused",
+            TR[trk].t,
+            play ? TR[trk].a : "paused",
           ];
         },
         message: () => {
@@ -1407,8 +2098,8 @@
             !ACCESS
               ? "allow access in settings"
               : un()
-                ? lastIn()
-                : "nothing new",
+              ? lastIn()
+              : "nothing new",
           ];
         },
       };
@@ -1418,23 +2109,23 @@
       const slot = (k, sl) =>
         k
           ? `<button class="a" data-a="${k}" data-slot="${sl}" aria-label="${k}">${ic(
-              k,
+              k
             )}</button>`
           : `<button class="a add" data-add="${sl}" aria-label="add an app"><span class="ic">add</span></button>`;
       const home = () => {
         $(".tray").innerHTML = TRAY.map((k, i) => slot(k, "t" + i)).join("");
         p.querySelectorAll(".ds").forEach(
-          (e, i) => (e.innerHTML = slot(DOCK[i], "d" + i)),
+          (e, i) => (e.innerHTML = slot(DOCK[i], "d" + i))
         );
       };
       const autoface = () => {
         if (AUTO)
           mode = NAMES.indexOf(
-            un() ? "message" : play && ACCESS ? "music" : "time",
+            un() ? "message" : play && ACCESS ? "music" : "time"
           );
       };
       md.innerHTML = NAMES.map(
-        (n, i) => `<button data-m="${i}">${n}</button>`,
+        (n, i) => `<button data-m="${i}">${n}</button>`
       ).join("");
       md.onclick = (e) => {
         const b = e.target.closest("[data-m]");
@@ -1450,7 +2141,7 @@
         $(".tag span").textContent =
           NAMES[mode] + " " + (mode + 1) + "/" + NAMES.length;
         md.querySelectorAll("button").forEach((b, i) =>
-          b.setAttribute("aria-pressed", i === mode),
+          b.setAttribute("aria-pressed", i === mode)
         );
         $(".tray [data-a=whatsapp]")?.classList.toggle("n", !!un());
         const gh =
@@ -1465,15 +2156,17 @@
             row === 0 && col < un()
               ? "w"
               : row > 0 && gh[col] >= 4 - row
-                ? "l"
-                : "",
+              ? "l"
+              : ""
           );
         });
         $(".pp").setAttribute(
           "d",
-          play ? "M71 69h4v16h-4zM79 69h4v16h-4z" : "M72 68l13 9-13 9z",
+          play ? "M71 69h4v16h-4zM79 69h4v16h-4z" : "M72 68l13 9-13 9z"
         );
         $(".row").classList.toggle("off", !play);
+        capSync();
+        skin();
         save();
       };
       const step = (n) => {
@@ -1528,33 +2221,33 @@
           } catch {}
         }
         Object.keys(A)
-          .filter((k) => !HID.has(k) && nm(k).includes(q))
+          .filter((k) => INST.has(k) && !HID.has(k) && nm(k).includes(q))
           .sort(
             (x, y) =>
               nm(y).startsWith(q) - nm(x).startsWith(q) ||
               (q ? (USE[y] || 0) - (USE[x] || 0) : 0) ||
-              nm(x).localeCompare(nm(y)),
+              nm(x).localeCompare(nm(y))
           )
           .forEach((k) => r.push({ a: k, k, t: nm(k), i: ic(k) }));
         if (q)
           PEOPLE.filter((n) => n.includes(q)).forEach((n) =>
-            r.push({ a: "call " + n, t: n, i: ic("person") }),
+            r.push({ a: "call " + n, t: n, i: ic("person") })
           );
         return r;
       };
       const cell = (x, c = "") =>
           `<button class="${c}" data-a="${x.a}" ${
             x.k ? `data-k="${x.k}"` : ""
-          } ${x.x ? `data-x="${esc(x.x)}"` : ""}><span class="a ${x.k === "whatsapp" && unread ? "n" : ""}">${
-            x.i
-          }</span>${x.t}</button>`,
+          } ${x.x ? `data-x="${esc(x.x)}"` : ""}><span class="a ${
+            x.k === "whatsapp" && unread ? "n" : ""
+          }">${x.i}</span>${x.t}</button>`,
         sec = (x) => `<small class="sec">${x}</small>`;
       const fill = () => {
         clearTimeout(auto);
         const q = inp.value.trim(),
           h = ren ? [{ a: ren, t: nm(ren), i: ic(ren) }] : hits(),
           top = Object.keys(USE)
-            .filter((k) => !HID.has(k))
+            .filter((k) => INST.has(k) && !HID.has(k))
             .sort((x, y) => USE[y] - USE[x])
             .slice(0, 4);
         inp.placeholder = ren ? "new name" : "apps, people, maths";
@@ -1574,8 +2267,8 @@
                         .map(
                           (k) =>
                             `<button class="hd2" data-u="${k}"><span class="a">${ic(
-                              k,
-                            )}</span>${nm(k)}</button>`,
+                              k
+                            )}</span>${nm(k)}</button>`
                         )
                         .join("")
                     : "")
@@ -1591,20 +2284,20 @@
         e.textContent = ren
           ? "Rename"
           : pick
-            ? "Pick an app"
-            : q
-              ? "Search"
-              : "All apps";
+          ? "Pick an app"
+          : q
+          ? "Search"
+          : "All apps";
         const s = document.createElement("span");
         s.textContent = ren
           ? q || "type a new name"
           : q
-            ? h[0]
-              ? h[0].t
-              : "nothing found"
-            : pick
-              ? "for this spot"
-              : h.length + " installed";
+          ? h[0]
+            ? h[0].t
+            : "nothing found"
+          : pick
+          ? "for this spot"
+          : h.length + " installed";
         e.append(s);
         if (!ren && !pick && q.length > 1 && h.length === 1 && h[0].k)
           auto = setTimeout(() => launch(h[0].a), 450);
@@ -1628,7 +2321,7 @@
         skip = true;
         pe.className = "pop ct";
         pe.innerHTML = `<button data-m="ren:${k}">rename ${nm(
-          k,
+          k
         )}</button><button data-m="hide:${k}">hide ${nm(k)}</button>`;
         pe.offsetWidth;
         pe.classList.add("on");
@@ -1656,7 +2349,7 @@
           r = p.getBoundingClientRect(),
           at =
             e && e.clientX
-              ? `${e.clientX - r.left}px ${e.clientY - r.top}px`
+              ? `${(e.clientX - r.left) / SC}px ${(e.clientY - r.top) / SC}px`
               : "50% 80%",
           c = `circle(950px at ${at})`;
         g.textContent = "Opening";
@@ -1671,7 +2364,7 @@
             { opacity: 1, clipPath: c, offset: 0.8 },
             { opacity: 0, clipPath: c },
           ],
-          { duration: 1000, easing: "cubic-bezier(.3,.8,.3,1)" },
+          { duration: 1000, easing: "cubic-bezier(.3,.8,.3,1)" }
         );
         setTimeout(() => {
           open(false);
@@ -1681,6 +2374,7 @@
         }, 380);
       };
       inp.oninput = fill;
+      inp.onfocus = () => p.classList.add("typing");
       inp.onkeydown = (e) => {
         if (e.key === "Enter") enter(e);
         if (e.key === "Escape") open(false);
@@ -1722,6 +2416,7 @@
           skip = true;
           st.dataset.k = kind;
           st.innerHTML = h;
+          lock(st);
           p.classList.add("sht");
           st.inert = false;
         },
@@ -1738,14 +2433,14 @@
           (c) =>
             `<button data-set="acc:${c}" aria-pressed="${
               c === cur
-            }" aria-label="accent ${c}" style="background:${c}"></button>`,
+            }" aria-label="accent ${c}" style="background:${c}"></button>`
         ).join("")}</span></div>
 <div class="sr"><b>display changes by itself</b><span class="sg2"><button data-set="auto1" aria-pressed="${AUTO}">on</button><button data-set="auto0" aria-pressed="${!AUTO}">off</button></span></div>
 <div class="sr"><b>messages and music</b><span class="sg2"><button data-set="ax1" aria-pressed="${ACCESS}">on</button><button data-set="ax0" aria-pressed="${!ACCESS}">off</button></span></div>`);
       };
       const note = () => {
         sheet(`<h2>maya<span>whatsapp · ${unread} new</span></h2><div class="ms">${LOG.filter(
-          (m) => !m.me,
+          (m) => !m.me
         )
           .slice(-unread)
           .map((m) => `<p>${esc(m.t)}</p>`)
@@ -1757,22 +2452,26 @@
       };
       const tasks = () => {
         const row = ([t, dn], i) =>
-          `<div class="tk ${dn ? "dn" : ""}"><button class="bx" data-t="tick:${i}" aria-pressed="${dn}" aria-label="done: ${esc(
-            t,
+          `<div class="tk ${
+            dn ? "dn" : ""
+          }"><button class="bx" data-t="tick:${i}" aria-pressed="${dn}" aria-label="done: ${esc(
+            t
           )}">${dn ? '<span class="ic">check</span>' : ""}</button><span>${esc(
-            t,
+            t
           )}</span><button class="x" data-t="rm:${i}" aria-label="remove ${esc(
-            t,
+            t
           )}"><span class="ic">close</span></button></div>`;
         sheet(
           `<h2>Tasks<span>${TASKS.filter((t) => t[1]).length} of ${
             TASKS.length
-          } done</span></h2><div class="ms tl">${TASKS.map(row).join("")}</div>${
+          } done</span></h2><div class="ms tl">${TASKS.map(row).join(
+            ""
+          )}</div>${
             TASKS.length < 5
               ? `<label class="rp"><input aria-label="new task" placeholder="add a task" maxlength="40" autocomplete="off"><button data-t="add" aria-label="add task"><span class="ic">add</span></button></label>`
               : `<p class="full">five is all the display can show</p>`
           }`,
-          "tasks",
+          "tasks"
         );
       };
       // reads the new-task field; false if there is nothing to add
@@ -1801,8 +2500,14 @@
         draw();
       };
       const act = (t, e) => {
-        const b = t.closest("[data-set],[data-n],[data-t]");
+        const b = t.closest("[data-set],[data-n],[data-t],[data-q]");
         if (!b) return;
+        if (b.dataset.q) {
+          const cb = askCb;
+          askCb = null;
+          shut();
+          return cb?.(b.dataset.q);
+        }
         const v = b.dataset.set,
           n = b.dataset.n;
         if (b.dataset.t) {
@@ -1895,12 +2600,13 @@
                   "notes",
                 ]),
               ]
+                .filter((k) => INST.has(k))
                 .slice(0, 12)
                 .map(
                   (k) =>
                     `<button data-o="${k}" aria-pressed="${obs.includes(
-                      k,
-                    )}"><span class="a">${ic(k)}</span>${k}</button>`,
+                      k
+                    )}"><span class="a">${ic(k)}</span>${k}</button>`
                 )
                 .join("")}</div>`
             : `<p>${pg[2]}</p>`
@@ -1918,8 +2624,8 @@
           obs = obs.includes(k)
             ? obs.filter((v) => v !== k)
             : obs.length < 4
-              ? [...obs, k]
-              : obs;
+            ? [...obs, k]
+            : obs;
           return ob(2);
         }
         if (!x) return;
@@ -1948,11 +2654,11 @@
         };
       const chooser = () =>
         sys(
-          `<small>android</small><h3>Choose a home app</h3><label><input type="radio" name="hm" value="dotflo">dotflo</label><label><input type="radio" name="hm" value="other">Launcher</label><div class="sb2"><button data-y="once" disabled>just once</button><button data-y="always" disabled>always</button></div>`,
+          `<small>android</small><h3>Choose a home app</h3><label><input type="radio" name="hm" value="dotflo">dotflo</label><label><input type="radio" name="hm" value="other">Launcher</label><div class="sb2"><button data-y="once" disabled>just once</button><button data-y="always" disabled>always</button></div>`
         );
       const access = () =>
         sys(
-          `<small>android · settings</small><h3>Notification access</h3><label><input type="checkbox" name="na"><span>dotflo<small>see who wrote and what is playing</small></span></label><div class="sb2"><button data-y="back">back</button></div>`,
+          `<small>android · settings</small><h3>Notification access</h3><label><input type="checkbox" name="na"><span>dotflo<small>see who wrote and what is playing</small></span></label><div class="sb2"><button data-y="back">back</button></div>`
         );
       sy.onchange = () =>
         sy
@@ -1987,11 +2693,11 @@
               rl.children[
                 Math.max(
                   0,
-                  Math.min(n - 1, (((e.clientY - b.top) / b.height) * n) | 0),
+                  Math.min(n - 1, (((e.clientY - b.top) / b.height) * n) | 0)
                 )
               ].textContent,
             el = [...dg.querySelectorAll(".al")].find((c) =>
-              nm(c.dataset.k).startsWith(l),
+              nm(c.dataset.k).startsWith(l)
             );
           if (el) dg.scrollTop = el.offsetTop - dg.offsetTop - 8;
           const h = $(".dr h2 span");
@@ -2080,7 +2786,8 @@
           return;
         }
         const t = e.target;
-        if (p.classList.contains("inapp")) return inApp(t, e);
+        if (p.classList.contains("inapp") && !p.classList.contains("sht"))
+          return inApp(t, e);
         if (pe.classList.contains("on")) {
           const x = t.closest("[data-s],[data-m]");
           unpop();
@@ -2166,23 +2873,31 @@
         if (e.key === "ArrowLeft") step(-1);
         if (e.key === "Enter") tap({ clientY: 0 });
       };
-      // an opened app. on a phone dotflo hands over to the real app; here a stand-in shows
+      // an opened app. the real ones are in APPS (below); the rest are small stand-ins
       const ap = $(".app");
       let ticker;
       const app = (k, x) => {
+        exitApp();
         clearInterval(ticker);
         if (x === "phone" && PEOPLE.includes(k)) k = "call " + k;
-        if (x === "whatsapp" && k === "maya") k = "whatsapp";
+        // a shortcut opens the app it belongs to, with the shortcut as its first screen
+        if (
+          Object.hasOwn(APPS, x) &&
+          INST.has(x) &&
+          !k.startsWith("call ") &&
+          k !== "info"
+        )
+          return mountApp(x, k);
+        if (Object.hasOwn(APPS, k) && INST.has(k) && !(k === "calculator" && x))
+          return mountApp(k);
         let h, b;
-        if (k === "whatsapp") {
-          unread = 0;
-          autoface();
-          draw();
-          h = ["maya", "whatsapp"];
-          b = `<div class="th" aria-live="polite"></div><label class="rp"><input aria-label="message maya" placeholder="message" autocomplete="off"><button data-p="send" aria-label="send"><span class="ic">arrow_upward</span></button></label>`;
-        } else if (k.startsWith("call ")) {
+        if (k.startsWith("call ")) {
+          DATA.recents.unshift([k.slice(5), Date.now()]);
+          DATA.recents.length = Math.min(DATA.recents.length, 20);
           h = [k.slice(5), "phone"];
-          b = `<div class="big">${ic("person")}</div><p class="tm" aria-live="polite">calling…</p><button class="end" data-p="end" aria-label="end call"><span class="ic">call_end</span></button>`;
+          b = `<div class="big">${ic(
+            "person"
+          )}</div><p class="tm" aria-live="polite">calling…</p><button class="end" data-p="end" aria-label="end call"><span class="ic">call_end</span></button>`;
         } else if (k === "calculator" && x) {
           const [q, v] = x.split(" = ");
           h = ["= " + v, q];
@@ -2191,13 +2906,17 @@
           h = [nm(x), "app info"];
           b = `<div class="big">${ic(x)}</div><p>opened ${USE[x] || 0} times${
             HID.has(x) ? " · hidden from the list" : ""
-          }</p><div class="nb"><button data-p="open:${x}">open</button><button data-p="hide:${x}">hide from the list</button></div>`;
+          }</p><div class="nb"><button data-p="open:${x}">open</button><button data-p="hide:${x}">hide from the list</button>${
+            INST.has(x) && !SYS.has(x)
+              ? `<button data-p="rm:${x}">uninstall</button>`
+              : ""
+          }</div>`;
         } else {
           // an app, or one of its shortcuts (x is then the app it belongs to)
           const own = A[k] ? k : A[x] ? x : null;
           h = A[k] ? [nm(k), ""] : [k, own ? nm(own) : ""];
           b = `<div class="big">${ic(own || "apps")}</div><p>${esc(
-            h[0],
+            h[0]
           )} would run here.<br>swipe up on the bar to go home.</p>`;
         }
         ap.innerHTML = `<h2></h2>${b}<button class="hb" data-p="home" aria-label="go home"></button>`;
@@ -2208,7 +2927,6 @@
         t2.append(sp);
         p.classList.add("inapp");
         ap.inert = false;
-        if (k === "whatsapp") thread();
         if (k.startsWith("call ")) {
           const t0 = Date.now(),
             tm = ap.querySelector(".tm");
@@ -2219,50 +2937,36 @@
         }
       };
       const leave = () => {
+        exitApp();
         clearInterval(ticker);
         p.classList.remove("inapp");
         ap.inert = true;
+        kbSync();
         autoface();
         draw();
       };
-      const thread = () => {
-        const th = ap.querySelector(".th");
-        th.replaceChildren(
-          ...LOG.map((m) => {
-            const q = document.createElement("p");
-            q.textContent = m.t;
-            if (m.me) q.className = "me";
-            return q;
-          }),
-        );
-        th.scrollTop = th.scrollHeight;
-      };
       const inApp = (t, e) => {
+        const d = t.closest("[data-do]");
+        if (d) return doApp(d.dataset.do, d, e);
         const b = t.closest("[data-p]");
         if (!b) return;
         const [c, k] = b.dataset.p.split(":");
         if (c === "home" || c === "end") return leave();
-        if (c === "send") {
-          const i = ap.querySelector("input"),
-            v = i.value.trim();
-          if (!v) return i.focus();
-          LOG.push({ t: v, me: true });
-          i.value = "";
-          return thread();
-        }
         if (c === "hide") {
           HID.add(k);
           fill();
           return leave();
         }
+        if (c === "rm") return uninstall(k);
         if (c === "open") launch(k, e);
       };
-      ap.onkeydown = (e) => {
-        if (e.key === "Enter" && e.target.tagName === "INPUT")
-          inApp(ap.querySelector("[data-p=send]"));
-      };
       addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && p.classList.contains("inapp")) leave();
+        if (
+          e.key === "Escape" &&
+          p.classList.contains("inapp") &&
+          !p.classList.contains("sht")
+        )
+          goBack();
       });
       document.querySelector(".nm").onclick = () => {
         if (unread >= 8) return;
@@ -2270,14 +2974,2321 @@
           t: POOL[LOG.filter((m) => !m.me).length % POOL.length],
           me: false,
         });
-        // with the chat open the message is read as it arrives
-        if (p.classList.contains("inapp") && ap.querySelector(".th")) thread();
-        else unread++;
+        // with maya's chat open the message is read as it arrives
+        if (inThread("whatsapp", "maya")) {
+          const th = ap.querySelector(".th");
+          th.append(bub(LOG[LOG.length - 1]));
+          th.scrollTop = th.scrollHeight;
+        } else unread++;
         autoface();
         draw();
         fill();
       };
       document.querySelector(".tg").onclick = () => p.classList.toggle("dark");
+
+      // ================= apps =================
+      // every app here is a stand-in drawn in dotflo's own style, and each one works:
+      // keys calculate, notes stay, an install takes time. nothing leaves the page.
+      const SYS = new Set([
+        "phone",
+        "messages",
+        "camera",
+        "photos",
+        "settings",
+        "contacts",
+        "clock",
+        "calculator",
+        "files",
+        "store",
+      ]);
+      const LATER = [
+        "instagram",
+        "github",
+        "slack",
+        "telegram",
+        "reddit",
+        "linkedin",
+        "termux",
+        "tokn",
+        "drive",
+      ];
+      const INST = new Set(Object.keys(A).filter((k) => !LATER.includes(k)));
+      const DATA = {
+        notes: [],
+        events: [],
+        alarms: [],
+        photos: [],
+        sent: [],
+        read: [],
+        gone: [],
+        recents: [],
+        contacts: [
+          ["maya", "555 0101"],
+          ["mom", "555 0102"],
+          ["arjun", "555 0103"],
+        ],
+        set: {
+          wifi: true,
+          bt: false,
+          air: false,
+          dnd: false,
+          bri: 100,
+          cam: false,
+        },
+      };
+      const online = () => DATA.set.wifi && !DATA.set.air;
+      const syncPeople = () =>
+        PEOPLE.splice(0, PEOPLE.length, ...DATA.contacts.map((c) => c[0]));
+      const uid = () =>
+        Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const tf = (d) => two(d.getHours()) + ":" + two(d.getMinutes());
+      const dkey = (d) =>
+        d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+      const ago = (ts) => {
+        const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+        return m < 1
+          ? "now"
+          : m < 60
+          ? m + " min"
+          : m < 1440
+          ? Math.round(m / 60) + " h"
+          : Math.round(m / 1440) + " d";
+      };
+      const av = (n) => `<b class="av">${esc((n || "?")[0])}</b>`;
+      // a list row: the main part opens, `side` holds extra buttons
+      const row = (d, i, t, s = "", side = "", c = "") =>
+        `<div class="u-r ${c}"><button class="u-m" data-do="${d}"><span class="a">${i}</span><span class="u-t"><b>${esc(
+          t
+        )}</b><small>${esc(s)}</small></span></button>${side}</div>`;
+      const btn = (d, t, c = "") =>
+        `<button class="u-bt ${c}" data-do="${d}">${t}</button>`;
+      const fld = (n, ph, v = "", ml = 60) =>
+        `<input class="u-f" name="${n}" placeholder="${ph}" value="${esc(
+          v
+        )}" maxlength="${ml}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none">`;
+      const tabs = (cur, l) =>
+        `<div class="u-tabs">${l
+          .map(
+            ([k, t]) =>
+              `<button data-do="tab:${k}" aria-pressed="${
+                k === cur
+              }">${t}</button>`
+          )
+          .join("")}</div>`;
+      const val = (n) => ap.querySelector(`[name=${n}]`)?.value.trim() || "";
+      const toast = (m) => {
+        p.querySelector(".u-toast")?.remove();
+        const t = document.createElement("div");
+        t.className = "u-toast";
+        t.textContent = m;
+        p.append(t);
+        setTimeout(() => t.remove(), 1700);
+      };
+      let askCb = null;
+      // a small question over whatever is open: buttons carry data-q
+      const ask = (html, cb) => {
+        askCb = cb;
+        sheet(html);
+        skip = false;
+      };
+      const lock = (r) =>
+        r
+          .querySelectorAll("input,textarea")
+          .forEach((i) => (i.inputMode = "none"));
+      const notice = (a, b) => {
+        hold = Date.now() + 1600;
+        hd(a, b);
+      };
+
+      // ---------- the phone's own keyboard ----------
+      const kbd = document.createElement("div");
+      kbd.className = "kbd";
+      kbd.inert = true;
+      p.append(kbd);
+      const KS = { sym: false, up: false };
+      let KI = null;
+      const KR = {
+        l: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+        n: ["1234567890", '-/:;()$&@"', ".,?!'_#"],
+      };
+      const kbPaint = () => {
+        const k = (c) =>
+            `<button data-g="${esc(c)}">${esc(
+              KS.up && !KS.sym ? c.toUpperCase() : c
+            )}</button>`,
+          r = KR[KS.sym ? "n" : "l"];
+        kbd.innerHTML =
+          `<div>${[...r[0]].map(k).join("")}</div><div>${[...r[1]]
+            .map(k)
+            .join("")}</div>` +
+          `<div>${
+            KS.sym
+              ? ""
+              : `<button class="w" data-g="up" aria-pressed="${KS.up}" aria-label="shift">⇧</button>`
+          }${[...r[2]]
+            .map(k)
+            .join(
+              ""
+            )}<button class="w" data-g="del" aria-label="delete">⌫</button></div>` +
+          `<div><button class="w" data-g="sym">${
+            KS.sym ? "abc" : "123"
+          }</button><button class="sp" data-g="sp">space</button><button class="ret" data-g="go">return</button></div>`;
+      };
+      kbPaint();
+      const kbOpen = () => {
+        const a = document.activeElement;
+        return (
+          !!a &&
+          p.contains(a) &&
+          !a.closest(".dr") &&
+          a.matches(
+            "input:not([type]),input[type=text],input[type=search],textarea"
+          )
+        );
+      };
+      const kbSync = () => {
+        const o = kbOpen();
+        p.classList.toggle("kbo", o);
+        kbd.inert = !o;
+        if (o) KI = document.activeElement;
+      };
+      p.addEventListener("focusin", kbSync);
+      p.addEventListener("focusout", () => setTimeout(kbSync, 0));
+      // a press on a button must not take focus from the field being typed in
+      p.addEventListener("mousedown", (e) => {
+        if (
+          e.target.closest(".kbd") ||
+          (kbOpen() && e.target.closest("button"))
+        )
+          e.preventDefault();
+      });
+      const ins = (i, t) => {
+        if (i.maxLength > 0 && i.value.length >= i.maxLength) return;
+        i.setRangeText(t, i.selectionStart, i.selectionEnd, "end");
+        i.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      kbd.onclick = (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("[data-g]"),
+          i = KI;
+        if (!b || !i || !i.isConnected) return;
+        const g = b.dataset.g;
+        if (g === "up" || g === "sym") {
+          KS[g] = !KS[g];
+          return kbPaint();
+        }
+        if (g === "del") {
+          const s = i.selectionStart,
+            t = i.selectionEnd;
+          if (s !== t) i.setRangeText("", s, t, "end");
+          else if (s > 0) i.setRangeText("", s - 1, s, "end");
+          return i.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        if (g === "go") {
+          if (i.tagName === "TEXTAREA") return ins(i, "\n");
+          return i.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+          );
+        }
+        ins(i, g === "sp" ? " " : KS.up && !KS.sym ? g.toUpperCase() : g);
+        if (KS.up) {
+          KS.up = false;
+          kbPaint();
+        }
+      };
+      lock(p);
+
+      // ---------- fit any screen ----------
+      const root = document.documentElement,
+        mq = matchMedia(
+          "(max-width:600px), (pointer:coarse) and (max-width:1100px)"
+        );
+      let SC = 1;
+      const fit = () => {
+        const m = mq.matches;
+        root.classList.toggle("mob", m);
+        if (!m) return (SC = 1);
+        const w = innerWidth,
+          h = innerHeight;
+        SC = Math.min(w / 360, h / 800);
+        root.style.setProperty("--s", SC);
+        root.style.setProperty("--tx", (w - 360 * SC) / 2 + "px");
+        root.style.setProperty("--ty", (h - 800 * SC) / 2 + "px");
+      };
+      addEventListener("resize", fit);
+      addEventListener("orientationchange", fit);
+      mq.addEventListener("change", fit);
+      fit();
+      const skin = () => {
+        const bg = p.classList.contains("dark") ? "#0d0d0d" : "#d8d6d1";
+        root.style.setProperty("--page", bg);
+        document
+          .querySelector("meta[name=theme-color]")
+          ?.setAttribute("content", bg);
+        p.style.filter =
+          DATA.set.bri < 100 ? `brightness(${DATA.set.bri / 100})` : "";
+      };
+      // focusing a field must never scroll the phone itself
+      p.addEventListener("scroll", () => {
+        p.scrollTop = 0;
+        p.scrollLeft = 0;
+      });
+      p.addEventListener(
+        "contextmenu",
+        (e) => !e.target.closest("input,textarea") && e.preventDefault()
+      );
+      addEventListener("pointercancel", () => clearTimeout(lp));
+
+      // ---------- the app frame ----------
+      const APPS = {};
+      let CUR = null,
+        APPTICK = null;
+      const paint = () => {
+        const { def, s } = CUR,
+          [h, sub] = def.head(s),
+          up = def.up ? def.up(s) : null,
+          keep = CUR.last === s.v ? ap.querySelector(".ab")?.scrollTop || 0 : 0;
+        ap.innerHTML = `<h2></h2>${
+          up ? `<button class="u-bk" data-do="back">back</button>` : ""
+        }<div class="ab">${def.view(
+          s
+        )}</div><button class="hb" data-p="home" aria-label="go home"></button>`;
+        const t2 = ap.querySelector("h2"),
+          sp = document.createElement("span");
+        t2.textContent = h;
+        sp.textContent = sub;
+        t2.append(sp);
+        lock(ap);
+        CUR.last = s.v;
+        const ab = ap.querySelector(".ab");
+        ab.scrollTop = keep;
+        def.after?.(s, ap);
+        kbSync();
+      };
+      const mountApp = (k, arg) => {
+        const def = APPS[k];
+        clearInterval(APPTICK);
+        CUR = { k, def, s: { v: def.v0 }, last: null };
+        def.init?.(CUR.s, arg);
+        p.classList.add("inapp");
+        ap.inert = false;
+        paint();
+        if (def.tick)
+          APPTICK = setInterval(() => CUR && def.tick(CUR.s, ap), 500);
+      };
+      const exitApp = () => {
+        clearInterval(APPTICK);
+        if (CUR) CUR.def.exit?.(CUR.s);
+        CUR = null;
+      };
+      const doApp = (a, b, e) => {
+        if (!CUR) return;
+        const i = a.indexOf(":"),
+          c = i < 0 ? a : a.slice(0, i),
+          x = i < 0 ? "" : a.slice(i + 1);
+        if (c === "back") return goBack();
+        if (CUR.def.on(c, x, CUR.s, b, e) !== false && CUR) paint();
+      };
+      const goBack = () => {
+        const up = CUR ? CUR.def.up?.(CUR.s) : null;
+        if (up == null) return leave();
+        CUR.def.back?.(CUR.s);
+        CUR.s.v = up;
+        paint();
+      };
+      ap.addEventListener("input", (e) => CUR?.def.input?.(e.target, CUR.s));
+      ap.onkeydown = (e) => {
+        if (
+          e.key !== "Enter" ||
+          e.target.tagName !== "INPUT" ||
+          !CUR?.def.enter
+        )
+          return;
+        e.preventDefault();
+        if (CUR.def.enter(e.target, CUR.s) !== false) paint();
+      };
+
+      // ---------- clock, alarms, timers ----------
+      const CLK = {
+        sw: { t0: 0, acc: 0, run: false, laps: [] },
+        tm: { end: 0, min: 5 },
+      };
+      const swMs = () => CLK.sw.acc + (CLK.sw.run ? Date.now() - CLK.sw.t0 : 0);
+      const fmtSw = (ms) =>
+        `${two((ms / 60000) | 0)}:${two(((ms / 1000) | 0) % 60)}.${two(
+          ((ms / 10) | 0) % 100
+        )}`;
+      const fmtLeft = (ms) =>
+        `${two((Math.max(0, ms) / 60000) | 0)}:${two(
+          Math.ceil(Math.max(0, ms) / 1000) % 60
+        )}`;
+      let SNZ = 0,
+        lastMin = "";
+      const ring = (title, sub) => {
+        navigator.vibrate?.([300, 150, 300]);
+        ask(
+          `<h2>${esc(title)}<span>${esc(
+            sub
+          )}</span></h2><div class="nb"><button data-q="snooze">snooze 5 min</button><button data-q="off">dismiss</button></div>`,
+          (q) => {
+            if (q === "snooze") SNZ = Date.now() + 5 * 60000;
+          }
+        );
+      };
+      APPS.clock = {
+        v0: "clock",
+        head: (s) =>
+          s.v === "clock"
+            ? [
+                tf(new Date()),
+                new Date().toLocaleDateString("en", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                }),
+              ]
+            : s.v === "alarm" || s.v === "aadd"
+            ? ["Alarms", DATA.alarms.filter((a) => a[2]).length + " on"]
+            : s.v === "sw"
+            ? ["Stopwatch", CLK.sw.laps.length + " laps"]
+            : ["Timer", CLK.tm.end ? "running" : "set a time"],
+        up: (s) => (s.v === "aadd" ? "alarm" : null),
+        view: (s) => {
+          const t = tabs(s.v === "aadd" ? "alarm" : s.v, [
+            ["clock", "clock"],
+            ["alarm", "alarm"],
+            ["sw", "stopwatch"],
+            ["tm", "timer"],
+          ]);
+          if (s.v === "clock")
+            return (
+              t +
+              [
+                ["Bangalore", "Asia/Kolkata"],
+                ["London", "Europe/London"],
+                ["New York", "America/New_York"],
+                ["Tokyo", "Asia/Tokyo"],
+              ]
+                .map(
+                  ([c, z]) =>
+                    `<div class="u-sw"><span>${c}</span><b class="u-zone" data-z="${z}"></b></div>`
+                )
+                .join("")
+            );
+          if (s.v === "alarm")
+            return (
+              t +
+              (DATA.alarms.length
+                ? DATA.alarms
+                    .map(
+                      (a, i) =>
+                        `<div class="u-sw"><span><b style="font-size:28px">${two(
+                          a[0]
+                        )}:${two(
+                          a[1]
+                        )}</b></span><span class="sg2"><button data-do="aon:${i}" aria-pressed="${
+                          a[2]
+                        }">on</button><button data-do="aoff:${i}" aria-pressed="${!a[2]}">off</button></span><button class="u-bt sm" data-do="adel:${i}" aria-label="delete alarm">delete</button></div>`
+                    )
+                    .join("")
+                : `<p class="u-e">no alarms</p>`) +
+              `<div class="u-bar">${btn("anew", "add alarm", "pr")}</div>`
+            );
+          if (s.v === "aadd")
+            return (
+              t +
+              `<input class="u-f" type="time" name="t" value="07:00" aria-label="alarm time"><div class="u-bar">${btn(
+                "asave",
+                "save",
+                "pr"
+              )}</div>`
+            );
+          if (s.v === "sw")
+            return (
+              t +
+              `<div class="u-big">${fmtSw(
+                swMs()
+              )}</div><div class="u-bar" style="margin-top:0">${btn(
+                "sws",
+                CLK.sw.run ? "stop" : "start",
+                "pr"
+              )}${btn("swl", "lap")}${btn("swr", "reset")}</div>` +
+              CLK.sw.laps
+                .map(
+                  (l, i) =>
+                    `<div class="u-sw"><span>lap ${
+                      CLK.sw.laps.length - i
+                    }</span><b>${fmtSw(l)}</b></div>`
+                )
+                .join("")
+            );
+          return (
+            t +
+            (CLK.tm.end
+              ? `<div class="u-big">${fmtLeft(
+                  CLK.tm.end - Date.now()
+                )}</div><div class="u-bar" style="margin-top:0">${btn(
+                  "tmc",
+                  "cancel"
+                )}</div>`
+              : `<div class="u-big">${
+                  CLK.tm.min
+                } min</div><div class="u-bar" style="margin-top:0">${btn(
+                  "tm-",
+                  "−"
+                )}${btn("tm+", "+")}</div><div class="u-bar">${btn(
+                  "tms",
+                  "start",
+                  "pr"
+                )}</div>`)
+          );
+        },
+        tick: (s, r) => {
+          if (s.v === "clock") {
+            const h = r.querySelector("h2");
+            if (h.firstChild.textContent !== tf(new Date()))
+              h.firstChild.textContent = tf(new Date());
+            r.querySelectorAll(".u-zone").forEach(
+              (z) =>
+                (z.textContent = new Date().toLocaleTimeString("en", {
+                  timeZone: z.dataset.z,
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }))
+            );
+          } else if (s.v === "sw")
+            r.querySelector(".u-big").textContent = fmtSw(swMs());
+          else if (s.v === "tm" && CLK.tm.end)
+            r.querySelector(".u-big").textContent = fmtLeft(
+              CLK.tm.end - Date.now()
+            );
+        },
+        after: (s, r) => APPS.clock.tick(s, r),
+        on: (c, x, s) => {
+          if (c === "tab") s.v = x;
+          else if (c === "aon" || c === "aoff")
+            DATA.alarms[+x][2] = c === "aon";
+          else if (c === "adel") DATA.alarms.splice(+x, 1);
+          else if (c === "anew") s.v = "aadd";
+          else if (c === "asave") {
+            const [h, m] = (val("t") || "07:00").split(":").map(Number);
+            DATA.alarms.push([h, m, true]);
+            DATA.alarms.sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1]));
+            s.v = "alarm";
+          } else if (c === "sws") {
+            const w = CLK.sw;
+            if (w.run) w.acc += Date.now() - w.t0;
+            else w.t0 = Date.now();
+            w.run = !w.run;
+          } else if (c === "swl") {
+            if (CLK.sw.run) CLK.sw.laps.unshift(swMs());
+          } else if (c === "swr")
+            Object.assign(CLK.sw, { t0: 0, acc: 0, run: false, laps: [] });
+          else if (c === "tm+") CLK.tm.min = Math.min(99, CLK.tm.min + 1);
+          else if (c === "tm-") CLK.tm.min = Math.max(1, CLK.tm.min - 1);
+          else if (c === "tms") CLK.tm.end = Date.now() + CLK.tm.min * 60000;
+          else if (c === "tmc") CLK.tm.end = 0;
+        },
+      };
+
+      // ---------- calculator ----------
+      const calc = (q) => {
+        const t = q.replace(/÷/g, "/").replace(/×/g, "*").replace(/−/g, "-");
+        if (!/^[\d\s.+*\/()-]+$/.test(t) || !/\d\s*[-+*\/]\s*\(?\d/.test(t))
+          return "";
+        try {
+          const v = Function(`"use strict";return(${t})`)();
+          return Number.isFinite(v) ? String(+v.toFixed(8)) : "";
+        } catch {
+          return "";
+        }
+      };
+      APPS.calculator = {
+        v0: "k",
+        init: (s) => ((s.e = ""), (s.r = "")),
+        head: (s) => [
+          s.r !== "" ? "= " + s.r : "Calculator",
+          s.e || "tap the keys",
+        ],
+        view: () =>
+          `<div class="u-k c4">${[
+            "C",
+            "(",
+            ")",
+            "÷",
+            "7",
+            "8",
+            "9",
+            "×",
+            "4",
+            "5",
+            "6",
+            "−",
+            "1",
+            "2",
+            "3",
+            "+",
+            "0",
+            ".",
+            "⌫",
+            "=",
+          ]
+            .map(
+              (k) =>
+                `<button class="a ${
+                  /[÷×−+=]/.test(k) ? "op" : ""
+                }" data-do="k:${k}" aria-label="${k}">${k}</button>`
+            )
+            .join("")}</div>`,
+        on: (c, k, s) => {
+          if (k === "C") (s.e = ""), (s.r = "");
+          else if (k === "⌫") s.e = s.e.slice(0, -1);
+          else if (k === "=") {
+            if (s.r !== "") (s.e = s.r), (s.r = "");
+            return;
+          } else if (s.e.length < 40) s.e += k;
+          s.r = calc(s.e);
+        },
+      };
+
+      // ---------- notes ----------
+      APPS.notes = {
+        v0: "list",
+        head: (s) =>
+          s.v === "list"
+            ? [
+                "Notes",
+                DATA.notes.length +
+                  (DATA.notes.length === 1 ? " note" : " notes"),
+              ]
+            : ["Note", "saved as you type"],
+        up: (s) => (s.v === "edit" ? "list" : null),
+        view: (s) => {
+          if (s.v === "edit") {
+            const n = DATA.notes.find((x) => x.id === s.id);
+            return `<textarea class="u-f tall" name="b" aria-label="note" placeholder="write here" maxlength="2000" inputmode="none">${esc(
+              n ? n.b : ""
+            )}</textarea>`;
+          }
+          return (
+            (DATA.notes.length
+              ? `<div class="u-l">${DATA.notes
+                  .map((n) =>
+                    row(
+                      "open:" + n.id,
+                      ic("notes"),
+                      n.t,
+                      ago(n.ts),
+                      `<button class="u-bt sm" data-do="del:${
+                        n.id
+                      }" aria-label="delete ${esc(n.t)}">delete</button>`
+                    )
+                  )
+                  .join("")}</div>`
+              : `<p class="u-e">nothing written yet</p>`) +
+            `<div class="u-bar">${btn("new", "new note", "pr")}</div>`
+          );
+        },
+        after: (s, r) =>
+          s.v === "edit" &&
+          r.querySelector("textarea").focus({ preventScroll: true }),
+        input: (el, s) => {
+          const n = DATA.notes.find((x) => x.id === s.id);
+          if (!n || el.name !== "b") return;
+          n.b = el.value;
+          n.t = el.value.split("\n")[0].trim().slice(0, 40) || "untitled";
+          n.ts = Date.now();
+        },
+        back: (s) => {
+          const n = DATA.notes.find((x) => x.id === s.id);
+          if (n && !n.b.trim()) DATA.notes.splice(DATA.notes.indexOf(n), 1);
+        },
+        on: (c, x, s) => {
+          if (c === "new") {
+            const n = { id: uid(), t: "untitled", b: "", ts: Date.now() };
+            DATA.notes.unshift(n);
+            (s.v = "edit"), (s.id = n.id);
+          } else if (c === "open") (s.v = "edit"), (s.id = x);
+          else if (c === "del")
+            DATA.notes = DATA.notes.filter((n) => n.id !== x);
+        },
+      };
+
+      // ---------- calendar ----------
+      APPS.calendar = {
+        v0: "month",
+        init: (s) => {
+          const d = new Date();
+          Object.assign(s, { y: d.getFullYear(), m: d.getMonth(), d: dkey(d) });
+        },
+        head: (s) =>
+          s.v === "add"
+            ? ["New event", s.d]
+            : [
+                new Date(s.y, s.m, 1).toLocaleDateString("en", {
+                  month: "long",
+                }),
+                String(s.y),
+              ],
+        up: (s) => (s.v === "add" ? "month" : null),
+        view: (s) => {
+          if (s.v === "add")
+            return (
+              fld("n", "what", "", 40) +
+              `<input class="u-f" type="time" name="t" value="${tf(
+                new Date()
+              )}" aria-label="time">` +
+              `<div class="u-bar">${btn("save", "save", "pr")}</div>`
+            );
+          const f = (new Date(s.y, s.m, 1).getDay() + 6) % 7,
+            n = new Date(s.y, s.m + 1, 0).getDate(),
+            td = dkey(new Date());
+          let g =
+            ["m", "t", "w", "t", "f", "s", "s"]
+              .map((x) => `<span>${x}</span>`)
+              .join("") +
+            `<button class="gap" tabindex="-1"></button>`.repeat(f);
+          for (let i = 1; i <= n; i++) {
+            const k = s.y + "-" + two(s.m + 1) + "-" + two(i);
+            g += `<button class="${
+              DATA.events.some((e) => e.d === k) ? "ev" : ""
+            } ${k === td ? "td" : ""}" data-do="day:${k}" aria-pressed="${
+              k === s.d
+            }" aria-label="${k}">${i}</button>`;
+          }
+          const ev = DATA.events
+            .filter((e) => e.d === s.d)
+            .sort((a, b) => a.t.localeCompare(b.t));
+          return (
+            `<div class="u-bar" style="margin:0">${btn("mp", "‹")}${btn(
+              "mn",
+              "›"
+            )}</div><div class="u-cal">${g}</div>` +
+            (ev.length
+              ? `<div class="u-l">${ev
+                  .map((e) =>
+                    row(
+                      "none",
+                      ic("schedule"),
+                      e.n,
+                      e.t,
+                      `<button class="u-bt sm" data-do="del:${
+                        e.id
+                      }" aria-label="delete ${esc(e.n)}">delete</button>`
+                    )
+                  )
+                  .join("")}</div>`
+              : `<p class="u-e">nothing on ${esc(s.d)}</p>`) +
+            `<div class="u-bar">${btn("add", "add event", "pr")}</div>`
+          );
+        },
+        on: (c, x, s) => {
+          if (c === "day") s.d = x;
+          else if (c === "mp" || c === "mn") {
+            const d = new Date(s.y, s.m + (c === "mn" ? 1 : -1), 1);
+            (s.y = d.getFullYear()), (s.m = d.getMonth());
+          } else if (c === "add") s.v = "add";
+          else if (c === "save") {
+            const n = val("n");
+            if (!n) return toast("name the event"), false;
+            DATA.events.push({ id: uid(), d: s.d, t: val("t") || "09:00", n });
+            s.v = "month";
+          } else if (c === "del")
+            DATA.events = DATA.events.filter((e) => e.id !== x);
+          else return false;
+        },
+      };
+
+      // ---------- contacts ----------
+      const callTo = (n) => app("call " + n);
+      APPS.contacts = {
+        v0: "list",
+        head: (s) =>
+          s.v === "list"
+            ? ["Contacts", DATA.contacts.length + " people"]
+            : s.v === "add"
+            ? ["New contact", "name and number"]
+            : [
+                s.who,
+                (DATA.contacts.find((c) => c[0] === s.who) || [])[1] || "",
+              ],
+        up: (s) => (s.v === "list" ? null : "list"),
+        view: (s) => {
+          if (s.v === "add")
+            return (
+              fld("n", "name", "", 20) +
+              fld("t", "number", "", 20) +
+              `<div class="u-bar">${btn("save", "save", "pr")}</div>`
+            );
+          if (s.v === "one")
+            return `<div class="big">${av(
+              s.who
+            )}</div><div class="u-bar" style="margin-top:0">${btn(
+              "call",
+              "call",
+              "pr"
+            )}${btn("msg", "message")}</div><div class="u-bar">${btn(
+              "rm",
+              "delete contact"
+            )}</div>`;
+          return `<div class="u-l">${[...DATA.contacts]
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map((c) => row("one:" + c[0], av(c[0]), c[0], c[1]))
+            .join("")}</div><div class="u-bar">${btn(
+            "add",
+            "add contact",
+            "pr"
+          )}</div>`;
+        },
+        on: (c, x, s) => {
+          if (c === "one") (s.v = "one"), (s.who = x);
+          else if (c === "add") s.v = "add";
+          else if (c === "call") return callTo(s.who), false;
+          else if (c === "msg")
+            return exitApp(), mountApp("messages", s.who), false;
+          else if (c === "rm") {
+            DATA.contacts = DATA.contacts.filter((k) => k[0] !== s.who);
+            syncPeople();
+            s.v = "list";
+          } else if (c === "save") {
+            const n = val("n").toLowerCase(),
+              t = val("t");
+            if (!/^[a-z0-9 .-]{1,20}$/.test(n))
+              return toast("letters and numbers, up to 20"), false;
+            if (!/^[0-9 +*#-]{1,20}$/.test(t))
+              return toast("a number, please"), false;
+            if (DATA.contacts.some((k) => k[0] === n))
+              return toast("already saved"), false;
+            DATA.contacts.push([n, t]);
+            syncPeople();
+            s.v = "list";
+          }
+        },
+      };
+
+      // ---------- phone ----------
+      APPS.phone = {
+        v0: "pad",
+        init: (s, arg) => ((s.n = ""), arg === "recents" && (s.v = "rec")),
+        head: (s) => {
+          const c = DATA.contacts.find(
+            (k) => k[1].replace(/\s/g, "") === s.n.replace(/\s/g, "")
+          );
+          return s.v === "pad"
+            ? [
+                s.n || "Phone",
+                s.n ? (c ? c[0] : "calling a number") : "dial a number",
+              ]
+            : ["Recents", DATA.recents.length + " calls"];
+        },
+        view: (s) => {
+          const t = tabs(s.v, [
+            ["pad", "keypad"],
+            ["rec", "recents"],
+          ]);
+          if (s.v === "rec")
+            return (
+              t +
+              (DATA.recents.length
+                ? `<div class="u-l">${DATA.recents
+                    .map((r, i) =>
+                      row("redial:" + i, ic("call"), r[0], ago(r[1]) + " ago")
+                    )
+                    .join("")}</div>`
+                : `<p class="u-e">no calls yet</p>`)
+            );
+          return (
+            t +
+            `<div class="u-k c3">${[..."123456789*0#"]
+              .map(
+                (k) =>
+                  `<button class="a" data-do="key:${k}" aria-label="${k}">${k}</button>`
+              )
+              .join(
+                ""
+              )}<span></span><button class="a op" data-do="dial" aria-label="call"><span class="ic">call</span></button><button class="a" data-do="del" aria-label="delete">⌫</button></div>`
+          );
+        },
+        on: (c, x, s) => {
+          if (c === "tab") s.v = x;
+          else if (c === "key") s.n = (s.n + x).slice(0, 15);
+          else if (c === "del") s.n = s.n.slice(0, -1);
+          else if (c === "redial") return callTo(DATA.recents[+x][0]), false;
+          else if (c === "dial") {
+            if (!s.n) return false;
+            const k = DATA.contacts.find(
+              (q) => q[1].replace(/\s/g, "") === s.n.replace(/\s/g, "")
+            );
+            return callTo(k ? k[0] : s.n), false;
+          }
+        },
+      };
+
+      // ---------- chat apps: one engine for whatsapp, messages, telegram and slack ----------
+      const THREADS = {
+        whatsapp: ["maya", "mom", "arjun"],
+        messages: ["mom", "arjun", "bank"],
+        telegram: ["arjun", "news desk"],
+        slack: ["#general", "#random", "maya"],
+      };
+      const SEED = {
+        "whatsapp/mom": ["call me when you are free"],
+        "whatsapp/arjun": ["did you see the match"],
+        "messages/mom": ["dinner on sunday?"],
+        "messages/bank": ["your code is 4821"],
+        "telegram/news desk": ["good morning. three stories today"],
+        "slack/#general": ["standup at 10"],
+        "slack/#random": ["lunch?"],
+      };
+      const REPLY = [
+        "ok",
+        "sounds good",
+        "haha",
+        "let me check",
+        "on my way",
+        "call you later",
+        "not sure yet",
+        "yes",
+        "see you then",
+        "give me five minutes",
+      ];
+      const LOGS = {},
+        UNR = {};
+      const logOf = (a, n) =>
+        a === "whatsapp" && n === "maya"
+          ? LOG
+          : (LOGS[a + "/" + n] ||= (SEED[a + "/" + n] || []).map((t) => ({
+              t,
+              me: false,
+            })));
+      const unreadOf = (a, n) =>
+        a === "whatsapp" && n === "maya" ? unread : UNR[a + "/" + n] || 0;
+      const readThread = (a, n) => {
+        UNR[a + "/" + n] = 0;
+        if (a === "whatsapp" && n === "maya" && unread) {
+          unread = 0;
+          autoface();
+          draw();
+        }
+      };
+      const bub = (m) => {
+        const q = document.createElement("p");
+        q.textContent = m.t;
+        if (m.me) q.className = "me";
+        return q;
+      };
+      const inThread = (a, n) =>
+        CUR && CUR.k === a && CUR.s.v === "thread" && CUR.s.who === n;
+      const chat = (a) => ({
+        v0: "list",
+        init: (s, arg) => {
+          if (arg && !THREADS[a].includes(arg) && a === "messages")
+            THREADS[a].push(arg);
+          if (arg && THREADS[a].includes(arg))
+            (s.v = "thread"), (s.who = arg), readThread(a, arg);
+        },
+        head: (s) =>
+          s.v === "list"
+            ? [nm(a), THREADS[a].length + " chats"]
+            : [s.who, nm(a)],
+        up: (s) => (s.v === "thread" ? "list" : null),
+        view: (s) =>
+          s.v === "list"
+            ? `<div class="u-l">${THREADS[a]
+                .map((n) => {
+                  const l = logOf(a, n),
+                    u = unreadOf(a, n);
+                  return row(
+                    "open:" + n,
+                    av(n),
+                    n,
+                    l.length ? l[l.length - 1].t : "say hello",
+                    u ? `<i class="dotn" aria-label="${u} unread"></i>` : "",
+                    u ? "un" : ""
+                  );
+                })
+                .join("")}</div>`
+            : `<div class="th" aria-live="polite"></div><label class="rp"><input name="msg" aria-label="message ${esc(
+                s.who
+              )}" placeholder="message" maxlength="200" autocomplete="off" inputmode="none"><button data-do="send" aria-label="send"><span class="ic">arrow_upward</span></button></label>`,
+        after: (s, r) => {
+          if (s.v !== "thread") return;
+          const th = r.querySelector(".th");
+          th.replaceChildren(...logOf(a, s.who).map(bub));
+          th.scrollTop = th.scrollHeight;
+        },
+        enter: (el, s) => chatSend(a, s, el),
+        on: (c, x, s, b) => {
+          if (c === "open")
+            return (s.v = "thread"), (s.who = x), readThread(a, x);
+          if (c === "send")
+            return chatSend(a, s, ap.querySelector("[name=msg]")), false;
+          return false;
+        },
+      });
+      const chatSend = (a, s, i) => {
+        const t = i.value.trim();
+        if (!t) return i.focus(), false;
+        const who = s.who,
+          th = ap.querySelector(".th"),
+          m = { t, me: true };
+        logOf(a, who).push(m);
+        th.append(bub(m));
+        th.scrollTop = th.scrollHeight;
+        i.value = "";
+        setTimeout(() => {
+          const r = { t: REPLY[(Math.random() * REPLY.length) | 0], me: false };
+          logOf(a, who).push(r);
+          if (inThread(a, who)) {
+            const q = ap.querySelector(".th");
+            q.append(bub(r));
+            q.scrollTop = q.scrollHeight;
+          } else if (a === "whatsapp" && who === "maya") {
+            unread = Math.min(unread + 1, 8);
+            autoface();
+            draw();
+          } else UNR[a + "/" + who] = (UNR[a + "/" + who] || 0) + 1;
+        }, 1100 + ((Math.random() * 900) | 0));
+        return false;
+      };
+      for (const a of Object.keys(THREADS)) APPS[a] = chat(a);
+
+      // ---------- camera and photos ----------
+      let STREAM = null;
+      const dotCard = (cv, t) => {
+        const c = cv.getContext("2d"),
+          w = cv.width,
+          h = cv.height;
+        c.fillStyle = "#0d0d0d";
+        c.fillRect(0, 0, w, h);
+        const ph = (t / 400) % 6;
+        for (let y = 6; y < h; y += 12)
+          for (let x = 6; x < w; x += 12) {
+            const d = Math.hypot(x - w / 2, y - h / 2) / 60 - ph;
+            c.fillStyle = Math.abs(d % 3) < 0.5 ? "#eeece7" : "#2b2b29";
+            c.beginPath();
+            c.arc(x, y, Math.abs(d % 3) < 0.5 ? 3.4 : 2, 0, 7);
+            c.fill();
+          }
+      };
+      const sample = (i) => {
+        const h = [18, 200, 120, 300, 60, 250][i % 6],
+          d = Array.from(
+            { length: 48 },
+            (_, k) =>
+              `<circle cx="${(k % 8) * 19 + 11}" cy="${
+                ((k / 8) | 0) * 19 + 40
+              }" r="${2 + ((k * (i + 3)) % 5)}" fill="hsl(${h} 30% 70%)"/>`
+          ).join("");
+        return (
+          "data:image/svg+xml," +
+          encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200"><rect width="160" height="200" fill="hsl(${h} 25% 20%)"/>${d}</svg>`
+          )
+        );
+      };
+      const stopCam = () => {
+        STREAM?.getTracks().forEach((t) => t.stop());
+        STREAM = null;
+      };
+      APPS.camera = {
+        v0: "vf",
+        init: (s) => (s.v = DATA.set.cam ? "vf" : "ask"),
+        head: (s) => [
+          "Camera",
+          s.v === "ask"
+            ? "needs permission"
+            : s.v === "no"
+            ? "camera is off"
+            : "viewfinder",
+        ],
+        exit: () => stopCam(),
+        view: (s) => {
+          if (s.v === "ask")
+            return `<div class="big">${ic(
+              "camera"
+            )}</div><p>Allow dotflo to use the camera?</p><div class="nb"><button data-do="cam:yes">while using the app</button><button data-do="cam:no">don't allow</button></div>`;
+          if (s.v === "no")
+            return `<div class="big">${ic(
+              "camera"
+            )}</div><p>the camera is off for dotflo</p><div class="nb"><button data-do="cam:ask">ask again</button></div>`;
+          const last = DATA.photos[0];
+          return `<div class="vf"><canvas width="180" height="240"></canvas><video playsinline muted hidden></video><i class="fl"></i></div><div class="cb"><button class="a" data-do="gal" aria-label="photos">${
+            last ? `<img src="${last}" alt="">` : ic("photos")
+          }</button><button class="sh" data-do="shot" aria-label="take photo"></button><span style="width:54px"></span></div>`;
+        },
+        after: (s, r) => {
+          if (s.v !== "vf") return;
+          const v = r.querySelector("video"),
+            cv = r.querySelector("canvas");
+          dotCard(cv, Date.now());
+          const use = (st) => {
+            v.srcObject = st;
+            v.hidden = false;
+            cv.hidden = true;
+            v.play().catch(() => {});
+          };
+          if (STREAM) return use(STREAM);
+          navigator.mediaDevices
+            ?.getUserMedia?.({ video: { facingMode: "environment" } })
+            .then(
+              (st) => {
+                STREAM = st;
+                if (CUR && CUR.k === "camera") use(st);
+                else stopCam();
+              },
+              () => {}
+            );
+        },
+        tick: (s, r) => {
+          const cv = r.querySelector("canvas");
+          if (s.v === "vf" && cv && !cv.hidden) dotCard(cv, Date.now());
+        },
+        on: (c, x, s) => {
+          if (c === "cam") {
+            if (x === "yes") (DATA.set.cam = true), (s.v = "vf");
+            else s.v = x === "no" ? "no" : "ask";
+          } else if (c === "gal") return exitApp(), mountApp("photos"), false;
+          else if (c === "shot") {
+            const o = document.createElement("canvas"),
+              v = ap.querySelector("video");
+            o.width = 150;
+            o.height = 200;
+            if (!v.hidden && v.videoWidth)
+              o.getContext("2d").drawImage(v, 0, 0, 150, 200);
+            else dotCard(o, Date.now());
+            DATA.photos.unshift(o.toDataURL("image/jpeg", 0.6));
+            DATA.photos.length = Math.min(DATA.photos.length, 12);
+            const f = ap.querySelector(".fl");
+            f.classList.remove("on");
+            void f.offsetWidth;
+            f.classList.add("on");
+            const t = ap.querySelector("[data-do=gal]");
+            t.innerHTML = `<img src="${DATA.photos[0]}" alt="">`;
+            return false;
+          }
+        },
+      };
+      const allPhotos = () => [
+        ...DATA.photos.map((src) => ({ src, own: 1 })),
+        ...[0, 1, 2, 3, 4, 5].map((i) => ({ src: sample(i), own: 0 })),
+      ];
+      APPS.photos = {
+        v0: "grid",
+        head: (s) =>
+          s.v === "grid"
+            ? ["Photos", allPhotos().length + " items"]
+            : ["Photo", s.n + 1 + " of " + allPhotos().length],
+        up: (s) => (s.v === "one" ? "grid" : null),
+        view: (s) => {
+          const l = allPhotos();
+          if (s.v === "one")
+            return `<img class="u-view" src="${l[s.n].src}" alt="photo ${
+              s.n + 1
+            }"><div class="u-bar">${btn("pv", "‹")}${btn("nx", "›")}${
+              l[s.n].own ? btn("del", "delete") : btn("sh", "share")
+            }</div>`;
+          return `<div class="u-g">${l
+            .map(
+              (q, i) =>
+                `<button data-do="one:${i}" aria-label="photo ${
+                  i + 1
+                }"><img src="${q.src}" alt=""></button>`
+            )
+            .join("")}</div>`;
+        },
+        on: (c, x, s) => {
+          const n = allPhotos().length;
+          if (c === "one") (s.v = "one"), (s.n = +x);
+          else if (c === "pv") s.n = (s.n + n - 1) % n;
+          else if (c === "nx") s.n = (s.n + 1) % n;
+          else if (c === "sh")
+            return toast("nothing to share with here"), false;
+          else if (c === "del") {
+            DATA.photos.splice(s.n, 1);
+            s.v = "grid";
+          }
+        },
+      };
+
+      // ---------- files, and the cloud drive ----------
+      const FS = {
+        Documents: {
+          "readme.txt":
+            "dotflo\n\na launcher for the phone you wish you had in 1984.",
+          "todo.txt": "read 20 pages\nwater the plants\nfix the bike",
+          "budget.csv": "item,amount\nrent,900\nfood,300",
+        },
+        Downloads: {},
+        Music: {
+          "self control.mp3": "[audio, 4:09]",
+          "night drive.mp3": "[audio, 3:32]",
+        },
+        Pictures: "@photos",
+      };
+      const CLOUD = {
+        backup: "@photos",
+        work: { "plan.txt": "q1: ship the launcher\nq2: second home style" },
+        shared: { "trip.txt": "train at 7. bring the charger." },
+      };
+      const files = (root, title) => ({
+        v0: "dir",
+        init: (s) => (s.p = []),
+        head: (s) =>
+          s.v === "file"
+            ? [s.f, "text file"]
+            : [
+                s.p.length ? s.p[s.p.length - 1] : title,
+                s.p.length ? s.p.join(" / ") : "storage",
+              ],
+        up: (s) => (s.v === "file" ? "dir" : s.p.length ? "dir" : null),
+        back: (s) => s.v === "dir" && s.p.pop(),
+        view: (s) => {
+          let d = root;
+          for (const k of s.p) d = d[k];
+          if (s.v === "file")
+            return `<pre class="u-term" style="flex:1;white-space:pre-wrap">${esc(
+              d[s.f]
+            )}</pre><div class="u-bar">${btn("rmf", "delete file")}</div>`;
+          const ks = Object.keys(d);
+          return ks.length
+            ? `<div class="u-l">${ks
+                .map((k) =>
+                  row(
+                    "go:" + k,
+                    ic(
+                      typeof d[k] === "string" && d[k] !== "@photos"
+                        ? "files"
+                        : "files"
+                    ),
+                    k,
+                    d[k] === "@photos"
+                      ? "photos"
+                      : typeof d[k] === "object"
+                      ? Object.keys(d[k]).length + " items"
+                      : d[k].length + " bytes"
+                  )
+                )
+                .join("")}</div>`
+            : `<p class="u-e">empty</p>`;
+        },
+        on: (c, x, s) => {
+          let d = root;
+          for (const k of s.p) d = d[k];
+          if (c === "go") {
+            if (d[x] === "@photos") return exitApp(), mountApp("photos"), false;
+            if (typeof d[x] === "object") s.p.push(x);
+            else (s.v = "file"), (s.f = x);
+          } else if (c === "rmf") {
+            delete d[s.f];
+            s.v = "dir";
+          }
+        },
+      });
+      APPS.files = files(FS, "Files");
+      APPS.drive = files(CLOUD, "Drive");
+
+      // ---------- settings ----------
+      const sw = (k, t, sub) =>
+        `<div class="u-sw"><span>${t}<small>${sub}</small></span><span class="sg2"><button data-do="t:${k}:1" aria-pressed="${
+          DATA.set[k]
+        }">on</button><button data-do="t:${k}:0" aria-pressed="${!DATA.set[
+          k
+        ]}">off</button></span></div>`;
+      const instRows = () =>
+        [...INST]
+          .filter((k) => !SYS.has(k))
+          .sort()
+          .map((k) =>
+            row(
+              "info:" + k,
+              ic(k),
+              nm(k),
+              "installed",
+              `<button class="u-bt sm" data-do="rm:${k}" aria-label="uninstall ${esc(
+                nm(k)
+              )}">uninstall</button>`
+            )
+          )
+          .join("");
+      APPS.settings = {
+        v0: "main",
+        head: (s) =>
+          s.v === "apps"
+            ? ["Apps", INST.size - SYS.size + " you installed"]
+            : ["Settings", "this phone"],
+        up: (s) => (s.v === "apps" ? "main" : null),
+        view: (s) =>
+          s.v === "apps"
+            ? `<div class="u-l">${
+                instRows() || `<p class="u-e">no apps of your own</p>`
+              }</div>`
+            : sw(
+                "wifi",
+                "wifi",
+                DATA.set.wifi && !DATA.set.air ? "connected" : "off"
+              ) +
+              sw(
+                "bt",
+                "bluetooth",
+                DATA.set.bt ? "on, nothing paired" : "off"
+              ) +
+              sw("air", "airplane mode", "radios off") +
+              sw("dnd", "do not disturb", "hides new messages") +
+              `<div class="u-sw"><span>brightness<small>${DATA.set.bri}%</small></span></div><input class="u-rng" type="range" min="30" max="100" value="${DATA.set.bri}" name="bri" aria-label="brightness">` +
+              `<div class="u-l">${row(
+                "apps",
+                ic("apps"),
+                "apps",
+                INST.size - SYS.size + " you installed"
+              )}${row(
+                "launcher",
+                ic("settings"),
+                "dotflo",
+                "theme, accent, display"
+              )}${row(
+                "first",
+                ic("refresh"),
+                "first run",
+                "forget everything and start again"
+              )}</div><p class="u-e">battery 87% · storage 41 of 128 gb</p>`,
+        input: (el) => {
+          if (el.name !== "bri") return;
+          DATA.set.bri = +el.value;
+          skin();
+          const sm = ap.querySelector(".u-sw small");
+          if (sm) sm.textContent = el.value + "%";
+        },
+        on: (c, x, s) => {
+          if (c === "t") {
+            const [k, v] = x.split(":");
+            DATA.set[k] = v === "1";
+            if (k === "air" && v === "1")
+              (DATA.set.wifi = false), (DATA.set.bt = false);
+            if (k === "wifi" && v === "1") DATA.set.air = false;
+            autoface();
+            draw();
+          } else if (c === "apps") s.v = "apps";
+          else if (c === "info") return exitApp(), app("info", x), false;
+          else if (c === "rm") return uninstall(x), false;
+          else if (c === "launcher") return settings(), (skip = false), false;
+          else if (c === "first")
+            return document.querySelector(".fr").click(), false;
+        },
+      };
+
+      // ---------- mail ----------
+      const MAILS = [
+        {
+          id: "m1",
+          f: "maya",
+          s: "7 pm?",
+          b: "are we still on for tomorrow? tell me what time works.",
+        },
+        {
+          id: "m2",
+          f: "store",
+          s: "welcome",
+          b: "thanks for setting up your phone. find new apps in the store.",
+        },
+        {
+          id: "m3",
+          f: "arjun",
+          s: "match notes",
+          b: "second half was wild. i wrote down the highlights, will send tonight.",
+        },
+        {
+          id: "m4",
+          f: "billing",
+          s: "your invoice",
+          b: "your invoice for this month is ready. nothing is due.",
+        },
+        {
+          id: "m5",
+          f: "mom",
+          s: "sunday lunch",
+          b: "come early, i am making the thing you like.",
+        },
+        {
+          id: "m6",
+          f: "newsletter",
+          s: "five small things",
+          b: "1. drink water. 2. look out of a window. 3. write one line. 4. stretch. 5. sleep.",
+        },
+      ];
+      APPS.gmail = {
+        v0: "list",
+        init: (s, arg) => (
+          (s.tab = "in"),
+          arg === "compose" && ((s.v = "new"), (s.to = ""), (s.sub = ""))
+        ),
+        head: (s) => {
+          const un = MAILS.filter(
+            (m) => !DATA.gone.includes(m.id) && !DATA.read.includes(m.id)
+          ).length;
+          return s.v === "list"
+            ? [
+                "Mail",
+                s.tab === "in" ? un + " unread" : DATA.sent.length + " sent",
+              ]
+            : s.v === "new"
+            ? ["New mail", "write"]
+            : s.v === "sent"
+            ? ["To " + s.m.to, s.m.s]
+            : [s.m.f, s.m.s];
+        },
+        up: (s) => (s.v === "list" ? null : "list"),
+        view: (s) => {
+          if (s.v === "new")
+            return (
+              fld("to", "to", s.to, 30) +
+              fld("sub", "subject", s.sub, 40) +
+              `<textarea class="u-f tall" name="b" aria-label="message" placeholder="message" maxlength="1000" inputmode="none"></textarea><div class="u-bar">${btn(
+                "send",
+                "send",
+                "pr"
+              )}${btn("drop", "discard")}</div>`
+            );
+          if (s.v === "read")
+            return `<p style="text-align:left;color:var(--ink);font-size:18px;line-height:1.5;margin:0">${esc(
+              s.m.b
+            )}</p><div class="u-bar">${btn("reply", "reply", "pr")}${btn(
+              "rm",
+              "delete"
+            )}</div>`;
+          if (s.v === "sent")
+            return `<p style="text-align:left;color:var(--ink);font-size:18px;line-height:1.5;margin:0">${esc(
+              s.m.b
+            )}</p>`;
+          const t = tabs(s.tab, [
+            ["in", "inbox"],
+            ["out", "sent"],
+          ]);
+          if (s.tab === "out")
+            return (
+              t +
+              (DATA.sent.length
+                ? `<div class="u-l">${DATA.sent
+                    .map((m, i) =>
+                      row("so:" + i, ic("mail"), "to " + m.to, m.s)
+                    )
+                    .join("")}</div>`
+                : `<p class="u-e">nothing sent</p>`) +
+              `<div class="u-bar">${btn("compose", "compose", "pr")}</div>`
+            );
+          const l = MAILS.filter((m) => !DATA.gone.includes(m.id));
+          return (
+            t +
+            (l.length
+              ? `<div class="u-l">${l
+                  .map((m) =>
+                    row(
+                      "rd:" + m.id,
+                      av(m.f),
+                      m.f,
+                      m.s,
+                      "",
+                      DATA.read.includes(m.id) ? "" : "un"
+                    )
+                  )
+                  .join("")}</div>`
+              : `<p class="u-e">inbox zero</p>`) +
+            `<div class="u-bar">${btn("compose", "compose", "pr")}</div>`
+          );
+        },
+        on: (c, x, s) => {
+          if (c === "tab") s.tab = x;
+          else if (c === "rd") {
+            s.m = MAILS.find((m) => m.id === x);
+            s.v = "read";
+            if (!DATA.read.includes(x)) DATA.read.push(x);
+          } else if (c === "so") (s.m = DATA.sent[+x]), (s.v = "sent");
+          else if (c === "compose")
+            Object.assign(s, { v: "new", to: "", sub: "" });
+          else if (c === "reply")
+            Object.assign(s, { v: "new", to: s.m.f, sub: "re: " + s.m.s });
+          else if (c === "rm") DATA.gone.push(s.m.id), (s.v = "list");
+          else if (c === "drop") s.v = "list";
+          else if (c === "send") {
+            const to = val("to");
+            if (!to) return toast("add a recipient"), false;
+            DATA.sent.unshift({
+              to,
+              s: val("sub") || "(no subject)",
+              b: ap.querySelector("[name=b]").value.slice(0, 1000),
+              ts: Date.now(),
+            });
+            DATA.sent.length = Math.min(DATA.sent.length, 30);
+            (s.v = "list"), (s.tab = "out");
+            notice("Sent", "to " + to);
+          }
+        },
+      };
+
+      // ---------- browser, with a small web of its own ----------
+      const WEB = {
+        "news.example": [
+          "News",
+          "three stories today",
+          () =>
+            `<h3>Three stories</h3>${[
+              "1:A quiet week for the harbour",
+              "2:The library stays open late",
+            ]
+              .map((x) => {
+                const [i, t] = x.split(":");
+                return `<button class="u-lk" data-do="go:news.example/${i}"><b>${t}</b><small>read</small></button>`;
+              })
+              .join("")}<p>the weather page has the forecast.</p>`,
+        ],
+        "news.example/1": [
+          "A quiet week for the harbour",
+          "news",
+          () =>
+            `<h3>A quiet week for the harbour</h3><p>boats stayed in, the market opened late, and the ferry ran on time all week. locals called it the calmest seven days since spring.</p>`,
+        ],
+        "news.example/2": [
+          "The library stays open late",
+          "news",
+          () =>
+            `<h3>The library stays open late</h3><p>from next month the central library opens until ten every night. the reading room gets new lamps.</p>`,
+        ],
+        "weather.example": [
+          "Weather",
+          "27° and clear in Bangalore",
+          () =>
+            `<h3>27° and clear</h3><p>bangalore. light wind from the west.</p>${[
+              "mon 27°",
+              "tue 26°",
+              "wed 24° rain",
+              "thu 25°",
+              "fri 28°",
+            ]
+              .map((d) => `<div class="u-lk"><b>${d}</b></div>`)
+              .join("")}`,
+        ],
+        "dotflo.example": [
+          "dotflo",
+          "a launcher for the phone you wish you had in 1984",
+          () =>
+            `<h3>dotflo</h3><p>if the smartphone had been built in 1984, what would its home screen be? two tones, one orange mark, and a field of dots.</p>`,
+        ],
+        "recipes.example": [
+          "Recipes",
+          "four things to cook with rice",
+          () =>
+            `<h3>Egg fried rice</h3><p>cold rice, two eggs, a spoon of soy, spring onion. hot pan, two minutes. eat.</p>`,
+        ],
+      };
+      const WEBHOME = Object.keys(WEB).filter((k) => !/\//.test(k));
+      const webPage = (u, s) => {
+        if (u === "start")
+          return `<h3>Search</h3><div class="u-addr">${fld(
+            "q",
+            "search or type an address",
+            "",
+            80
+          )}${btn("search", "go", "pr")}</div>${WEBHOME.map(
+            (k) =>
+              `<button class="u-lk" data-do="go:${k}"><b>${WEB[k][0]}</b><small>${k}</small></button>`
+          ).join("")}`;
+        if (!online())
+          return `<h3>No connection</h3><p>this page can't load. turn on wifi in settings and try again.</p>`;
+        if (u.startsWith("?")) {
+          const q = u.slice(1),
+            r = Object.keys(WEB).filter(
+              (k) =>
+                !k.includes("/") &&
+                (WEB[k][0] + WEB[k][1] + k).toLowerCase().includes(q)
+            );
+          return (
+            `<h3>${esc(q)}</h3>` +
+            (r.length
+              ? r
+                  .map(
+                    (k) =>
+                      `<button class="u-lk" data-do="go:${k}"><b>${WEB[k][0]}</b><small>${k} · ${WEB[k][1]}</small></button>`
+                  )
+                  .join("")
+              : `<p>nothing found. this prototype only knows a few pages.</p>`)
+          );
+        }
+        if (WEB[u]) return WEB[u][2]();
+        return `<h3>Can't reach this page</h3><p>${esc(
+          u
+        )} isn't part of this prototype's small web. try news.example, weather.example or dotflo.example.</p>`;
+      };
+      APPS.chrome = {
+        v0: "web",
+        init: (s) => ((s.h = ["start"]), (s.i = 0)),
+        head: (s) => {
+          const u = s.h[s.i];
+          return [
+            "Browser",
+            u === "start" ? "new tab" : u.startsWith("?") ? "search" : u,
+          ];
+        },
+        view: (s) => {
+          const u = s.h[s.i];
+          return `<div class="u-addr">${fld(
+            "url",
+            "address",
+            u === "start" ? "" : u.startsWith("?") ? u.slice(1) : u,
+            80
+          )}${btn("goto", "go", "pr")}</div><div class="u-pg">${webPage(
+            u,
+            s
+          )}</div><div class="u-bar">${btn("pv", "‹")}${btn("nx", "›")}${btn(
+            "rl",
+            "reload"
+          )}${btn("hm", "home")}</div>`;
+        },
+        enter: (el, s) =>
+          el.name === "q"
+            ? APPS.chrome.on("search", "", s)
+            : APPS.chrome.on("goto", "", s),
+        on: (c, x, s) => {
+          const go = (u) => {
+            u = u.trim().toLowerCase();
+            if (!u) return false;
+            s.h = s.h.slice(0, s.i + 1);
+            s.h.push(
+              u === "start" || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[\w-]*)?$/.test(u)
+                ? u
+                : "?" + u
+            );
+            s.i = s.h.length - 1;
+          };
+          if (c === "go") return go(x);
+          if (c === "goto") return go(val("url"));
+          if (c === "search") return go(val("q"));
+          if (c === "pv") s.i = Math.max(0, s.i - 1);
+          else if (c === "nx") s.i = Math.min(s.h.length - 1, s.i + 1);
+          else if (c === "hm") return go("start");
+        },
+      };
+
+      // ---------- maps: a map drawn in dots ----------
+      const MW = 27,
+        MH = 21,
+        MROW = [3, 10, 17],
+        MCOL = [4, 13, 22];
+      const PLACES = {
+        home: [4, 3],
+        gym: [13, 3],
+        work: [22, 3],
+        shop: [4, 10],
+        school: [22, 10],
+        station: [4, 17],
+        cafe: [13, 17],
+        park: [22, 17],
+      };
+      const YOU = [13, 10];
+      const route = (to) => {
+        const cells = new Set(),
+          [x0, y0] = YOU,
+          [x1, y1] = to;
+        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
+          cells.add(y0 * MW + x);
+        for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++)
+          cells.add(y * MW + x1);
+        return cells;
+      };
+      APPS.maps = {
+        v0: "list",
+        init: (s, arg) => (
+          (s.q = ""), arg && PLACES[arg] && ((s.v = "go"), (s.to = arg))
+        ),
+        head: (s) =>
+          s.v === "go"
+            ? [
+                s.to,
+                (Math.abs(PLACES[s.to][0] - YOU[0]) +
+                  Math.abs(PLACES[s.to][1] - YOU[1])) *
+                  30 +
+                  " m · " +
+                  Math.max(
+                    1,
+                    Math.round(
+                      ((Math.abs(PLACES[s.to][0] - YOU[0]) +
+                        Math.abs(PLACES[s.to][1] - YOU[1])) *
+                        30) /
+                        80
+                    )
+                  ) +
+                  " min walk",
+              ]
+            : ["Maps", "you are here"],
+        up: (s) => (s.v === "go" ? "list" : null),
+        view: (s) => {
+          const path = s.v === "go" ? route(PLACES[s.to]) : new Set(),
+            pins = Object.values(PLACES).map(([x, y]) => y * MW + x);
+          let d = "";
+          for (let j = 0; j < MH; j++)
+            for (let i = 0; i < MW; i++) {
+              const k = j * MW + i,
+                c =
+                  i === YOU[0] && j === YOU[1]
+                    ? "hot"
+                    : path.has(k) ||
+                      (s.v === "go" &&
+                        k === PLACES[s.to][1] * MW + PLACES[s.to][0])
+                    ? "on"
+                    : pins.includes(k)
+                    ? "on"
+                    : MROW.includes(j) || MCOL.includes(i)
+                    ? "mid"
+                    : "";
+              d += `<circle cx="${i * 12 + 6}" cy="${
+                j * 12 + 6
+              }" class="${c}"/>`;
+            }
+          const map = `<svg class="u-map" viewBox="0 0 324 252" role="img" aria-label="map">${d}</svg>`;
+          if (s.v === "go") {
+            const [x, y] = PLACES[s.to],
+              h = Math.abs(x - YOU[0]) * 30,
+              v = Math.abs(y - YOU[1]) * 30;
+            return (
+              map +
+              `<div class="u-l">${
+                h
+                  ? `<div class="u-sw"><span>go ${
+                      x > YOU[0] ? "east" : "west"
+                    }</span><b>${h} m</b></div>`
+                  : ""
+              }${
+                v
+                  ? `<div class="u-sw"><span>go ${
+                      y > YOU[1] ? "south" : "north"
+                    }</span><b>${v} m</b></div>`
+                  : ""
+              }<div class="u-sw"><span>arrive at ${esc(
+                s.to
+              )}</span><b>·</b></div></div>`
+            );
+          }
+          const l = Object.keys(PLACES).filter((k) => k.includes(s.q));
+          return (
+            map +
+            fld("q", "search places", s.q, 20) +
+            `<div class="u-l">${
+              l
+                .map((k) =>
+                  row(
+                    "go:" + k,
+                    ic("maps"),
+                    k,
+                    (Math.abs(PLACES[k][0] - YOU[0]) +
+                      Math.abs(PLACES[k][1] - YOU[1])) *
+                      30 +
+                      " m"
+                  )
+                )
+                .join("") || `<p class="u-e">no such place</p>`
+            }</div>`
+          );
+        },
+        input: (el, s) => {
+          if (el.name !== "q") return;
+          s.q = el.value.trim().toLowerCase();
+          const l = ap.querySelector(".u-l");
+          l.innerHTML =
+            Object.keys(PLACES)
+              .filter((k) => k.includes(s.q))
+              .map((k) =>
+                row(
+                  "go:" + k,
+                  ic("maps"),
+                  k,
+                  (Math.abs(PLACES[k][0] - YOU[0]) +
+                    Math.abs(PLACES[k][1] - YOU[1])) *
+                    30 +
+                    " m"
+                )
+              )
+              .join("") || `<p class="u-e">no such place</p>`;
+        },
+        on: (c, x, s) => c === "go" && ((s.v = "go"), (s.to = x)),
+      };
+
+      // ---------- music ----------
+      const TR = [
+        { t: "self control", a: "frank ocean", d: 249 },
+        { t: "night drive", a: "aurora lines", d: 212 },
+        { t: "paper planes", a: "the long room", d: 187 },
+        { t: "slow burn", a: "mira vale", d: 231 },
+        { t: "static", a: "low tide club", d: 198 },
+        { t: "orbit", a: "aurora lines", d: 260 },
+      ];
+      let trk = 0,
+        pos = 62;
+      const nextTrack = (n) => {
+        trk = (trk + n + TR.length) % TR.length;
+        pos = 0;
+      };
+      const mmss = (s) => `${(s / 60) | 0}:${two(s % 60)}`;
+      const capSync = () => {
+        const c = $(".cap"),
+          t = TR[trk];
+        if (c.dataset.k === trk + "") return;
+        c.dataset.k = trk;
+        c.firstChild.textContent = t.t;
+        c.querySelector("span").textContent = t.a;
+      };
+      APPS.spotify = {
+        v0: "now",
+        head: () => [TR[trk].t, play ? TR[trk].a : TR[trk].a + " · paused"],
+        view: () =>
+          `<div class="dsc"><button class="a" data-do="pp" aria-label="${
+            play ? "pause" : "play"
+          }"><span class="ic">${
+            play ? "pause" : "play_arrow"
+          }</span></button></div><div class="u-prog"><i style="width:${
+            (pos / TR[trk].d) * 100
+          }%"></i></div><div class="u-time"><span class="u-pos">${mmss(
+            pos
+          )}</span><span>${mmss(
+            TR[trk].d
+          )}</span></div><div class="u-ctl"><button class="a" data-do="pv" aria-label="previous"><span class="ic">skip_previous</span></button><button class="a" data-do="nx" aria-label="next"><span class="ic">skip_next</span></button></div><div class="u-l">${TR.map(
+            (t, i) =>
+              row(
+                "pick:" + i,
+                ic(i === trk && play ? "pause" : "play_arrow"),
+                t.t,
+                t.a,
+                "",
+                i === trk ? "un" : ""
+              )
+          ).join("")}</div>`,
+        tick: (s, r) => {
+          const i = r.querySelector(".u-prog i");
+          if (!i) return;
+          i.style.width = (pos / TR[trk].d) * 100 + "%";
+          r.querySelector(".u-pos").textContent = mmss(pos);
+          if (r.querySelector("h2").firstChild.textContent !== TR[trk].t)
+            paint();
+        },
+        on: (c, x) => {
+          if (c === "pp") play = !play;
+          else if (c === "pv") pos > 5 ? (pos = 0) : nextTrack(-1);
+          else if (c === "nx") nextTrack(1);
+          else if (c === "pick") {
+            if (+x === trk) play = !play;
+            else (trk = +x), (pos = 0), (play = true);
+          }
+          autoface();
+          draw();
+        },
+      };
+
+      // ---------- the store: install, wait, open, uninstall ----------
+      const CATALOG = {
+        instagram: "photos and posts",
+        reddit: "communities and threads",
+        linkedin: "work and people",
+        github: "code and issues",
+        slack: "team chat",
+        telegram: "chat",
+        termux: "a terminal",
+        tokn: "count tokens in text",
+        drive: "your files in the cloud",
+      };
+      const INSTALLING = {};
+      const installApp = (k) => {
+        if (INSTALLING[k] !== undefined || INST.has(k)) return;
+        INSTALLING[k] = 0;
+        const t = setInterval(() => {
+          INSTALLING[k] += 4 + ((Math.random() * 9) | 0);
+          if (INSTALLING[k] >= 100) {
+            clearInterval(t);
+            delete INSTALLING[k];
+            INST.add(k);
+            FS.Downloads[k + ".apk"] = "[package]";
+            fill();
+            notice("Installed", nm(k));
+          }
+          if (CUR && CUR.k === "store") paint();
+        }, 140);
+      };
+      const uninstall = (k) =>
+        ask(
+          `<h2>Uninstall<span>${esc(
+            nm(k)
+          )}</span></h2><div class="nb"><button data-q="no">cancel</button><button data-q="yes">uninstall</button></div>`,
+          (q) => {
+            if (q !== "yes" || SYS.has(k)) return;
+            INST.delete(k);
+            TRAY.forEach((a, i) => a === k && (TRAY[i] = null));
+            DOCK.forEach((a, i) => a === k && (DOCK[i] = null));
+            HID.delete(k);
+            home();
+            draw();
+            fill();
+            notice("Removed", nm(k));
+            if (CUR && (CUR.k === "store" || CUR.k === "settings")) paint();
+            else if (p.classList.contains("inapp") && !CUR) leave();
+          }
+        );
+      APPS.store = {
+        v0: "ex",
+        head: (s) => [
+          "Store",
+          s.v === "ex"
+            ? Object.keys(CATALOG).filter((k) => !INST.has(k)).length +
+              " to install"
+            : "installed",
+        ],
+        view: (s) => {
+          const t = tabs(s.v, [
+            ["ex", "explore"],
+            ["in", "installed"],
+          ]);
+          if (s.v === "in")
+            return (
+              t +
+              `<div class="u-l">${
+                instRows() || `<p class="u-e">nothing of your own yet</p>`
+              }</div>`
+            );
+          const l = Object.keys(CATALOG).filter(
+            (k) => !INST.has(k) || INSTALLING[k] !== undefined
+          );
+          return (
+            t +
+            (online()
+              ? ""
+              : `<p class="u-e">no connection. turn on wifi in settings</p>`) +
+            (l.length
+              ? `<div class="u-l">${l
+                  .map((k) =>
+                    row(
+                      "info:" + k,
+                      ic(k),
+                      nm(k),
+                      CATALOG[k],
+                      INSTALLING[k] !== undefined
+                        ? `<em><span class="u-pbar"><i style="width:${Math.min(
+                            100,
+                            INSTALLING[k]
+                          )}%"></i></span>${Math.min(100, INSTALLING[k])}%</em>`
+                        : `<button class="u-bt sm" data-do="get:${k}" aria-label="install ${esc(
+                            nm(k)
+                          )}">install</button>`
+                    )
+                  )
+                  .join("")}</div>`
+              : `<p class="u-e">you have everything</p>`)
+          );
+        },
+        on: (c, x, s) => {
+          if (c === "tab") s.v = x;
+          else if (c === "get") {
+            if (!online()) return toast("no connection"), false;
+            installApp(x);
+          } else if (c === "rm") return uninstall(x), false;
+          else if (c === "info")
+            return (
+              INST.has(x)
+                ? (exitApp(), app("info", x), false)
+                : toast("install it first"),
+              false
+            );
+        },
+      };
+
+      // ---------- feed apps: instagram, reddit, linkedin, youtube, github ----------
+      const LIKES = new Set(),
+        CMT = {};
+      const FEEDS = {
+        instagram: {
+          like: "favorite",
+          word: "like",
+          img: 1,
+          items: [
+            [
+              "maya",
+              "coffee on the balcony",
+              "first one of the year without a jacket.",
+            ],
+            ["arjun", "match day", "the stadium was loud. worth the queue."],
+            ["mom", "garden", "the tomatoes finally came up."],
+            ["aurora lines", "studio", "working late. new song soon."],
+            ["mira vale", "sunrise", "five a.m. and nobody around."],
+          ],
+        },
+        reddit: {
+          like: "arrow_upward",
+          word: "up",
+          items: [
+            [
+              "r/minimalism",
+              "what is the one thing you stopped carrying?",
+              "for me it was the second charger. what about you all?",
+            ],
+            [
+              "r/android",
+              "launchers that stay out of the way",
+              "looking for something calm, no ads, no feeds.",
+            ],
+            [
+              "r/cooking",
+              "rice for one, no waste",
+              "cold rice is the secret. details inside.",
+            ],
+            [
+              "r/books",
+              "short books that stayed with you",
+              "under 200 pages please.",
+            ],
+          ],
+        },
+        linkedin: {
+          like: "thumb_up",
+          word: "like",
+          items: [
+            [
+              "maya",
+              "new role",
+              "i start next month. thank you all for the support.",
+            ],
+            [
+              "arjun",
+              "what i learned shipping slowly",
+              "smaller releases, fewer surprises.",
+            ],
+            [
+              "a recruiter",
+              "we are hiring",
+              "two open roles. no cover letter needed.",
+            ],
+          ],
+        },
+        youtube: {
+          like: "thumb_up",
+          word: "like",
+          video: 1,
+          items: [
+            [
+              "the long room",
+              "an hour of rain, no talking",
+              "relax or work. 1:00:00",
+            ],
+            [
+              "low tide club",
+              "building a tiny synth",
+              "from a handful of parts. 12:40",
+            ],
+            [
+              "mira vale",
+              "walking through an old market",
+              "no commentary. 8:15",
+            ],
+            [
+              "frank's workshop",
+              "fixing a bicycle, start to finish",
+              "step by step. 21:05",
+            ],
+          ],
+        },
+        github: {
+          like: "star",
+          word: "star",
+          repo: 1,
+          items: [
+            [
+              "dotflo/launcher",
+              "a launcher for the phone you wish you had in 1984",
+              "react native. dot field, search, reply from home.",
+            ],
+            [
+              "dotflo/dots",
+              "the dot field as a tiny library",
+              "27 by 18 dots. draws anything.",
+            ],
+            [
+              "dotflo/docs",
+              "design language and decisions",
+              "plain text, read first.",
+            ],
+          ],
+        },
+      };
+      const FEEDK = (a, i) => a + ":" + i;
+      const feed = (a) => {
+        const F = FEEDS[a];
+        return {
+          v0: "list",
+          head: (s) =>
+            s.v === "list"
+              ? [nm(a), F.items.length + (F.repo ? " repos" : F.video ? " videos" : " posts")]
+              : [F.items[s.i][1], F.items[s.i][0]],
+          up: (s) => (s.v === "one" ? "list" : null),
+          view: (s) => {
+            const like = (i) =>
+              `<button data-do="like:${i}" aria-pressed="${LIKES.has(
+                FEEDK(a, i)
+              )}" aria-label="${F.word} ${i}"><span class="ic">${
+                F.like
+              }</span>${F.word}</button>`;
+            if (s.v === "one") {
+              const it = F.items[s.i],
+                c = CMT[FEEDK(a, s.i)] || [];
+              return `<div class="u-card">${
+                F.img ? `<img src="${sample(s.i + 2)}" alt="">` : ""
+              }${
+                F.video
+                  ? `<div class="u-im" style="display:grid;place-items:center"><button class="a" data-do="vp" aria-label="${
+                      s.pl ? "pause" : "play"
+                    }"><span class="ic">${
+                      s.pl ? "pause" : "play_arrow"
+                    }</span></button></div><div class="u-prog"><i style="width:${
+                      s.t || 0
+                    }%"></i></div>`
+                  : ""
+              }<p>${esc(it[2])}</p><div class="u-act">${like(
+                s.i
+              )}</div></div><b style="font-size:14px">${
+                F.repo ? "issues" : "comments"
+              } · ${c.length}</b>${c
+                .map(
+                  (x) =>
+                    `<div class="u-lk"><small>you</small><b style="font-weight:400">${esc(
+                      x
+                    )}</b></div>`
+                )
+                .join("")}<label class="rp"><input name="c" aria-label="${
+                F.repo ? "open an issue" : "comment"
+              }" placeholder="${
+                F.repo ? "open an issue" : "comment"
+              }" maxlength="120" autocomplete="off" inputmode="none"><button data-do="cm" aria-label="send"><span class="ic">arrow_upward</span></button></label>`;
+            }
+            return F.items
+              .map(
+                (it, i) =>
+                  `<div class="u-card">${
+                    F.img
+                      ? `<img src="${sample(i + 1)}" alt="">`
+                      : F.video
+                      ? `<div class="u-im"></div>`
+                      : ""
+                  }<button data-do="open:${i}" style="text-align:left"><b>${esc(
+                    it[1]
+                  )}</b><p>${esc(it[0])}</p></button><div class="u-act">${like(
+                    i
+                  )}<button data-do="open:${i}">${
+                    F.repo ? "issues" : "comments"
+                  } ${(CMT[FEEDK(a, i)] || []).length}</button></div></div>`
+              )
+              .join("");
+          },
+          tick: (s, r) => {
+            if (s.v !== "one" || !s.pl) return;
+            s.t = Math.min(100, (s.t || 0) + 0.8);
+            const i = r.querySelector(".u-prog i");
+            if (i) i.style.width = s.t + "%";
+          },
+          enter: (el, s) => APPS[a].on("cm", "", s),
+          on: (c, x, s) => {
+            const k = (i) => FEEDK(a, i);
+            if (c === "open")
+              (s.v = "one"), (s.i = +x), (s.pl = false), (s.t = 0);
+            else if (c === "like")
+              LIKES.has(k(x)) ? LIKES.delete(k(x)) : LIKES.add(k(x));
+            else if (c === "vp") {
+              s.pl = !s.pl;
+              if (s.pl && play) (play = false), autoface(), draw();
+            } else if (c === "cm") {
+              const i = ap.querySelector("[name=c]"),
+                t = i.value.trim();
+              if (!t) return i.focus(), false;
+              (CMT[k(s.i)] ||= []).push(t);
+              return true;
+            }
+          },
+        };
+      };
+      for (const a of Object.keys(FEEDS)) APPS[a] = feed(a);
+
+      // ---------- terminal ----------
+      APPS.termux = {
+        v0: "t",
+        init: (s) => (s.o = "dotflo shell. type help.\n"),
+        head: () => ["Terminal", "type help"],
+        view: (s) =>
+          `<pre class="u-term">${esc(
+            s.o
+          )}</pre><label class="u-pr">$<input name="cmd" aria-label="command" maxlength="80" autocomplete="off" autocapitalize="off" inputmode="none"></label>`,
+        after: (s, r) => {
+          const t = r.querySelector(".u-term");
+          t.scrollTop = t.scrollHeight;
+          r.querySelector("[name=cmd]").focus({ preventScroll: true });
+        },
+        enter: (el, s) => {
+          const [c, ...a] = el.value.trim().split(/\s+/),
+            arg = a.join(" ");
+          let out = "";
+          if (c === "help")
+            out = "help ls cat date echo whoami clear apps calc uptime";
+          else if (c === "ls") out = Object.keys(FS.Documents).join("  ");
+          else if (c === "cat")
+            out = FS.Documents[arg] ?? "no such file: " + arg;
+          else if (c === "date") out = new Date().toString().slice(0, 24);
+          else if (c === "echo") out = arg;
+          else if (c === "whoami") out = "you";
+          else if (c === "apps") out = [...INST].sort().join(" ");
+          else if (c === "calc") out = calc(arg) || "?";
+          else if (c === "uptime")
+            out = Math.round(performance.now() / 1000) + " s";
+          else if (c === "clear") return (s.o = ""), true;
+          else if (c) out = c + ": not found";
+          s.o += "$ " + el.value + "\n" + (out ? out + "\n" : "");
+          return true;
+        },
+        on: () => false,
+      };
+
+      // ---------- token counter ----------
+      APPS.tokn = {
+        v0: "t",
+        head: () => ["Tokens", "paste or type text"],
+        view: () =>
+          `<textarea class="u-f tall" name="b" aria-label="text" placeholder="text to count" maxlength="4000" inputmode="none"></textarea><div class="u-sw"><span>characters</span><b class="u-c">0</b></div><div class="u-sw"><span>words</span><b class="u-w">0</b></div><div class="u-sw"><span>about this many tokens</span><b class="u-n">0</b></div>`,
+        input: (el, s) => {
+          if (el.name !== "b") return;
+          const v = el.value,
+            w = v.trim() ? v.trim().split(/\s+/).length : 0;
+          ap.querySelector(".u-c").textContent = v.length;
+          ap.querySelector(".u-w").textContent = w;
+          ap.querySelector(".u-n").textContent = Math.ceil(v.length / 4);
+        },
+        on: () => false,
+      };
+
+      // ---------- clocks that run in the background: music, alarms, timers ----------
+      setInterval(() => {
+        if (play) {
+          pos++;
+          if (pos >= TR[trk].d) nextTrack(1);
+        }
+        const d = new Date(),
+          m = tf(d);
+        if (m !== lastMin) {
+          lastMin = m;
+          DATA.alarms.forEach(
+            (a) => a[2] && two(a[0]) + ":" + two(a[1]) === m && ring(m, "alarm")
+          );
+        }
+        if (SNZ && Date.now() >= SNZ) (SNZ = 0), ring(m, "snoozed alarm");
+        if (CLK.tm.end && Date.now() >= CLK.tm.end)
+          (CLK.tm.end = 0), ring("Timer", "time is up");
+      }, 1000);
+
+      // ---------- what is kept ----------
+      const str = (v, n) => typeof v === "string" && v.length <= n;
+      const loadData = (d) => {
+        const take = (k, ok, max) => {
+          if (Array.isArray(d[k])) DATA[k] = d[k].filter(ok).slice(0, max);
+        };
+        take(
+          "notes",
+          (n) =>
+            isObj(n) &&
+            str(n.id, 20) &&
+            str(n.t, 60) &&
+            str(n.b, 2000) &&
+            Number.isFinite(n.ts),
+          100
+        );
+        take(
+          "events",
+          (e) =>
+            isObj(e) &&
+            str(e.id, 20) &&
+            /^\d{4}-\d\d-\d\d$/.test(e.d) &&
+            /^\d\d:\d\d$/.test(e.t) &&
+            str(e.n, 40) &&
+            e.n,
+          300
+        );
+        take(
+          "alarms",
+          (a) =>
+            Array.isArray(a) &&
+            a.length === 3 &&
+            Number.isInteger(a[0]) &&
+            a[0] >= 0 &&
+            a[0] < 24 &&
+            Number.isInteger(a[1]) &&
+            a[1] >= 0 &&
+            a[1] < 60 &&
+            typeof a[2] === "boolean",
+          20
+        );
+        take(
+          "photos",
+          (x) =>
+            typeof x === "string" &&
+            x.length < 60000 &&
+            /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x),
+          12
+        );
+        take(
+          "sent",
+          (m) =>
+            isObj(m) &&
+            str(m.to, 30) &&
+            str(m.s, 40) &&
+            str(m.b, 1000) &&
+            Number.isFinite(m.ts),
+          30
+        );
+        take(
+          "read",
+          (x) => typeof x === "string" && MAILS.some((m) => m.id === x),
+          20
+        );
+        take(
+          "gone",
+          (x) => typeof x === "string" && MAILS.some((m) => m.id === x),
+          20
+        );
+        take(
+          "recents",
+          (r) =>
+            Array.isArray(r) &&
+            r.length === 2 &&
+            str(r[0], 20) &&
+            Number.isFinite(r[1]),
+          20
+        );
+        take(
+          "contacts",
+          (c) =>
+            Array.isArray(c) &&
+            c.length === 2 &&
+            /^[a-z0-9 .-]{1,20}$/.test(c[0]) &&
+            /^[0-9 +*#-]{1,20}$/.test(c[1]),
+          100
+        );
+        if (isObj(d.set))
+          for (const k of ["wifi", "bt", "air", "dnd", "cam"])
+            if (typeof d.set[k] === "boolean") DATA.set[k] = d.set[k];
+        if (
+          isObj(d.set) &&
+          Number.isInteger(d.set.bri) &&
+          d.set.bri >= 30 &&
+          d.set.bri <= 100
+        )
+          DATA.set.bri = d.set.bri;
+        if (Array.isArray(d.inst)) {
+          INST.clear();
+          SYS.forEach((k) => INST.add(k));
+          d.inst.filter((k) => Object.hasOwn(A, k)).forEach((k) => INST.add(k));
+        }
+        syncPeople();
+      };
+      const dataOut = () => ({ ...DATA, inst: [...INST] });
 
       // what a launcher keeps between restarts. read back with checks: storage
       // can hold an older or hand-edited copy
@@ -2324,6 +5335,11 @@
           s.tasks.every(okTask)
         )
           TASKS.splice(0, TASKS.length, ...s.tasks);
+        if (isObj(s.data)) loadData(s.data);
+        // an app that is no longer installed cannot sit on home
+        [TRAY, DOCK].forEach((a) =>
+          a.forEach((k, i) => k && !INST.has(k) && (a[i] = null))
+        );
         return true;
       };
       let ready = false,
@@ -2344,6 +5360,7 @@
           names: NAME,
           use: USE,
           tasks: TASKS,
+          data: dataOut(),
         });
         if (s === saved) return;
         saved = s;
@@ -2382,6 +5399,10 @@
       if (fresh) first();
       window.T = {
         app,
+        mount: mountApp,
+        tm: (sec) => (CLK.tm.end = Date.now() + sec * 1000),
+        DATA,
+        INST,
         leave,
         tasks,
         ob: (n) => {
