@@ -1,0 +1,111 @@
+# design language
+
+Read `CLAUDE.md` first. This file gives the reasoning and the exact values used in `design/braun.html`. When the prototype and this file disagree, the prototype is right and this file needs fixing.
+
+## the idea in four words
+
+The owner describes the look as "material retro futurism aesthetic".
+
+- **Material:** things look like they are made of something. Plastic, metal, glass. Buttons you could press.
+- **Retro:** machines of the 1970s and 1980s. CRT screens, cassette players, old Nokias, the Game Boy.
+- **Futurism:** a machine from the future as those years imagined it, not an old machine. Clean, sharp, precise.
+- **Aesthetic:** a whole world. Type, sound, motion and colour all belong to it.
+
+The common name for this is cassette futurism. dotflo takes the quiet end of it: Braun and Dieter Rams, Teenage Engineering, dot-matrix displays, Swiss typography. It does not take the loud end: boomboxes, chunky 3D keys, coloured plastic.
+
+Nothing OS is the anchor for quality and restraint. Its lessons we follow: function first and the look follows, monochrome with one accent, dot-matrix used sparingly so text stays readable, few options that are each finished. We do not copy its look.
+
+## colour
+
+Two tones and one accent. No gradients, almost no shadows.
+
+| token | dark (default) | light | used for |
+|---|---|---|---|
+| `--bg` | `#0d0d0d` | `#d8d6d1` | screen background |
+| `--sf` | `#1b1b1a` | `#e8e6e1` | raised surfaces: app circles, disc, sheets, pill |
+| `--tray` | `#222221` | `#cac8c2` | the tray behind the four apps |
+| `--ink` | `#eeece7` | `#111110` | main text, lit dots |
+| `--mut` | `#6f6d68` | `#93918b` | second headline line, thin lines |
+| `--lab` | `#a3a19b` | `#5d5b56` | small labels |
+| `--mid` | `#6f6d68` | `#7a7872` | "grey" dots: upcoming, not done |
+| `--dot` | `#2b2b29` | `#bcbab4` | unlit dots |
+| `--acc` | `#ff5a1f` | `#ff5a1f` | the accent |
+
+Accent choices offered in settings: `#ff5a1f` (default), `#f2b01e`, `#9fb58a`, `#e0bfb9`, `#6aa9ff`.
+
+**Accent rule:** the accent marks what is "now" or needs attention. The current minute, today's date, the next task, an unread count, the playhead. Aim for one accent mark per view. It is never used for decoration or for large areas.
+
+Selected state is shown by inversion: ink background, bg-coloured content. Not by the accent.
+
+## type
+
+- Main: a neutral grotesk. `'Helvetica Neue', Inter, 'Nimbus Sans', Arial, sans-serif`.
+- Small technical labels: `'JetBrains Mono'`, 11px, in `--lab`.
+- Headline: 34px, weight 700, line-height 1.02, letter-spacing -1.2px. Always two lines: line one in `--ink`, line two in `--mut`.
+- Secondary titles (song name): 17px, weight 700, same two-line pattern.
+- UI labels are lowercase. Headlines use sentence case for the first word ("Sunday", "Search", "All apps").
+- Dot-matrix is used for the big display only, never for body text.
+
+## shape
+
+- Circles for anything you press that launches or toggles: app buttons 60px, dock buttons 54px.
+- Pills for wide controls: height 54px, radius 27px.
+- Large rounded containers: tray radius 38px, sheets radius 34px on the top corners.
+- Thin 1px lines, often dotted, in `--mut` for secondary outlines (dock circles, empty slots).
+- No drop shadows on the home screen.
+
+## the dot field
+
+The centre of the design. One grid of dots that can draw anything.
+
+- 27 columns by 18 rows, 486 dots, 12px pitch, in a 324 by 216 box.
+- Four dot states:
+
+| state | radius | colour | meaning |
+|---|---|---|---|
+| off | 2.3 | `--dot` | background grid |
+| mid | 3.1 | `--mid` | exists but not active: future days, tasks not done, time remaining |
+| on | 4.2 | `--ink` | lit |
+| hot | 4.2 | `--acc` | now |
+
+- Dots change with a 0.35s transition and a small random delay per dot (0 to 180ms), so a change ripples instead of snapping.
+- Digits use a classic 5 by 7 pixel font.
+- Every face has a matching two-line headline. The dots are the picture; the headline is the words.
+
+## layout of the home screen
+
+Designed on a 360 by 800 frame. From top to bottom:
+
+| y | element |
+|---|---|
+| 58 | headline, left aligned at x 20. Top right: a small mono tag naming the face and a tiny accent square |
+| 146 | dot field, 324 by 216 |
+| 382 | row: music disc on the left (154px circle), app tray on the right (154px, four 60px circles) |
+| 552 | song title and artist, two-line pattern |
+| bottom 30 | dock: phone circle, dot pill (136 by 54), camera circle |
+
+The space between the song title and the dock is intentionally empty.
+
+## motion
+
+- Standard easing: `cubic-bezier(.2,.9,.2,1)`, 0.36 to 0.38s for sheets and the app list.
+- Pressing a button scales it to about 0.9.
+- Opening an app: a circle in the ink colour grows from the touch point to fill the screen, shows "Opening / app name" in the headline style, then fades.
+- Respect reduced-motion settings.
+
+## surfaces over the home
+
+- **App list:** full screen in `--bg`, slides up.
+- **Search bar:** floats over the list at the bottom. Glass: background is `--bg` at 45% opacity, 14px blur, 1px border of `--ink` at 24%. The list scrolls behind it.
+- **Sheets** (settings, message): slide up from the bottom in `--sf`, cover about half the screen so the home stays visible above.
+- **Menus:** a stack of small pills that rise from the thing you held. App shortcuts are filled pills; management actions (change, remove, app info) are outlined pills.
+
+## references
+
+- Teenage Engineering TP-7 style phone wallpapers: a disc, hairlines, a tiny orange mark
+- An "AI OS" concept: dot-matrix clock, two-tone headline, a round control beside a small app cluster
+- Braun-style wallpapers: dark screen on top, speaker-grille dots below
+- A ticket-style layout: one solid block, then quiet rows of text
+- A calendar drawn as filled circles with one orange day
+- Nudge-Edge: black shapes that grow out of the screen edge beside the physical buttons
+- Nothing OS, for restraint

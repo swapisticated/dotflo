@@ -1,0 +1,112 @@
+# dotflo: read this before doing anything
+
+This file is the entry point for any person or agent working on this repo. Read it fully, then read the three files it points to. The owner has rejected a lot of work that ignored what is written here, so coherence with these documents matters more than speed or volume.
+
+- `docs/DESIGN.md`: the design language, with exact values
+- `docs/PROTOTYPE.md`: what the current prototype does, interaction by interaction
+- `docs/DECISIONS.md`: what was decided, what was rejected and why, what is still open
+- `docs/features-research.md`: research on other launchers, Android limits, marketing
+
+## 1. What dotflo is
+
+dotflo is an Android home-screen launcher.
+
+**One-line concept:** if the smartphone had been built in 1984, what would its home screen be?
+
+It is a normal launcher in how you use it: apps, a dock, search, an app list, long-press menus. Everything works by tapping. What is different is that every part looks like it belongs to that imagined machine: a dot-matrix display, round keys, thin lines, two tones and one small orange mark.
+
+**The owner's own words for the brief:**
+- "a minimalist launcher with ricing-level UI/UX, minimal on top"
+- "material retro futurism aesthetic": this is the core of every piece of UI
+- "Nothing OS is our anchor" (as a reference point for quality and restraint, not something to copy)
+- It must not "make the phone handicapped". Minimal means calm, not missing features.
+
+**What makes it different from other launchers** (see research): one dot field that shows many things and changes by itself, a two-line headline that says what is happening now, and reading and replying to a message from the home screen.
+
+## 2. Where the project is right now
+
+| Part | State |
+|---|---|
+| Design | Settled in direction, not final. Lives in `design/braun.html` |
+| Prototype | A single HTML file, runs in a browser, all data is fake |
+| Android app | A React Native 0.81 skeleton from September 2025: app list, search, 5 favourites. It contains none of the prototype's design |
+| Play Store | Not published |
+| Users | None |
+
+The release build of the old app compiles (checked 2026-12-20 with JDK 17, Android SDK 36, NDK 27.1). It has not been run on a phone since 2025.
+
+**We are prototyping in HTML first.** Features and design are tried in `design/braun.html` before any app code is written. Do not start building app screens from the prototype unless the owner asks for it.
+
+## 3. The rules that decide everything
+
+Full detail is in `docs/DESIGN.md`. The short version:
+
+1. **One test for every element:** "On that 1984 machine, what would this be, and what would it be made of?" If there is no answer, it does not go in.
+2. **Hardware is hinted, never rendered.** No 3D keycaps, no drawn cassette, no coloured plastic bodies, no heavy shadows. Flat shapes that suggest a device.
+3. **Two tones and one accent.** The accent (orange by default) marks only what is "now": the current minute, today, the next task, an unread message. One accent mark per view where possible.
+4. **Dots are the main graphic.** Time, weather, calendar, progress and music are all drawn on the same grid of dots.
+5. **Big two-line headline:** first line in the ink colour, second line in grey.
+6. **Empty space is part of the design.** Do not fill it.
+7. **Familiar structure.** Everything must be reachable by tapping visible things. Gestures are shortcuts on top, never the only way.
+8. **Dark is the default.** Light exists and must keep working.
+
+## 4. Things that were tried and rejected: do not rebuild these
+
+Details and reasons are in `docs/DECISIONS.md`.
+
+- A text-only "detox" home with no icons
+- A home that is only gestures (thumb anywhere, radial menus)
+- A Pixel-style home with wallpaper colours
+- Nothing-style tiles with a settings panel ("0 originality, 0 concept")
+- A heavy skeuomorphic device: LCD bezel, cassette, 3D keys ("too much")
+- A full-screen vertical timeline of the day
+- A dock where the active segment grows and shows a name
+- A row of quick switches or pills on the home screen
+- App timers, blocking, detox tools (a different product)
+
+## 5. How to work on this repo
+
+**Who decides.** The owner (Swapnil) makes the design calls. An agent proposes, builds a small thing, shows it, and waits. When he likes one detail of a reference, add that detail; do not redesign the screen around it. This exact mistake cost several rejected drafts.
+
+**Change one thing at a time.** Before a larger change to the prototype, copy the current file to the next frozen version (`design/braun-v6.html`, and so on) and keep working in `design/braun.html`. The frozen files are never edited.
+
+**Say what is verified and what is not.** A lot of the prototype is not backed by research or by testing with a real person. `docs/PROTOTYPE.md` marks each feature. Keep that table honest when you add things. Nothing has been tested with a thumb on a real phone yet.
+
+**Prototype conventions.**
+- One self-contained HTML file. Plain HTML, CSS and JavaScript. No frameworks, no build step.
+- Fake data must be neutral. Contacts are `maya`, `mom`, `arjun`. Never put real names, the owner's tasks or anything personal in a file. This repo is public.
+- Lowercase, plain labels in the UI. No marketing voice.
+- Check your change by rendering the page (headless Chrome screenshot is enough) and looking at the picture before you say it works.
+
+**Naming and writing.** Lowercase, blunt, literal names for files, headings and commits. No romantic or metaphorical names. Commits follow conventional commits and describe the code: `feat(search): rank apps by use`, `docs: ...`, `fix: ...`.
+
+**Legal.** The edge-panel idea is inspired by Nudge-Edge, which is GPL-3.0. Do not copy code from it. Reimplement the idea.
+
+**Android facts to respect** (sources in the research file):
+- Message display, music display and reply all depend on one permission: notification access. The launcher must work fully without it for time, weather, day, month and tasks.
+- App shortcuts need dotflo to be the default launcher.
+- A third-party app cannot switch Wi-Fi or Bluetooth on or off. It can only open the system panel.
+- An accessibility service is to be avoided for version 1. Google Play reviews it strictly.
+- A third-party launcher cannot control the recents screen or some system animations.
+
+## 6. What is open
+
+These are not decided. Do not pick one silently; raise it.
+
+- React Native (current repo) or native Kotlin. Hosting other apps' widgets is the feature that would force Kotlin. It is parked for after version 1.
+- Which of the three dock ideas stay: pill opens search with keyboard, hold on dock circles for shortcuts, live dots in the pill.
+- The home shows only four apps in the tray plus two in the dock. Probably too few. No folders or second page yet.
+- How several notifications from different apps are shown.
+- The edge panel (volume slider and a handle with apps and actions growing from the screen edge): wanted, not built.
+- The first-run setup was added without research. It may change completely.
+- Pricing leans to a one-time paid app. Not locked.
+
+## 7. Build the old app
+
+```
+npm install
+export ANDROID_HOME=/path/to/android-sdk
+cd android && ./gradlew assembleRelease
+```
+
+The APK lands in `android/app/build/outputs/apk/release/`. The native module that lists and launches apps is `android/app/src/main/java/com/dotflo/AppListModule.kt`. It sends every icon as a base64 string, which is the likely cause of the lag the owner saw in 2025; this was never profiled.
