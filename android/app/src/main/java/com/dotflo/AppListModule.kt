@@ -1,11 +1,22 @@
 package com.dotflo
 
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.WallpaperManager
 import android.app.role.RoleManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.location.Location
+import android.location.LocationManager
+import android.media.AudioManager
+import android.os.BatteryManager
+import androidx.core.content.ContextCompat
+import java.util.TimeZone
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
@@ -77,14 +88,67 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) = emit("torchChanged", enabled)
     }
 
+    // ---- battery, the next alarm, the media volume: one small map, sent again only when one of them changed ----
+    private val audio get() = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var lastStatus = ""
+
+    private fun statusMap(): WritableMap {
+        val b = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = b?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = b?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val st = b?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val alarm = runCatching { (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).nextAlarmClock?.triggerTime }.getOrNull() ?: 0L
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        return Arguments.createMap().apply {
+            putInt("level", if (level < 0 || scale <= 0) -1 else level * 100 / scale)
+            putBoolean("charging", st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL)
+            putDouble("alarm", alarm.toDouble())
+            putDouble("volume", if (max > 0) audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / max else -1.0)
+        }
+    }
+
+    private val statusCb = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            // the battery reports many times a minute (its temperature, its voltage): only a new level, charger, alarm or volume goes to js
+            val m = runCatching { statusMap() }.getOrNull() ?: return
+            val now = "${m.getInt("level")}|${m.getBoolean("charging")}|${m.getDouble("alarm")}|${m.getDouble("volume")}"
+            if (now != lastStatus) {
+                lastStatus = now
+                emit("status", m)
+            }
+        }
+    }
+
+    /** the wallpaper was changed: its colours are read again */
+    private var wallCb: Any? = null
+
     override fun initialize() {
         runCatching { launcherApps.registerCallback(appsCb, Handler(Looper.getMainLooper())) }
         runCatching { cams.registerTorchCallback(torchCb, Handler(Looper.getMainLooper())) }
+        runCatching {
+            val f = IntentFilter().apply {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
+                addAction("android.media.VOLUME_CHANGED_ACTION")
+            }
+            ContextCompat.registerReceiver(ctx, statusCb, f, ContextCompat.RECEIVER_EXPORTED)
+        }
+        if (Build.VERSION.SDK_INT >= 27) runCatching {
+            val cb = WallpaperManager.OnColorsChangedListener { _, which ->
+                if (which and WallpaperManager.FLAG_SYSTEM != 0) emit("wallChanged", null)
+            }
+            WallpaperManager.getInstance(ctx).addOnColorsChangedListener(cb, Handler(Looper.getMainLooper()))
+            wallCb = cb
+        }
     }
 
     override fun invalidate() {
         runCatching { launcherApps.unregisterCallback(appsCb) }
         runCatching { cams.unregisterTorchCallback(torchCb) }
+        runCatching { ctx.unregisterReceiver(statusCb) }
+        if (Build.VERSION.SDK_INT >= 27) runCatching {
+            (wallCb as? WallpaperManager.OnColorsChangedListener)?.let { WallpaperManager.getInstance(ctx).removeOnColorsChangedListener(it) }
+        }
         super.invalidate()
     }
 
@@ -447,6 +511,172 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun openCalendar() {
         val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").appendPath(System.currentTimeMillis().toString()).build()
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    // ---- the instruments home: the wallpaper's colours, battery, alarm, volume, the calendar, the place ----
+
+    private fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
+
+    /**
+     * Android's own material colours for the wallpaper in use, for a dark and a light home.
+     * Android 14 and later name the roles. Android 12 and 13 give only the tonal palettes, so the nearest
+     * tones stand in. Older phones resolve to null and the app keeps its own two tones.
+     */
+    @ReactMethod
+    fun getWallColors(promise: Promise) {
+        if (Build.VERSION.SDK_INT < 31) return promise.resolve(null)
+        try {
+            val r = ctx.resources
+            fun col(name: String): String {
+                val id = r.getIdentifier(name, "color", "android")
+                if (id == 0) throw IllegalStateException(name)
+                return hex(r.getColor(id, null))
+            }
+            fun roles(dark: Boolean) = Arguments.createMap().apply {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    val x = if (dark) "dark" else "light"
+                    putString("bg", col("system_background_$x"))
+                    putString("sf", col("system_surface_container_$x"))
+                    putString("key", col("system_surface_container_highest_$x"))
+                    putString("ink", col("system_on_surface_$x"))
+                    putString("soft", col("system_on_surface_variant_$x"))
+                    putString("faint", col("system_outline_$x"))
+                    putString("pri", col("system_primary_$x"))
+                    putString("onpri", col("system_on_primary_$x"))
+                    putString("sec", col("system_secondary_$x"))
+                    putString("onsec", col("system_on_secondary_$x"))
+                } else if (dark) {
+                    putString("bg", col("system_neutral1_900"))
+                    putString("sf", col("system_neutral1_800"))
+                    putString("key", col("system_neutral1_700"))
+                    putString("ink", col("system_neutral1_100"))
+                    putString("soft", col("system_neutral2_200"))
+                    putString("faint", col("system_neutral2_400"))
+                    putString("pri", col("system_accent1_200"))
+                    putString("onpri", col("system_accent1_800"))
+                    putString("sec", col("system_accent2_200"))
+                    putString("onsec", col("system_accent2_800"))
+                } else {
+                    putString("bg", col("system_neutral1_50"))
+                    putString("sf", col("system_neutral1_100"))
+                    putString("key", col("system_neutral1_200"))
+                    putString("ink", col("system_neutral1_900"))
+                    putString("soft", col("system_neutral2_700"))
+                    putString("faint", col("system_neutral2_500"))
+                    putString("pri", col("system_accent1_600"))
+                    putString("onpri", col("system_accent1_10"))
+                    putString("sec", col("system_accent2_600"))
+                    putString("onsec", col("system_accent2_10"))
+                }
+            }
+            // how bright the picture is, so a bright one can be dimmed more behind the home. no permission needed for its colours
+            val lum = runCatching {
+                WallpaperManager.getInstance(ctx).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.luminance()?.toDouble()
+            }.getOrNull() ?: 0.3
+            promise.resolve(Arguments.createMap().apply {
+                putMap("dark", roles(true))
+                putMap("light", roles(false))
+                putDouble("lum", lum)
+            })
+        } catch (e: Exception) {
+            promise.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun getStatus(promise: Promise) = promise.resolve(runCatching { statusMap() }.getOrNull())
+
+    /** media volume, 0 to 1. no sound and no system panel */
+    @ReactMethod
+    fun setVolume(v: Double) {
+        runCatching {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v.coerceIn(0.0, 1.0) * max).toInt(), 0)
+        }
+    }
+
+    /** the phone's battery page */
+    @ReactMethod
+    fun openBattery() {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /**
+     * Calendar events between two moments, read only: a name, when it starts and ends. Nothing is kept.
+     * Needs the calendar permission; without it the list is empty.
+     */
+    @ReactMethod
+    fun getEvents(from: Double, to: Double, promise: Promise) {
+        io.execute {
+            val out = Arguments.createArray()
+            try {
+                if (ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED)
+                    return@execute promise.resolve(out)
+                val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
+                    ContentUris.appendId(it, from.toLong())
+                    ContentUris.appendId(it, to.toLong())
+                }.build()
+                val c = ctx.contentResolver.query(
+                    uri,
+                    arrayOf(
+                        CalendarContract.Instances.TITLE,
+                        CalendarContract.Instances.BEGIN,
+                        CalendarContract.Instances.END,
+                        CalendarContract.Instances.ALL_DAY
+                    ),
+                    "${CalendarContract.Instances.VISIBLE} = 1 AND (${CalendarContract.Instances.SELF_ATTENDEE_STATUS} IS NULL OR ${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED})",
+                    null,
+                    "${CalendarContract.Instances.BEGIN} ASC"
+                )
+                c?.use {
+                    while (it.moveToNext() && out.size() < 300) {
+                        val title = it.getString(0)?.trim() ?: continue
+                        if (title.isEmpty()) continue
+                        val allDay = it.getInt(3) == 1
+                        var begin = it.getLong(1)
+                        var end = it.getLong(2)
+                        if (allDay) {
+                            // an all-day event is stored at midnight in utc: here it starts at midnight of the same date on this phone
+                            val off = TimeZone.getDefault().getOffset(begin)
+                            begin -= off
+                            end -= off
+                        }
+                        out.pushMap(Arguments.createMap().apply {
+                            putString("name", title.lowercase())
+                            putDouble("t", begin.toDouble())
+                            putDouble("end", end.toDouble())
+                            putBoolean("allDay", allDay)
+                        })
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            promise.resolve(out)
+        }
+    }
+
+    /**
+     * Roughly where the phone is, for the forecast: rounded to one decimal (about 11 km) before it leaves this method.
+     * Needs the approximate location permission; without it, or with location switched off, null.
+     */
+    @ReactMethod
+    fun getLocation(promise: Promise) {
+        try {
+            if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+                return promise.resolve(null)
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            fun done(l: Location) = promise.resolve(Arguments.createMap().apply {
+                putDouble("lat", Math.round(l.latitude * 10) / 10.0)
+                putDouble("lon", Math.round(l.longitude * 10) / 10.0)
+            })
+            val last = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+            if (last != null) return done(last)
+            val p = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER).firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+            if (p == null || Build.VERSION.SDK_INT < 30) return promise.resolve(null)
+            lm.getCurrentLocation(p, null, ctx.mainExecutor) { l -> if (l != null) done(l) else promise.resolve(null) }
+        } catch (e: Exception) {
+            promise.resolve(null)
+        }
     }
 
     // ---- small things ----

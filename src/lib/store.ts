@@ -1,10 +1,32 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ACCENTS } from './theme';
+import { ACCENTS, SCHEMES, type Scheme } from './theme';
 import { ICON_DEFAULTS, sanitizeStyle } from './iconStyle';
 import type { IconStyle } from './iconStyle';
 import type { Task } from './faces';
 import { DEFAULT_WID, sanitizeWid, type Wid } from './widgets';
+import type { Fav } from './instr';
+
+// the choices of the instruments home. the owner's rule: every variant is a choice for the user, not something he picks one of
+export type Clock = 'dots' | 'cut' | 'hands' | 'flap';
+export const CLOCKS: Clock[] = ['dots', 'cut', 'hands', 'flap'];
+/** the kinds of live thing the pill may show, each with its own switch */
+export type PillShow = 'messages' | 'codes' | 'calls' | 'apps' | 'timer' | 'alarm' | 'torch' | 'battery' | 'music';
+export const PILL_SHOW: PillShow[] = ['messages', 'codes', 'calls', 'apps', 'timer', 'alarm', 'torch', 'battery', 'music'];
+export type MsgStyle = 'words' | 'scroll' | 'wide';
+export const MSG_STYLES: MsgStyle[] = ['words', 'scroll', 'wide'];
+export type PillOpt = {
+  show: Record<PillShow, boolean>;
+  msg: MsgStyle; // a message comes one word at a time, as a running line, or in a pill as wide as the dock
+  split: boolean; // with two live things the second sits beside the pill in a small round display
+  ring: boolean; // a ring of dots when something finishes
+};
+export const PILL_DEFAULTS: PillOpt = {
+  show: { messages: true, codes: true, calls: true, apps: true, timer: true, alarm: true, torch: true, battery: true, music: true },
+  msg: 'words',
+  split: true,
+  ring: true,
+};
 
 const KEY = 'dotflo.v1';
 
@@ -29,6 +51,16 @@ export type Persisted = {
   tasks: Task[];
   wid: Wid[]; // widgets on the 4 by 4 grid
   tmin: number; // minutes a tap on the timer starts
+  home: 2; // the layout is one of the instruments home. a layout saved before it used other widgets and is replaced once
+  own: Wid[] | null; // the user's own layout, kept while one of the sets is in use
+  clock: Clock;
+  scheme: Scheme; // where the colours come from
+  wall: boolean; // the wallpaper shows behind the home
+  line: 'date' | 'own'; // the serif line under the clock: the date, or the user's own words
+  words: string;
+  fav: (Fav | null)[]; // the four people on keys
+  cal: boolean; // the calendar may be read
+  pill: PillOpt;
 };
 
 export const DEFAULTS: Persisted = {
@@ -52,6 +84,16 @@ export const DEFAULTS: Persisted = {
   tasks: [],
   wid: DEFAULT_WID,
   tmin: 5,
+  home: 2,
+  own: null,
+  clock: 'dots',
+  scheme: 'wall',
+  wall: true,
+  line: 'date',
+  words: '',
+  fav: [null, null, null, null],
+  cal: false,
+  pill: PILL_DEFAULTS,
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -67,12 +109,33 @@ const okTask = (t: unknown): t is Task =>
   t[0].length <= 40 &&
   typeof t[1] === 'boolean';
 
+const okFav = (v: unknown): Fav | null =>
+  isObj(v) && typeof v.name === 'string' && v.name.trim().length > 0 && v.name.length <= 40 && typeof v.number === 'string' && v.number.length <= 30
+    ? { name: v.name, number: v.number }
+    : null;
+
+export function sanitizePill(v: unknown): PillOpt {
+  const o: PillOpt = { ...PILL_DEFAULTS, show: { ...PILL_DEFAULTS.show } };
+  if (!isObj(v)) {
+    return o;
+  }
+  if (isObj(v.show)) {
+    for (const k of PILL_SHOW) {
+      o.show[k] = v.show[k] !== false;
+    }
+  }
+  o.msg = MSG_STYLES.includes(v.msg as MsgStyle) ? (v.msg as MsgStyle) : 'words';
+  o.split = v.split !== false;
+  o.ring = v.ring !== false;
+  return o;
+}
+
 /** read saved state back piece by piece: an older or damaged copy loses only what is wrong */
 export function sanitize(raw: unknown): Persisted | null {
   if (!isObj(raw) || raw.v !== 1) {
     return null;
   }
-  const o: Persisted = { ...DEFAULTS, tray: [...DEFAULTS.tray], dock: [...DEFAULTS.dock] };
+  const o: Persisted = { ...DEFAULTS, tray: [...DEFAULTS.tray], dock: [...DEFAULTS.dock], names: {}, use: {} };
   o.done = raw.done === true;
   o.dark = raw.dark !== false;
   if (typeof raw.acc === 'string' && ACCENTS.includes(raw.acc)) {
@@ -111,7 +174,17 @@ export function sanitize(raw: unknown): Persisted | null {
   if (Array.isArray(raw.tasks) && raw.tasks.length <= 5 && raw.tasks.every(okTask)) {
     o.tasks = raw.tasks.map(t => [t[0], t[1]] as Task);
   }
-  o.wid = sanitizeWid(raw.wid) ?? DEFAULT_WID.map(x => ({ ...x }));
+  // a layout from before the instruments home is made of widgets that no longer exist: it starts over with the first set
+  o.wid = (raw.home === 2 ? sanitizeWid(raw.wid) : null) ?? DEFAULT_WID.map(x => ({ ...x }));
+  o.own = raw.home === 2 && raw.own != null ? sanitizeWid(raw.own) : null;
+  o.clock = CLOCKS.includes(raw.clock as Clock) ? (raw.clock as Clock) : 'dots';
+  o.scheme = SCHEMES.includes(raw.scheme as Scheme) ? (raw.scheme as Scheme) : 'wall';
+  o.wall = raw.wall !== false;
+  o.line = raw.line === 'own' ? 'own' : 'date';
+  o.words = typeof raw.words === 'string' ? raw.words.slice(0, 80) : '';
+  o.fav = Array.isArray(raw.fav) && raw.fav.length === 4 ? raw.fav.map(okFav) : [null, null, null, null];
+  o.cal = raw.cal === true;
+  o.pill = sanitizePill(raw.pill);
   if (Number.isInteger(raw.tmin) && [5, 10, 25].includes(raw.tmin as number)) {
     o.tmin = raw.tmin as number;
   }

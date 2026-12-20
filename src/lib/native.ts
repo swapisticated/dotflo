@@ -3,6 +3,9 @@ import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platfo
 import type { AppInfo } from './search';
 import { count, log, timed } from './perf';
 import { useStore } from './store';
+import { okWall, type WallColors } from './theme';
+import type { Ev, Wx } from './instr';
+import { fetchWeather } from './weather';
 
 type Apps = {
   getApps(): Promise<AppInfo[]>;
@@ -26,6 +29,34 @@ type Apps = {
   startTimer(seconds: number): Promise<boolean>;
   openClock(timers: boolean): void;
   openCalendar(): void;
+  // added with the instruments home. a build made before it does not have them, so each call checks first
+  getWallColors?(): Promise<unknown>;
+  getStatus?(): Promise<Status | null>;
+  setVolume?(v: number): void;
+  getEvents?(from: number, to: number): Promise<Ev[] | null>;
+  getLocation?(): Promise<{ lat: number; lon: number } | null>;
+  openBattery?(): void;
+};
+
+/** battery, the next alarm and the media volume */
+export type Status = { level: number; charging: boolean; alarm: number; volume: number };
+
+/**
+ * something another app is doing right now, read from its ongoing notification: a call, a route, a download,
+ * a stopwatch or recording, or an android 16 live update (an order, a ride).
+ * progress: 0 to 1, or -1. base: when its clock started or ends, in ms, or 0. actions: the notification's own buttons
+ */
+export type Live = {
+  key: string;
+  pkg: string;
+  kind: 'call' | 'nav' | 'progress' | 'clock' | 'live';
+  title: string;
+  text: string;
+  short: string;
+  progress: number;
+  base: number;
+  down: boolean;
+  actions: string[];
 };
 
 export type Msg = {
@@ -48,13 +79,16 @@ export type Media = {
   at: number; // when this state reached js
 };
 
-type NotifState = { access: boolean; messages: Msg[]; media: (Omit<Media, 'at'> & { at?: number }) | null };
+type NotifState = { access: boolean; messages: Msg[]; media: (Omit<Media, 'at'> & { at?: number }) | null; live?: Live[] };
 
 type Notif = {
   getState(): Promise<NotifState>;
   reply(key: string, text: string): Promise<boolean>;
   markSeen(key: string): void;
   togglePlay(): void;
+  media?(cmd: 'next' | 'prev' | 'seek', position: number): void;
+  act?(key: string, i: number): Promise<boolean>;
+  open?(key: string): Promise<boolean>;
 };
 
 const none = new Proxy({}, { get: () => () => Promise.resolve(null) });
@@ -200,7 +234,7 @@ export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): stri
 };
 
 // ---------- notification access: messages and music ----------
-const EMPTY: NotifState = { access: false, messages: [], media: null };
+const EMPTY: NotifState = { access: false, messages: [], media: null, live: [] };
 
 export function useNotif() {
   const [st, setSt] = useState<NotifState>(EMPTY);
@@ -212,7 +246,7 @@ export function useNotif() {
     let lastShown = '';
     let t: ReturnType<typeof setTimeout> | undefined;
     const shown = (s: NotifState) =>
-      JSON.stringify([s.access, s.messages, s.media ? [s.media.title, s.media.artist, s.media.playing] : null]);
+      JSON.stringify([s.access, s.messages, s.media ? [s.media.title, s.media.artist, s.media.playing] : null, (s.live ?? []).map(l => [l.key, l.title, l.text, l.short, Math.round(l.progress * 50), l.base, l.actions])]);
     const take = (s: NotifState) => {
       latest = s ?? EMPTY;
       if (!t) {
@@ -241,7 +275,119 @@ export function useNotif() {
     };
   }, []);
   const media: Media | null = st.media ? { ...st.media, at } : null;
-  return { access: st.access, messages: st.messages, media };
+  return { access: st.access, messages: st.messages, media, live: st.live ?? [] };
+}
+
+// ---------- battery, the next alarm, the volume ----------
+const NO_STATUS: Status = { level: -1, charging: false, alarm: 0, volume: -1 };
+export function useStatus(): Status {
+  const [st, setSt] = useState<Status>(NO_STATUS);
+  useEffect(() => {
+    const take = (v: Status | null | undefined) => v && setSt(o => (o.level === v.level && o.charging === v.charging && o.alarm === v.alarm && o.volume === v.volume ? o : v));
+    const pull = () => Sys.getStatus?.().then(take).catch(() => {});
+    pull();
+    const e = DeviceEventEmitter.addListener('status', (v: Status) => (count('status'), take(v)));
+    const a = AppState.addEventListener('change', s => s === 'active' && pull());
+    return () => {
+      e.remove();
+      a.remove();
+    };
+  }, []);
+  return st;
+}
+
+// ---------- the wallpaper's colours ----------
+export function useWall(): WallColors | null {
+  const [w, setW] = useState<WallColors | null>(null);
+  useEffect(() => {
+    const pull = () =>
+      Sys.getWallColors?.()
+        .then(v => setW(o => (okWall(v) ? (JSON.stringify(o) === JSON.stringify(v) ? o : v) : null)))
+        .catch(() => {});
+    pull();
+    const e = DeviceEventEmitter.addListener('wallChanged', () => pull());
+    const a = AppState.addEventListener('change', s => s === 'active' && pull());
+    return () => {
+      e.remove();
+      a.remove();
+    };
+  }, []);
+  return w;
+}
+
+// ---------- the calendar: read only, from the first of this month to a week ahead ----------
+export async function askCalendar(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+  const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CALENDAR);
+  return r === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** events are read again when the app comes to the front and when `stamp` changes (the home passes a ten-minute count) */
+export function useEvents(enabled: boolean, stamp: number): { events: Ev[]; ok: boolean } {
+  const [st, setSt] = useState<{ events: Ev[]; ok: boolean }>({ events: [], ok: false });
+  useEffect(() => {
+    if (!enabled) {
+      setSt(o => (o.ok || o.events.length ? { events: [], ok: false } : o));
+      return;
+    }
+    let live = true;
+    const pull = async () => {
+      const ok = Platform.OS === 'android' && (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CALENDAR));
+      const now = new Date();
+      const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const list = ok ? ((await Sys.getEvents?.(from, now.getTime() + 8 * 86400000)) ?? []) : [];
+      const events = list.filter(e => e && typeof e.t === 'number' && typeof e.name === 'string').sort((a, b) => a.t - b.t);
+      if (live) {
+        setSt(o => (o.ok === ok && JSON.stringify(o.events) === JSON.stringify(events) ? o : { events, ok }));
+      }
+    };
+    pull().catch(e => console.warn('dotflo: calendar', e));
+    const a = AppState.addEventListener('change', s => s === 'active' && pull().catch(() => {}));
+    return () => {
+      live = false;
+      a.remove();
+    };
+  }, [enabled, stamp]);
+  return st;
+}
+
+// ---------- weather: only with the location switch on. the place is rounded before it leaves the phone ----------
+let wxCache: { at: number; wx: Wx | null } = { at: 0, wx: null };
+export function useWeather(enabled: boolean, stamp: number): Wx | null {
+  const [wx, setWx] = useState<Wx | null>(enabled ? wxCache.wx : null);
+  useEffect(() => {
+    if (!enabled) {
+      setWx(null);
+      return;
+    }
+    let live = true;
+    const pull = async () => {
+      if (Date.now() - wxCache.at < 30 * 60000) {
+        return live && setWx(wxCache.wx);
+      }
+      const ok = Platform.OS === 'android' && (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION));
+      const at = ok ? await Sys.getLocation?.() : null;
+      if (!at) {
+        return;
+      }
+      const fresh = await fetchWeather(at.lat, at.lon);
+      if (fresh) {
+        wxCache = { at: Date.now(), wx: fresh };
+      }
+      if (live) {
+        setWx(fresh ?? wxCache.wx);
+      }
+    };
+    pull().catch(e => console.warn('dotflo: weather', e));
+    const a = AppState.addEventListener('change', s => s === 'active' && pull().catch(() => {}));
+    return () => {
+      live = false;
+      a.remove();
+    };
+  }, [enabled, stamp]);
+  return wx;
 }
 
 /** where the song is now, 0..1 */

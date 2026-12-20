@@ -2,11 +2,11 @@ import React from 'react';
 import { SANS } from '../lib/theme';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
-import { KIND, KINDS, dims, spot, sz, type Kind, type Wid } from '../lib/widgets';
+import { ABOUT, KIND, KINDS, NAME, dims, nameOf, spot, sz, type Kind, type Wid } from '../lib/widgets';
 import { Head, Ic, useLayout, useTheme } from './kit';
 
 /** a size drawn as its shape: circle, pill, square, wide. filled when it is the current one */
-function Shape({ size, small, on, off, onPress }: { size: string; small?: boolean; on?: boolean; off?: boolean; onPress: () => void }) {
+function Shape({ size, small, on, off, onPress, label }: { size: string; small?: boolean; on?: boolean; off?: boolean; onPress: () => void; label?: string }) {
   const t = useTheme();
   const { s } = useLayout();
   const [w, h] = dims(size);
@@ -32,7 +32,7 @@ function Shape({ size, small, on, off, onPress }: { size: string; small?: boolea
           backgroundColor: on ? t.ink : 'transparent',
         }}
       />
-      <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: on ? t.ink : t.lab }}>{size}</Text>
+      <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: on ? t.ink : t.lab }}>{label ?? size}</Text>
     </Pressable>
   );
 }
@@ -61,11 +61,11 @@ export function WidgetSheet({ wid, i, onSize, onMove, onChange, onRemove }: { wi
   }
   return (
     <View>
-      <Head a={cap(x.k)} b={`${sz(x)}, pick a size`} size={28} style={{ marginBottom: 14 * s }} />
+      <Head a={cap(nameOf(x))} b={`${ABOUT[x.k]}, ${sz(x)}`} size={28} style={{ marginBottom: 14 * s }} />
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 10 * s }}>
         {KIND[x.k].map(size => {
           const [w, h] = dims(size);
-          return <Shape key={size} size={size} on={size === sz(x)} off={!spot(wid, w, h, i, x.c, x.r)} onPress={() => onSize(size)} />;
+          return <Shape key={size} size={size} label={NAME[`${x.k} ${size}`]} on={size === sz(x)} off={!spot(wid, w, h, i, x.c, x.r)} onPress={() => onSize(size)} />;
         })}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 * s }}>
@@ -86,11 +86,11 @@ export function Picker({ wid, skip, change, onPick }: { wid: Wid[]; skip: number
       <Head a={change ? 'Change widget' : 'Add a widget'} b="pick one and its size" size={28} style={{ marginBottom: 8 * s }} />
       {KINDS.map(k => (
         <View key={k} style={{ minHeight: 50 * s, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 16 * s, color: t.ink }}>{k}</Text>
+          <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 16 * s, color: t.ink }}>{ABOUT[k]}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
             {KIND[k].map(size => {
               const [w, h] = dims(size);
-              return <Shape key={size} size={size} small off={!spot(wid, w, h, skip)} onPress={() => onPick(k, size)} />;
+              return <Shape key={size} size={size} label={NAME[`${k} ${size}`]} small off={!spot(wid, w, h, skip)} onPress={() => onPick(k, size)} />;
             })}
           </View>
         </View>

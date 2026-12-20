@@ -25,4 +25,17 @@ class NotifModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
     fun togglePlay() {
         NotifService.instance?.togglePlay()
     }
+
+    @ReactMethod
+    fun media(cmd: String, position: Double) {
+        runCatching { NotifService.instance?.media(cmd, position) }
+    }
+
+    @ReactMethod
+    fun act(key: String, i: Int, promise: Promise) =
+        promise.resolve(runCatching { NotifService.instance?.act(key, i) }.getOrNull() ?: false)
+
+    @ReactMethod
+    fun open(key: String, promise: Promise) =
+        promise.resolve(runCatching { NotifService.instance?.open(key) }.getOrNull() ?: false)
 }

@@ -6,21 +6,27 @@ import { AppState, BackHandler, DeviceEventEmitter, Keyboard, PanResponder, Stat
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Task } from './src/lib/faces';
-import { addWidget, drop, moveTo, removeWidget, render, replaceWidget, resize, sz, type Kind, type WInput } from './src/lib/widgets';
-import { Notifs, Sys, hasContacts, askContacts, preloadIcons, useApps, useNotif } from './src/lib/native';
+import { dateLine, polar, sig, type Data, type Fav } from './src/lib/instr';
+import { findCode, type Item, type PillKey, type Tick } from './src/lib/pill';
+import { SETNAMES, addWidget, copySet, drop, moveTo, nameOf as widName, removeWidget, replaceWidget, resize, setOf, type Kind, type SetName } from './src/lib/widgets';
+import { Notifs, Sys, askCalendar, askContacts, askLocation, hasContacts, preloadIcons, useApps, useEvents, useNotif, useStatus, useWall, useWeather } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
 import { makeTheme } from './src/lib/theme';
 import { Drawer } from './src/ui/Drawer';
 import { Home, type Slot } from './src/ui/Home';
-import { LayoutCtx, ThemeCtx, useMakeLayout } from './src/ui/kit';
+import { TASK_ROW, TASK_TOP, faderAt, type Drag } from './src/ui/Instruments';
+import { LayoutCtx, ThemeCtx, gesture, useMakeLayout } from './src/ui/kit';
+import { Options, type Page } from './src/ui/Options';
+import { LivePill } from './src/ui/Pill';
+import type { Mark } from './src/ui/Clock';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { type Choices } from './src/lib/setup';
 import { IconPack, MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
 import { Picker, WidgetSheet } from './src/ui/Edit';
 
-type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks' | 'widget' | 'picker';
+type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks' | 'widget' | 'picker' | 'options';
 // the picker adds at a free cell {c, r}, replaces widget {i}, or adds at the first free place {}
 type PickFor = { c?: number; r?: number; i?: number };
 type Drawn = { open: boolean; typing: boolean; pick: Slot | null; rename: AppInfo | null };
@@ -51,7 +57,8 @@ function useKeyboard() {
 
 function Launcher() {
   const st = store.useAll();
-  const theme = useMemo(() => makeTheme(st.dark, st.acc), [st.dark, st.acc]);
+  const wallC = useWall();
+  const theme = useMemo(() => makeTheme(st.dark, st.acc, st.scheme, wallC, st.wall), [st.dark, st.acc, st.scheme, wallC, st.wall]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const layout = useMakeLayout(size);
   const apps = useApps();
@@ -73,6 +80,14 @@ function Launcher() {
   const [mv, setMv] = useState<number | null>(null); // the widget being moved by tap
   const [pickFor, setPickFor] = useState<PickFor>({});
   const [ready, setReady] = useState(false);
+  const [page, setPage] = useState<Page>('home'); // the page of the options sheet
+  const [pillOpen, setPillOpen] = useState(false);
+  const [tickMsg, setTickMsg] = useState<Tick | null>(null); // a message that just came, for the pill
+  const [otp, setOtp] = useState<{ code: string; from: string; until: number } | null>(null);
+  const [low, setLow] = useState(0); // when the battery ran low
+  const [fx, setFx] = useState(0); // when something last finished
+  const [vol, setVol] = useState(-1); // the volume while the fader moves
+  const status = useStatus();
 
   useEffect(() => {
     timed('saved state', store.load).then(() => {
@@ -87,7 +102,37 @@ function Launcher() {
   const unread = access ? notif.messages.length : 0;
   const media = access ? notif.media : null;
   const playing = !!media?.playing;
-  const weather = null; // no forecast source yet
+  const stamp = Math.floor(Date.now() / 600000); // counts ten minutes: the calendar and the forecast are read again when it changes
+  const cal = useEvents(st.cal, stamp);
+  const weather = useWeather(st.loc, Math.floor(stamp / 3));
+
+  // the last message stays on its line after it is read, in memory only, so the line never goes empty
+  const lastMsg = useRef({ sender: '', last: '', when: 0 });
+  if (msg) {
+    lastMsg.current = { sender: msg.sender, last: msg.lines.at(-1) ?? '', when: msg.time };
+  }
+  // a message that came in the last moments runs through the pill once. a code in it is shown for half a minute
+  const msgKey = msg ? `${msg.key}${msg.time}${msg.lines.length}` : '';
+  useEffect(() => {
+    if (!msg || Date.now() - msg.time > 15000) {
+      return;
+    }
+    const text = msg.lines.at(-1) ?? '';
+    setTickMsg({ from: msg.sender, text, t0: Date.now() });
+    const code = findCode(text);
+    if (code) {
+      setOtp({ code, from: msg.sender, until: Date.now() + 30000 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msgKey]);
+  // the battery running low is said once, when it crosses a fifth
+  const lastLevel = useRef(-1);
+  useEffect(() => {
+    if (lastLevel.current > 20 && status.level >= 0 && status.level <= 20 && !status.charging) {
+      setLow(Date.now());
+    }
+    lastLevel.current = status.level;
+  }, [status.level, status.charging]);
 
   useEffect(() => {
     const tc = DeviceEventEmitter.addListener('torchChanged', (on: boolean) => setTorch(!!on));
@@ -106,6 +151,10 @@ function Launcher() {
       const t = Date.now();
       const wait = timerEnd > t ? 1000 - (t % 1000) : 60000 - (t % 60000);
       id = setTimeout(() => {
+        if (timerEnd && Date.now() >= timerEnd) {
+          setTimerEnd(0);
+          setFx(Date.now()); // the timer ran out: one ring of dots in the pill
+        }
         setTick(n => n + 1);
         next();
       }, wait + 15);
@@ -116,39 +165,41 @@ function Launcher() {
 
   const now = new Date();
   const timerLeft = timerEnd > now.getTime() ? Math.ceil((timerEnd - now.getTime()) / 1000) : 0;
-  const input: WInput = {
+  const names = st.fav.map(f => f?.name.toLowerCase() ?? '');
+  const d: Data = {
     now,
-    h24: true,
-    unit: 'C',
+    events: cal.events,
+    cal: st.cal && cal.ok,
     weather,
     loc: st.loc,
     tasks: st.tasks,
     access,
     unread,
-    senders: access ? new Set(notif.messages.map(m => m.sender)).size : 0,
-    sender: msg?.sender ?? '',
-    playing,
+    sender: access ? lastMsg.current.sender : '',
+    last: access ? lastMsg.current.last : '',
+    when: lastMsg.current.when,
+    media,
     torch,
-    timerLeft,
+    timerEnd: timerLeft ? timerEnd : 0,
     tmin: st.tmin,
+    level: status.level,
+    charging: status.charging,
+    alarm: status.alarm,
+    volume: vol >= 0 ? vol : status.volume,
+    set: setOf(st.wid),
+    words: st.words,
+    fav: st.fav,
+    favNew: names.map(nm => (nm && access ? notif.messages.filter(m => m.sender.toLowerCase() === nm).length : 0)),
   };
   // tick makes the minute and the timer move
   void tick;
-  const outs = st.wid.map(x => render(x, input));
+  const sigs = st.wid.map(x => sig(x, d));
 
-  // the headline follows what is live: a message, a running timer, a song, otherwise the date
-  const live = !st.auto ? 'date' : unread ? 'message' : timerLeft ? 'timer' : playing ? 'music' : 'date';
-  const senders = input.senders;
-  const head: [string, string] =
-    live === 'message'
-      ? [(msg?.sender ?? '') + (senders > 1 ? ` +${senders - 1}` : ''), msg?.lines.at(-1) ?? '']
-      : live === 'timer'
-        ? ['Timer', `${(timerLeft / 60) | 0} min ${timerLeft % 60} s left`]
-        : live === 'music'
-          ? [media?.title ?? '', media?.artist ?? '']
-          : [now.toLocaleDateString('en', { weekday: 'long' }), now.toLocaleDateString('en', { month: 'long', day: 'numeric' })];
-  const tag = edit || live === 'date' ? null : live === 'music' ? 'playing' : live;
-  const editHead: [string, string] = mv != null && st.wid[mv] ? [`Move the ${st.wid[mv].k}`, 'tap a free spot'] : ['Edit home', 'tap or drag'];
+  // the serif line under the clock: the date or the user's own words. a short notice takes its place for a moment
+  const own = st.line === 'own' && !!st.words.trim();
+  const editLine = mv != null && st.wid[mv] ? `move the ${widName(st.wid[mv])} · tap a free spot` : 'edit the home · tap or drag';
+  const line = notice ? notice.join(' · ').toLowerCase() : edit ? editLine : own ? st.words : dateLine(now);
+  const marks: Mark[] = [status.alarm > 0 && 'alarm', timerLeft > 0 && 'timer', torch && 'torch', status.charging && 'charging'].filter((m): m is Mark => !!m);
 
   const say = (a: string, b: string) => {
     setNotice([a, b]);
@@ -163,6 +214,7 @@ function Launcher() {
       tray: [0, 1, 2, 3, 4, 5, 6, 7].map(i => c.tray[i] ?? null),
       dock: [ph ?? null, cam ?? null],
       acc: c.acc,
+      scheme: 'wall',
       auto: c.auto,
       icons: c.icons,
       msg: c.notif === true,
@@ -180,6 +232,7 @@ function Launcher() {
     setEdit(false);
     setMv(null);
     setSelW(null);
+    setPillOpen(false);
     Keyboard.dismiss();
   }, []);
 
@@ -216,24 +269,45 @@ function Launcher() {
     }
   };
 
-  const tapWidget = (i: number) => {
+  // the four people on keys come from the contacts used most, once the contacts may be read
+  const fillPeople = async () => {
+    if (!(await hasContacts()) && !(await askContacts())) {
+      return say('People', 'contacts are off');
+    }
+    const top = (await Sys.searchContacts('')) ?? [];
+    if (!top.length) {
+      return say('People', 'no contacts found');
+    }
+    store.set({ fav: [0, 1, 2, 3].map(k => (top[k] ? ({ name: top[k].name, number: top[k].number } as Fav) : null)) });
+  };
+  const allowCalendar = async () => {
+    const ok = await askCalendar();
+    store.set({ cal: ok });
+    if (!ok) {
+      say('Calendar', 'is off');
+    }
+  };
+
+  const tapWidget = (i: number, _x: number, y: number) => {
     const x = st.wid[i];
-    log(`tap ${x.k} widget`);
+    log(`tap ${widName(x)}`);
     if (edit) {
       setMv(null);
       setSelW(i);
       return setSheet('widget');
     }
     switch (x.k) {
-      case 'time':
-        return Sys.openClock(false);
-      case 'month':
-        return Sys.openCalendar();
       case 'day':
-      case 'tasks':
-        return setSheet('tasks');
+      case 'board':
+        return d.cal ? Sys.openCalendar() : allowCalendar();
+      case 'month':
+        return x.w === 1 ? Sys.openCalendar() : undefined; // the month itself answers a tap on a day
+      case 'tasks': {
+        const row = Math.floor((y - TASK_TOP) / TASK_ROW);
+        return row >= 0 && row < Math.min(3, st.tasks.length) ? toggleTask(row) : setSheet('tasks');
+      }
       case 'weather':
-        return say('Weather', st.loc ? 'no forecast source yet' : 'location is off');
+        return st.loc ? undefined : askLocation().then(ok => (ok ? store.set({ loc: true }) : say('Weather', 'location is off')));
       case 'music':
         return access ? Notifs.togglePlay() : Sys.openNotificationAccessSettings();
       case 'message':
@@ -241,8 +315,67 @@ function Launcher() {
       case 'torch':
         return Sys.torch(!torch).then(on => setTorch(!!on));
       case 'timer':
-        return timerLeft ? Sys.openClock(true) : startTimer(st.tmin);
+        return timerLeft ? Sys.openClock(true) : x.w === 1 ? startTimer(st.tmin) : say('Timer', 'turn the ring to set it');
+      case 'battery':
+        return Sys.openBattery?.();
+      case 'alarm':
+        return Sys.openClock(false);
+      case 'volume':
+        return setVolume(faderAt(y), true);
+      case 'sets':
+        return applySet(SETNAMES[(SETNAMES.indexOf(d.set as SetName) + 1) % SETNAMES.length]);
+      case 'words':
+        return openOptions('home');
+      case 'person': {
+        const who = st.fav[x.l ?? 0];
+        return who ? Sys.dial(who.number) : fillPeople();
+      }
     }
+  };
+
+  // a drag that belongs to the instrument: the timer is wound, the fader moved, the song sought. the day scales only look ahead
+  const volAt = useRef(0);
+  const setVolume = (v: number, done: boolean) => {
+    setVol(done ? -1 : v);
+    if (done || Date.now() - volAt.current > 80) {
+      volAt.current = Date.now();
+      Sys.setVolume?.(v);
+    }
+  };
+  const dragWidget = (i: number, g: Drag, done: boolean) => {
+    const x = st.wid[i];
+    if (x.k === 'volume') {
+      setVolume(faderAt(g.y), done);
+    } else if (done && x.k === 'timer') {
+      const min = Math.round(polar(g.x, g.y) * 60);
+      if (min >= 1) {
+        startTimer(min);
+      }
+    } else if (done && x.k === 'music' && media && media.duration > 0) {
+      Notifs.media?.('seek', polar(g.x, g.y) * media.duration);
+    }
+  };
+
+  // a set is a whole layout. the user's own layout is kept while a set is in use, and can be chosen again
+  const applySet = (name: SetName | 'own') => {
+    const mine = setOf(st.wid) === 'own' ? st.wid : st.own;
+    const next = name === 'own' ? mine : copySet(name);
+    if (!next) {
+      return;
+    }
+    store.set({ wid: next, own: mine });
+    if (next.some(w => w.k === 'person') && st.fav.every(f => !f)) {
+      hasContacts().then(ok => {
+        if (ok) {
+          fillPeople();
+        }
+      });
+    }
+  };
+  const openOptions = (pg: Page) => {
+    setPillOpen(false);
+    setPage(pg);
+    setSheet('options');
   };
 
   // a hold gives the widget's own actions
@@ -255,6 +388,8 @@ function Launcher() {
       ]);
     } else if (x.k === 'music' && access) {
       setWpop([{ label: playing ? 'pause' : 'play', onPress: () => (setWpop(null), Notifs.togglePlay()) }, editItem(i)]);
+    } else if (x.k === 'person') {
+      setWpop([{ label: 'choose again', onPress: () => (setWpop(null), fillPeople()) }, editItem(i)]);
     } else {
       setWpop([editItem(i)]);
     }
@@ -282,7 +417,7 @@ function Launcher() {
     setSheet(null);
   };
   const noRoom = (b: string) => say('No room', b);
-  const save = (w: ReturnType<typeof resize>, why: string) => (w ? (store.set({ wid: w }), true) : (noRoom(why), false));
+  const save = (w: ReturnType<typeof resize>, why: string) => (w ? (store.set(setOf(w) === 'own' ? { wid: w, own: w } : { wid: w }), true) : (noRoom(why), false));
   const tapCell = (c: number, r: number) => {
     if (mv != null) {
       if (save(moveTo(st.wid, mv, c, r), 'pick a bigger free spot')) {
@@ -307,14 +442,39 @@ function Launcher() {
     }
   };
 
-  // a sideways swipe moves the widget to its next level
-  const swipeWidget = (i: number, d: 1 | -1) =>
-    store.set(s => ({
-      wid: s.wid.map((x, j) => {
-        const n = j === i && x.k === 'day' && sz(x) === '2x2' ? 4 : 0;
-        return n ? { ...x, l: ((x.l ?? 0) + d + n) % n } : x;
-      }),
-    }));
+  // a sideways swipe on the music: the next or the last song
+  const swipeWidget = (i: number, dir: 1 | -1) => {
+    if (st.wid[i].k === 'music' && access) {
+      Notifs.media?.(dir > 0 ? 'next' : 'prev', 0);
+    }
+  };
+
+  // the keys of the open pill
+  const pillKey = (k: PillKey, x: Item) => {
+    switch (k.act) {
+      case 'prev':
+      case 'next':
+        return Notifs.media?.(k.act, 0);
+      case 'toggle':
+        return Notifs.togglePlay();
+      case 'reply':
+        return setPillOpen(false), setSheet('message');
+      case 'read':
+        return msg && Notifs.markSeen(msg.key), setTickMsg(null);
+      case 'copy':
+        return otp && Sys.copy(otp.code), setOtp(null), say('Copied', 'the code');
+      case 'torch':
+        return Sys.torch(false).then(on => setTorch(!!on));
+      case 'clock':
+        return setPillOpen(false), Sys.openClock(true);
+      case 'alarms':
+        return setPillOpen(false), Sys.openClock(false);
+      case 'action':
+        return x.live && Notifs.act?.(x.live.key, k.n ?? 0);
+      case 'open':
+        return setPillOpen(false), x.live && Notifs.open?.(x.live.key);
+    }
+  };
 
   // icons load in the background once the app list is known, so scrolling finds them ready
   useEffect(() => {
@@ -328,9 +488,10 @@ function Launcher() {
   const unreadPkg = useCallback((a: AppInfo) => !!msgPkg && a.packageName === msgPkg, [msgPkg]);
 
   // the widgets get handlers that never change and always run the latest code
-  const latest = useRef({ tapWidget, holdWidget, swipeWidget, dropWidget });
-  latest.current = { tapWidget, holdWidget, swipeWidget, dropWidget };
-  const onWidget = useCallback((i: number) => latest.current.tapWidget(i), []);
+  const latest = useRef({ tapWidget, holdWidget, swipeWidget, dropWidget, dragWidget });
+  latest.current = { tapWidget, holdWidget, swipeWidget, dropWidget, dragWidget };
+  const onWidget = useCallback((i: number, x: number, y: number) => latest.current.tapWidget(i, x, y), []);
+  const onDragWidget = useCallback((i: number, g: Drag, done: boolean) => latest.current.dragWidget(i, g, done), []);
   const onHoldWidget = useCallback((i: number) => latest.current.holdWidget(i), []);
   const onSwipeWidget = useCallback((i: number, d: 1 | -1) => latest.current.swipeWidget(i, d), []);
   const onDropWidget = useCallback((i: number, dc: number, dr: number) => latest.current.dropWidget(i, dc, dr), []);
@@ -340,10 +501,10 @@ function Launcher() {
   // swipe up anywhere on home opens the app list
   const swipe = useRef({ open: (_t: boolean) => {}, can: true });
   swipe.current.open = t => openDrawer(t);
-  swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit;
+  swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit && !pillOpen;
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => swipe.current.can && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onMoveShouldSetPanResponderCapture: (_, g) => swipe.current.can && !gesture.busy && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
       onPanResponderRelease: (_, g) => g.dy < -60 && swipe.current.open(false),
     }),
   ).current;
@@ -386,34 +547,62 @@ function Launcher() {
   return (
     <ThemeCtx.Provider value={theme}>
       <LayoutCtx.Provider value={layout}>
-        <View style={{ flex: 1, backgroundColor: theme.bg }} onLayout={e => {
+        <View style={{ flex: 1, backgroundColor: theme.pic ? 'transparent' : theme.bg }} onLayout={e => {
             const { width, height } = e.nativeEvent.layout;
             setSize(o => (o && o.width === width && o.height === height ? o : { width, height }));
           }} {...pan.panHandlers}>
           <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Profiler id="home" onRender={onRender}>
           <Home
-            head={notice ?? (edit ? editHead : head)}
-            tag={notice ? null : tag}
+            clock={st.clock}
+            now={now}
+            line={line}
+            marks={marks}
+            tall={own && !notice && !edit}
             wid={st.wid}
-            outs={outs}
-            title={media?.title ?? ''}
+            sigs={sigs}
+            d={d}
             tray={trayApps}
             dock={dockApps}
             unread={unread}
-            playing={playing}
-            bars={playing ? Array.from({ length: 12 }, () => 1 + ((Math.random() * 3) | 0)) : []}
             heldSlot={pop ? slotName(pop.slot) : null}
             dimmed={!!pop || !!wpop}
             onWidget={onWidget}
             onHoldWidget={onHoldWidget}
             onSwipeWidget={onSwipeWidget}
+            onDragWidget={onDragWidget}
             onApp={launch}
             onHoldApp={(a, slot) => holdApp(a, slot)}
             onAdd={slot => openDrawer(false, slot)}
-            onPill={() => openDrawer(true)}
-            onEmptyHold={() => enterEdit()}
+            onEmptyHold={() => openOptions('home')}
             whatsAppPkg={a => !!msg && a.packageName === msg.pkg}
+            pill={
+              <LivePill
+                input={{
+                  otp: access ? otp : null,
+                  tick: access ? tickMsg : null,
+                  msg: msg ? { from: msg.sender, text: msg.lines.at(-1) ?? '' } : null,
+                  unread,
+                  low,
+                  level: status.level,
+                  charging: status.charging,
+                  timerEnd: timerLeft ? timerEnd : 0,
+                  alarm: status.alarm,
+                  torch,
+                  lives: access ? notif.live : [],
+                }}
+                media={media}
+                opt={st.pill}
+                fx={fx}
+                active={!drawer.open && !sheet && !pop && !wpop}
+                open={pillOpen}
+                onOpen={setPillOpen}
+                onCalm={() => openDrawer(true)}
+                onHold={() => openOptions('pill')}
+                onKey={pillKey}
+                bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s)}
+              />
+            }
             edit={edit}
             sel={sheet === 'widget' ? selW : null}
             mv={mv}
@@ -506,6 +695,33 @@ function Launcher() {
                 }
                 store.set({ people: v });
               }}
+            />
+          </Sheet>
+          <Sheet open={sheet === 'options'} onClose={() => setSheet(null)} kb={kb}>
+            <Options
+              page={page}
+              onPage={setPage}
+              kb={kb}
+              set={setOf(st.wid)}
+              own={setOf(st.wid) === 'own' ? st.wid : st.own}
+              onSet={applySet}
+              clock={st.clock}
+              onClock={c => store.set({ clock: c })}
+              scheme={st.scheme}
+              onScheme={v => store.set({ scheme: v })}
+              wallColours={wallC ? { wall: (st.dark ? wallC.dark : wallC.light).pri, quiet: (st.dark ? wallC.dark : wallC.light).sec } : null}
+              acc={st.acc}
+              onAcc={c => store.set({ acc: c, scheme: 'fixed' })}
+              picture={st.wall}
+              onPicture={v => store.set({ wall: v })}
+              line={st.line}
+              onLine={l => store.set({ line: l })}
+              words={st.words}
+              onWords={w => store.set({ words: w })}
+              onEdit={() => enterEdit()}
+              onMore={() => setSheet('settings')}
+              pill={st.pill}
+              onPill={v => store.set({ pill: v })}
             />
           </Sheet>
           <Sheet open={sheet === 'icons'} onClose={() => setSheet(null)} kb={kb}>

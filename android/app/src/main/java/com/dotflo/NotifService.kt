@@ -1,5 +1,6 @@
 package com.dotflo
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.ComponentName
@@ -9,7 +10,10 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -92,6 +96,81 @@ class NotifService : NotificationListenerService() {
         if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
     }
 
+    /** the next or the last song, or a place in this one (ms) */
+    fun media(cmd: String, position: Double) {
+        val t = controller()?.transportControls ?: return
+        when (cmd) {
+            "next" -> t.skipToNext()
+            "prev" -> t.skipToPrevious()
+            "seek" -> t.seekTo(position.toLong())
+        }
+    }
+
+    /**
+     * What other apps are doing right now, read from their ongoing notifications: a call, a route, a download,
+     * a stopwatch or a recording, or an Android 16 live update (an order, a ride). Nothing is stored.
+     */
+    fun liveList(): com.facebook.react.bridge.WritableArray {
+        val out = Arguments.createArray()
+        val list = try { activeNotifications } catch (_: Exception) { return out }
+        for (sbn in list) {
+            val n = sbn.notification
+            if (sbn.packageName == packageName) continue
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+            val ongoing = n.flags and Notification.FLAG_ONGOING_EVENT != 0
+            val promoted = Build.VERSION.SDK_INT >= 36 && n.flags and Notification.FLAG_PROMOTED_ONGOING != 0
+            val ex = n.extras
+            val max = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+            val steady = max > 0 && !ex.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+            val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+            val kind = when {
+                !ongoing && !promoted -> null
+                n.category == Notification.CATEGORY_CALL -> "call"
+                n.category == Notification.CATEGORY_NAVIGATION -> "nav"
+                promoted -> "live"
+                n.category == Notification.CATEGORY_STOPWATCH || chrono -> "clock"
+                steady -> "progress"
+                else -> null
+            } ?: continue
+            val acts = Arguments.createArray()
+            n.actions?.take(3)?.forEach { acts.pushString(it.title?.toString() ?: "") }
+            out.pushMap(Arguments.createMap().apply {
+                putString("key", sbn.key)
+                putString("pkg", sbn.packageName)
+                putString("kind", kind)
+                putString("title", ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
+                putString("text", ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "")
+                putString("short", if (Build.VERSION.SDK_INT >= 36) n.shortCriticalText ?: "" else "")
+                putDouble("progress", if (steady) ex.getInt(Notification.EXTRA_PROGRESS, 0).toDouble() / max else -1.0)
+                putDouble("base", if (chrono) n.`when`.toDouble() else 0.0)
+                putBoolean("down", ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false))
+                putArray("actions", acts)
+            })
+            if (out.size() >= 6) break
+        }
+        return out
+    }
+
+    /** press one of a notification's own buttons */
+    fun act(key: String, i: Int): Boolean {
+        val sbn = activeNotifications.firstOrNull { it.key == key } ?: return false
+        val a = sbn.notification.actions?.getOrNull(i) ?: return false
+        return runCatching { a.actionIntent.send() }.isSuccess
+    }
+
+    /** open what the notification would open when tapped */
+    fun open(key: String): Boolean {
+        val sbn = activeNotifications.firstOrNull { it.key == key } ?: return false
+        val pi = sbn.notification.contentIntent ?: return false
+        return runCatching {
+            // since android 14 the one who sends another app's intent has to allow it to start a screen
+            val opts = if (Build.VERSION.SDK_INT >= 34)
+                ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+            else null
+            pi.send(this, 0, null, null, null, null, opts)
+        }.isSuccess
+    }
+
     fun messageList(): com.facebook.react.bridge.WritableArray {
         val out = Arguments.createArray()
         val list = try { activeNotifications } catch (_: Exception) { return out }
@@ -171,14 +250,25 @@ class NotifService : NotificationListenerService() {
             return Arguments.createMap().apply {
                 putBoolean("access", s != null)
                 putArray("messages", s?.messageList() ?: Arguments.createArray())
+                putArray("live", s?.liveList() ?: Arguments.createArray())
                 if (s?.mediaMap() != null) putMap("media", s.mediaMap()) else putNull("media")
             }
         }
 
+        private val main = Handler(Looper.getMainLooper())
+        @Volatile private var queued = false
+
+        /** a download can post its notification many times a second: what js gets is the state a moment later, once */
         fun push() {
-            val r = react ?: return
-            if (!r.hasActiveReactInstance()) return
-            r.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("notifState", state())
+            if (queued) return
+            queued = true
+            main.postDelayed({
+                queued = false
+                val r = react
+                if (r != null && r.hasActiveReactInstance()) {
+                    r.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("notifState", state())
+                }
+            }, 120)
         }
     }
 }

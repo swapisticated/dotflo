@@ -92,12 +92,22 @@ const P = {
   pause: 'M8 5v14M16 5v14',
   musicOff: 'M9 18V6l10-2v9M3 3l18 18M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
+  alarm: 'M12 8v4l2.5 2M5 3L2.5 5.5M19 3l2.5 2.5M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14',
+  bolt: 'M13 3L6 13h5l-1 8 7-10h-5z',
+  prev: 'M6 5v14M19 5l-10 7 10 7z',
+  next: 'M18 5v14M5 5l10 7-10 7z',
+  reply: 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1',
+  read: 'M2 13l4 4 8-9M10 16l1 1 9-10',
 };
+export type IconName = keyof typeof P;
 
-export function Ic({ name, size = 24, color }: { name: keyof typeof P; size?: number; color?: string }) {
+/** set while a widget is being dragged (a fader, a dial): the home then does not take the drag for its swipe up */
+export const gesture = { busy: false };
+
+export function Ic({ name, size = 24, color, w = 2 }: { name: keyof typeof P; size?: number; color?: string; w?: number }) {
   const t = useTheme();
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? t.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? t.ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
       <Path d={P[name]} />
     </Svg>
   );
