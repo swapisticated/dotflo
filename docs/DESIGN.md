@@ -97,7 +97,7 @@ Designed on a 360 by 800 frame, on a four-column grid with 16px side margins and
 | 58 | headline, left aligned at x 20. top right: a small mono label and a tiny accent square, only when something is live |
 | 146 | the widget area, 328 by 328: 4 by 4 cells of 76 with 8px gaps |
 | 482 | eight app circles (60px) in two rows of four |
-| bottom 30 | dock: circle, dot pill (136 by 54), circle |
+| bottom 30 | dock: circle, dot pill (136 by 54, a 26 by 7 dot display; opens to 324 by 232), circle |
 
 The strip between the apps and the dock is intentionally empty.
 

@@ -88,6 +88,16 @@ aside ul{padding-left:18px;line-height:1.75;margin:18px 0 26px}.md{display:flex;
 .shps{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}.shp{display:grid;justify-items:center;gap:6px;padding:8px;border-radius:14px;font:11px 'JetBrains Mono',monospace;color:var(--lab)}.shp i{display:block;border:1.5px solid var(--mut);border-radius:14px}
 .shp[aria-pressed=true]{color:var(--ink)}.shp[aria-pressed=true] i{background:var(--ink);border-color:var(--ink)}.shp:disabled{opacity:.3}
 .z11{width:26px;height:26px;border-radius:50%!important}.z21{width:56px;height:26px;border-radius:13px!important}.z22{width:56px;height:56px}.z42{width:118px;height:56px}
+.dsp{width:136px;height:54px}
+.isl{position:absolute;left:112px;bottom:30px;width:136px;height:54px;border-radius:27px;background:var(--sf);z-index:1;overflow:hidden;transition:left .38s cubic-bezier(.2,.9,.2,1),width .38s cubic-bezier(.2,.9,.2,1),height .38s cubic-bezier(.2,.9,.2,1),border-radius .38s}
+.isl.open{left:18px;width:324px;height:232px;border-radius:34px}.editing .isl{visibility:hidden}
+.isl .mini{position:absolute;left:0;bottom:0;width:136px;height:54px;display:grid;place-items:center;transition:opacity .15s,transform .12s}.isl .mini:active{transform:scale(.95)}.isl.open .mini{opacity:0;pointer-events:none}
+.isl .mini svg{width:114px}.isl .lv{right:7px}
+.isl .big{position:absolute;left:0;bottom:0;width:324px;height:232px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;opacity:0;pointer-events:none;transition:opacity .15s}.isl.open .big{opacity:1;pointer-events:auto;transition:opacity .2s .14s}
+.isl .big svg{width:262px}.il{font:12px 'JetBrains Mono',monospace;color:var(--lab);margin:12px 0 auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ik{display:flex;gap:10px}.ik button{width:48px;height:48px;border-radius:50%;background:var(--bg);display:grid;place-items:center}.ik .pr{background:var(--ink);color:var(--bg)}.ik .sx{background:none;border:1px dotted var(--mut)}
+.isl circle{fill:var(--dot);r:1.7px;transition:fill .25s,r .25s}.isl .mini circle{r:3px;fill:color-mix(in srgb,var(--mut) 45%,transparent)}
+.isl circle.on,.isl circle.hot{r:3.8px}.isl circle.mid{r:2.8px}.isl circle.on{fill:var(--ink)}.isl circle.mid{fill:var(--mid)}.isl circle.hot{fill:var(--acc)}
 .sm .shp{padding:6px 4px;gap:4px}.sm .z11{width:18px;height:18px}.sm .z21{width:38px;height:18px}.sm .z22{width:38px;height:38px;border-radius:10px}.sm .z42{width:80px;height:38px;border-radius:10px}
 .tile:not(.disc) circle{fill:var(--dot);r:1.7px;transition:fill .35s,r .35s}.tile:not(.disc) .on{fill:var(--ink);r:3.3px}.tile:not(.disc) .mid{fill:var(--mid);r:2.4px}.tile:not(.disc) .hot{fill:var(--acc);r:3.3px}
 .tl{position:absolute;left:17px;right:17px;bottom:14px;font:11px 'JetBrains Mono',monospace;color:var(--lab);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,12 +114,12 @@ aside ul{padding-left:18px;line-height:1.75;margin:18px 0 26px}.md{display:flex;
 <li><b>widgets:</b> a 4 by 4 grid, four sizes. tap to open its page or do its action (torch, timer, play). swipe sideways for more (weather, day). hold for its actions</li>
 <li><b>disc:</b> tap to play or pause, swipe for the next song, hold for more</li>
 <li><b>apps:</b> eight on the home, two in the dock. hold for shortcuts, change, remove</li>
-<li><b>pill:</b> search apps, people, sums, or the web</li>
+<li><b>pill:</b> a small dot display. calm: a grille, unread messages as orange dots, tap to search. live: it shows the one live thing (a code, a new message scrolling by, a timer, charging, music). tap to open it into a panel with keys. swipe sideways when more than one thing is live</li>
 <li><b>swipe up:</b> all apps. <b>swipe down:</b> messages. up and down always belong to the home</li>
 <li><b>hold an empty spot:</b> edit the home. tap a widget to resize, change, move or remove it; tap a free spot to add one; drag to move</li>
 <li><b>settings:</b> in the edit bar, or the round button in all apps</li>
 </ul>
-<button class="tg" data-x="theme">light / dark</button> <button class="tg" data-x="msg">new message</button> <button class="tg" data-x="first">first run</button></aside>
+<button class="tg" data-x="theme">light / dark</button> <button class="tg" data-x="msg">new message</button> <button class="tg" data-x="first">first run</button> <button class="tg" data-x="charge">charger</button> <button class="tg" data-x="otp">otp code</button></aside>
 <script>
 // ---------- data ----------
 const A={phone:"call",messages:"chat_bubble",camera:"photo_camera",whatsapp:"nf232",spotify:"nf1bc",chrome:"nf268",gmail:"mail",maps:"location_on",photos:"photo_library",instagram:"nf16d",youtube:"nf16a",github:"nf09b",calendar:"calendar_month",settings:"settings",slack:"nf198",telegram:"nf2c6",reddit:"nf281",notes:"sticky_note_2",clock:"schedule",files:"folder",calculator:"calculate",contacts:"person",termux:"terminal",tokn:"neurology",drive:"cloud",linkedin:"nf0e1"};
@@ -126,7 +136,7 @@ const today=new Date().getDate();
 const EVENTS={[today]:[["10:30","standup"]],[today+2]:[["19:00","dinner with maya"]],[today+5]:[["09:00","dentist"]]};
 
 // ---------- state ----------
-const S={auto:true,access:true,isDefault:true,h24:true,unit:"C",playing:true,song:0,pos:11,timer:0,tmin:5,torch:false,edit:false,first:false,askedDef:false,
+const S={auto:true,access:true,isDefault:true,h24:true,unit:"C",playing:true,song:0,pos:11,timer:0,tmin:5,torch:false,edit:false,batt:78,charging:false,otp:null,tick:null,pi:0,iopen:false,first:false,askedDef:false,
  notes:[{app:"whatsapp",from:"maya",msgs:["see you tomorrow?","7 pm?"]}],
  tasks:[{t:"read 20 pages",n:8,d:true},{t:"water the plants",n:5,d:true},{t:"fix the bike",n:14,d:false},{t:"reply to maya",n:3,d:false},{t:"gym",n:9,d:false}],
  alarms:[{t:"07:00",d:"weekdays",on:true},{t:"09:30",d:"weekend",on:false}],
@@ -142,13 +152,15 @@ const left=()=>Math.max(0,Math.ceil((S.timer-Date.now())/1000));
 
 // ---------- markup ----------
 const p=document.querySelector(".p"),$=s=>p.querySelector(s);
-const TW=15,PITCH=9.6,at=(r,c)=>r*TW+c;
+const TW=15,PITCH=9.6,PC=26,PR=7,at=(r,c)=>r*TW+c; // PC by PR: the dot field inside the dock pill
 const grid=(cols,rows,y=r=>r*PITCH+4.8)=>rng(0,cols*rows).map(k=>`<circle cx="${(k%cols)*PITCH+4.8}" cy="${y(k/cols|0)}" style="transition-delay:${(Math.random()*180)|0}ms"/>`).join("");
 const ticks=Array.from({length:60},(_,i)=>{const t=i/60*Math.PI*2;return `<circle cx="${80+Math.sin(t)*70}" cy="${80-Math.cos(t)*70}" r="${i%15?.8:1.6}" fill="var(--mut)"/>`}).join("");
 p.innerHTML=`<h2 class="hd" data-act="headline" role="button" tabindex="0"></h2>
 <button class="tag" data-act="headline" aria-label="open"><span></span><i></i></button>
 <div class="tiles"></div><div class="apps"></div>
-<div class="dock"><span class="ds"></span><button class="pill" data-act="search" aria-label="search"><svg viewBox="0 0 84 28" aria-hidden="true">${rng(0,48).map(k=>`<circle cx="${k%12*7+3.5}" cy="${(k/12|0)*7+3.5}" r="1.9"/>`).join("")}</svg></button><span class="ds"></span></div>
+<div class="dock"><span class="ds"></span><i class="dsp"></i><span class="ds"></span></div>
+<div class="isl"><button class="mini" data-act="isl" aria-label="search"><svg viewBox="0 0 ${PC*PITCH} ${PR*PITCH}" aria-hidden="true">${grid(PC,PR)}</svg><i class="lv"></i></button>
+<div class="big"><svg viewBox="0 0 ${PC*PITCH} ${PR*PITCH}" aria-hidden="true">${grid(PC,PR)}</svg><p class="il"></p><div class="ik"></div></div></div>
 <div class="eb"><button class="a" data-act="settings" aria-label="settings"><span class="ic">tune</span></button><button class="pill" data-act="done">done</button><button class="a" data-act="addw" aria-label="add a widget"><span class="ic">add</span></button></div>
 <div class="dr"><h2></h2><div class="dg"></div><div class="rail"></div><div class="sb"><label><span class="ic">search</span><input aria-label="search" autocomplete="off" spellcheck="false"></label><button class="a" data-act="settings" aria-label="settings"><span class="ic">tune</span></button><button class="a" data-act="close" aria-label="close"><span class="ic">close</span></button></div>
 <div class="kb">${["qwertyuiop","asdfghjkl","zxcvbnm"].map(w=>`<div>${[...w].map(c=>`<button data-act="key" data-v="${c}">${c}</button>`).join("")}</div>`).join("")}<div><button class="wd sp" data-act="key" data-v=" ">space</button><button class="wd" data-act="key" data-v="del">delete</button><button class="wd" data-act="key" data-v="go">open</button></div></div></div>
@@ -232,9 +244,56 @@ const draw=()=>{const now=new Date,lv=live();p.classList.toggle("editing",S.edit
   if(l)l.textContent=r.label||"";if(r.t)el.querySelectorAll("[data-t]").forEach((e,k)=>e.textContent=r.t[k]);
   el.querySelectorAll(".lv i").forEach((e,k)=>e.classList.toggle("on",k===(x.l||0)))});
  const busy=new Set(S.access?S.notes.map(c=>c.app):[]);p.querySelectorAll("[data-slot]").forEach(x=>x.classList.toggle("n",busy.has(x.dataset.v)));
- const gh=S.playing&&S.access?rng(0,12).map(()=>1+(Math.random()*3|0)):[],u=unread();
- p.querySelectorAll(".pill circle").forEach((c,k)=>{const col=k%12,row=k/12|0;c.setAttribute("class",row===0&&col<u?"w":row>0&&gh[col]>=4-row?"l":"")})};
+ pill()};
 const song=n=>{S.song=(S.song+n+SONGS.length)%SONGS.length;S.pos=0;S.playing=true;draw()};
+
+// ---------- the dock pill: a dot display for whatever is live ----------
+// calm: a speaker grille; unread messages are accent dots; a tap opens search.
+// live (a code, a new message, a timer, charging, music): the dots show it; a tap opens the pill into a panel with keys.
+Object.assign(G,{A:"7E1111117E",B:"7F49494936",C:"3E41414122",D:"7F4141221C",E:"7F49494941",F:"7F09090901",G:"3E4149497A",H:"7F0808087F",I:"417F41",J:"2040413F01",K:"7F08142241",L:"7F40404040",M:"7F020C027F",
+ N:"7F0408107F",O:"3E4141413E",P:"7F09090906",Q:"3E4151215E",R:"7F09192946",S:"4649494931",T:"01017F0101",U:"3F4040403F",V:"1F2040201F",W:"3F4038403F",X:"6314081463",Y:"0708700807",Z:"6151494543",
+ "?":"0201510906","!":"5F",".":"60",",":"5030","+":"08083E0808","-":"080808","'":"03",";":"00"});
+// 3 by 5 digits for denser readouts (codes, battery)
+const F3={0:"111101101101111",1:"010110010010111",2:"111001111100111",3:"111001111001111",4:"101101111001001",5:"111100111001111",6:"111100111101111",7:"111001001001001",8:"111101111101111",9:"111101111001111","%":"101001010100101"};
+const frame=()=>({on:new Set,mid:new Set,hot:new Set});
+// text to columns of dots, [bits, accent]; parts: [[text, accent], ...]
+const strip=parts=>{const o=[];parts.forEach(([s,h])=>[...s.toUpperCase()].forEach(c=>{const g=G[c]||"0000";for(let i=0;i<g.length/2;i++)o.push([parseInt(g.substr(i*2,2),16),h]);o.push([0,h])}));o.pop();return o};
+const paint=(cols,x0,f)=>{for(let x=0;x<PC;x++){const k=cols[x-x0];if(k)for(let j=0;j<7;j++)if(k[0]>>j&1)(k[1]?f.hot:f.on).add(j*PC+x)}return f};
+const small=(s,x0,f,set)=>{[...s].forEach((c,n)=>{const g=F3[c]||"";for(let j=0;j<5;j++)for(let i=0;i<3;i++){const x=x0+n*4+i;if(g[j*3+i]==="1"&&x<PC)set.add((j+1)*PC+x)}});return f};
+let eqh=rng(0,PC).map(()=>1+(Math.random()*6|0)),fc=0,ikh="";
+const PF={
+ calm:()=>{const f=frame();for(let i=0;i<Math.min(unread(),PC/2);i++)f.hot.add(i*2);return f},
+ otp:()=>{const f=frame();return small(S.otp.code,(PC-23)>>1,f,f.hot)},
+ ticker:()=>{const t=S.tick||S.ikd,c=strip([[t.from+": ",1],[t.text,0]]),st=S.tick?S.tick.step:fc%(c.length+PC);return paint(c,PC-st,frame())},
+ timer:()=>{const s=left(),c=strip([[two(s/60|0)+((Date.now()/500|0)%2?";":":")+two(s%60),0]]);return paint(c,(PC-c.length)>>1,frame())},
+ charge:()=>{const f=frame(),n=Math.min(10,Math.round(S.batt/10)),a=n+1+((Date.now()/350|0)%Math.max(1,10-n));
+  for(let c=0;c<12;c++){f.on.add(c);f.on.add(6*PC+c)}for(let j=1;j<6;j++){f.on.add(j*PC);f.on.add(j*PC+11)}for(let j=2;j<5;j++)f.on.add(j*PC+12);
+  for(let c=1;c<=10;c++)for(let j=1;j<6;j++)if(c<=n)f.on.add(j*PC+c);else if(c===a)f.hot.add(j*PC+c);
+  return S.batt<100?paint(strip([[String(S.batt),0]]),14,f):f},
+ music:()=>{const f=frame(),p=Math.min(PC-1,Math.floor(S.pos/W*PC));for(let c=0;c<PC;c++)for(let j=7-eqh[c];j<7;j++)(c===p&&j===7-eqh[c]?f.hot:c<=p?f.on:f.mid).add(j*PC+c);return f}};
+// keys in the open panel: [icon, action, value, primary]
+const PK={
+ music:()=>[SONGS[S.song][0]+" · "+SONGS[S.song][1],[["skip_previous","song",-1],[S.playing?"pause":"play_arrow","play",0,1],["skip_next","song",1],["open_in_new","launch","spotify"]]],
+ timer:()=>["timer · "+(left()/60|0)+" min "+left()%60+" s left",[["exposure_plus_1","tplus",0],["stop","timer",0,1],["alarm","go","clock"]]],
+ ticker:()=>[S.ikd.from+" · "+S.ikd.text,[["reply","conv",0,1],["done_all","read",0],["open_in_new","launch",S.ikd.app]]],
+ charge:()=>["charging · full in "+Math.round((100-S.batt)*1.5)+" min",[["battery_charging_full","launch","battery settings"]]],
+ otp:()=>["code from "+S.otp.from+" · "+Math.max(0,Math.ceil((S.otp.until-Date.now())/1000))+" s left",[["content_copy","copy",0,1],["close","otpx",0]]]};
+const kinds=()=>[S.otp&&"otp",S.tick&&"ticker",S.timer&&"timer",S.charging&&"charge",S.playing&&S.access&&"music"].filter(Boolean);
+const kindNow=()=>{const L=kinds();return L.length?L[S.pi%L.length]:"calm"};
+const valid=k=>k==="otp"?!!S.otp:k==="timer"?!!S.timer:k==="charge"?S.charging:k==="ticker"?S.notes.some(c=>c.from===S.ikd.from):S.access;
+const islOpen=()=>{const k=kindNow();if(k==="calm")return open(true,true);S.iopen=true;S.ik=k;S.ikd=k==="ticker"?{...S.tick}:null;pill()};
+const islClose=()=>{S.iopen=false;pill()};
+const cycle=dir=>{const L=kinds();if(L.length<2)return;S.pi=(S.pi+dir+L.length)%L.length;if(S.iopen){S.ik=kindNow();S.ikd=S.ik==="ticker"?{...S.tick}:null}pill()};
+const pill=()=>{const isl=$(".isl");if(S.iopen&&(S.edit||!valid(S.ik)))S.iopen=false;isl.classList.toggle("open",S.iopen);
+ const k=S.iopen?S.ik:kindNow(),f=PF[k](),L=kinds();
+ isl.querySelectorAll("svg").forEach(svg=>svg.querySelectorAll("circle").forEach((c,n)=>{const v=f.hot.has(n)?"hot":f.on.has(n)?"on":f.mid.has(n)?"mid":"";if(c.getAttribute("class")!==v)c.setAttribute("class",v)}));
+ $(".isl .mini").setAttribute("aria-label",k==="calm"?"search":k+", open");
+ $(".isl .lv").innerHTML=L.length>1?L.map(x=>`<i class="${x===k?"on":""}"></i>`).join(""):"";
+ if(S.iopen){const[l,keys]=PK[k](),h=keys.map(([i,a,v,pr])=>`<button class="${pr?"pr":""}" data-act="${a}" data-v="${v}" aria-label="${i.replace(/_/g," ")}"><span class="ic">${i}</span></button>`).join("")+`<button class="sx" data-act="search" aria-label="search"><span class="ic">search</span></button>`;
+  $(".il").textContent=l;if(ikh!==h){ikh=h;$(".ik").innerHTML=h}}};
+// the pill runs faster than the clock: the ticker moves one column every 60 ms, about three letters a second
+setInterval(()=>{fc++;if(S.tick&&++S.tick.step>S.tick.len+PC)S.tick=null;if(S.otp&&S.otp.until<Date.now())S.otp=null;
+ if(fc%5===0&&S.playing)eqh=eqh.map(h=>Math.max(1,Math.min(7,h+(Math.random()*5|0)-2)));if(S.charging&&fc%60===0&&S.batt<100)S.batt++;pill()},60);
 
 // ---------- opening an app ----------
 const launch=(k,e)=>{if(A[k])S.use[k]=(S.use[k]||0)+1;S.notes=S.notes.filter(c=>c.app!==k);draw();
@@ -350,7 +409,7 @@ const place=(c,r)=>{const x=S.wid[mv],c2=Math.min(c,4-x.w),r2=Math.min(r,4-x.h);
 const drop=g=>{const x=S.wid[g.i],a=$(".tiles").getBoundingClientRect(),b=g.el.getBoundingClientRect(),c=Math.min(Math.max(Math.round((b.left-a.left)/84),0),4-x.w),r=Math.min(Math.max(Math.round((b.top-a.top)/84),0),4-x.h);
  if(free(c,r,x.w,x.h,g.i)){x.c=c;x.r=r}else{const hit=S.wid.filter((y,j)=>j!==g.i&&!(c>=y.c+y.w||y.c>=c+x.w||r>=y.r+y.h||y.r>=r+x.h));
   if(hit.length===1&&hit[0].w===x.w&&hit[0].h===x.h){const y=hit[0];[y.c,x.c]=[x.c,y.c];[y.r,x.r]=[x.r,y.r]}else flash("No room","drop it on a free spot")}home();draw()};
-const newMsg=()=>{const[app,from,text]=INCOMING[S.inc=((S.inc??-1)+1)%INCOMING.length],i=S.notes.findIndex(c=>c.app===app&&c.from===from),c=i<0?{app,from,msgs:[]}:S.notes.splice(i,1)[0];c.msgs.push(text);S.notes.unshift(c);draw();fill();renderPage()};
+const newMsg=()=>{const[app,from,text]=INCOMING[S.inc=((S.inc??-1)+1)%INCOMING.length],i=S.notes.findIndex(c=>c.app===app&&c.from===from),c=i<0?{app,from,msgs:[]}:S.notes.splice(i,1)[0];c.msgs.push(text);S.notes.unshift(c);const tx=text.length>40?text.slice(0,39)+"...":text;S.tick={from,text:tx,app,step:0,len:strip([[from+": ",1],[tx,0]]).length};S.pi=0;draw();fill();renderPage()};
 const firstRun=()=>{open(false);closePage();shut();unpop();mv=null;Object.assign(S,{tray:Array(8).fill(null),access:false,isDefault:false,first:true,askedDef:false,timer:0,edit:false});home();draw()};
 
 // ---------- what every tap does ----------
@@ -376,6 +435,8 @@ const ACT={
  wdel:v=>{S.wid.splice(+v,1);shut();home();draw()},
  pick:v=>{const[k,s]=v.split(":"),[w,h]=dims(s),o=pk||{},x=S.wid[o.i],b=spot(w,h,o.i??-1,...(x?[x.c,x.r]:[o.c||0,o.r||0]));if(!b)return;
   const y={k,w,h,c:b[0],r:b[1],l:0};x?Object.assign(x,y):S.wid.push(y);shut();home();draw()},
+ isl:islOpen,play:()=>{S.playing=!S.playing;draw()},tplus:()=>{S.timer+=60000;draw()},
+ copy:()=>{flash("Copied",S.otp.code.replace(/(...)/,"$1 "));S.otp=null;pill()},otpx:()=>{S.otp=null;pill()},
  pgclose:closePage,prime,
  set:v=>{const i=v.indexOf(":"),k=v.slice(0,i);SET[k](v.slice(i+1));home();draw();renderPage();if(k==="access"||k==="default"){shut();if(k==="access"&&S.access)flash("Allowed","messages and music are on")}else if(p.classList.contains("sht"))settings()},
  conv:v=>note(+v),send:v=>send(+v),read:v=>{S.notes.splice(+v,1);shut();draw();renderPage()},
@@ -397,12 +458,14 @@ p.addEventListener("pointerdown",e=>{moved=skip=false;clearTimeout(ht);const t=e
  if(S.edit){if(tl)drag={el:tl,i:+tl.dataset.w,x:e.clientX,y:e.clientY,on:false};return}
  if(sl)ht=setTimeout(()=>held(()=>menuSlot(sl)),380);else if(tl)ht=setTimeout(()=>held(()=>menuTile(+tl.dataset.w)),380);
  else if(ce&&!pick)ht=setTimeout(()=>held(()=>menuApp(ce.dataset.k)),420);
- else if(!p.matches(".open,.paged")&&!t.closest("button,[data-act]"))ht=setTimeout(()=>held(()=>edit()),520)});
+ else if(!p.matches(".open,.paged")&&!t.closest("button,[data-act],.isl"))ht=setTimeout(()=>held(()=>edit()),520)});
 addEventListener("pointermove",e=>{if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>12)clearTimeout(ht);
  if(drag&&(drag.on||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>12)){drag.on=true;drag.el.classList.add("drag");drag.el.style.transform=`translate(${e.clientX-drag.x}px,${e.clientY-drag.y}px)`}});
 addEventListener("pointerup",e=>{clearTimeout(ht);const g=drag;drag=null;if(g&&g.on){moved=true;dn=null;return drop(g)}
  if(!dn)return;const d=dn,dx=e.clientX-d.x,dy=e.clientY-d.y;dn=null;if(Math.hypot(dx,dy)<12)return;moved=true;if(S.edit)return;
  const hor=Math.abs(dx)>Math.abs(dy),dir=dx<0?1:-1;
+ if(S.iopen){if(!hor&&dy>60)islClose();else if(hor)cycle(dir);return}
+ if(hor&&d.t.closest(".isl"))return cycle(dir);
  if(p.classList.contains("sht")){if(!hor&&dy>80&&st.scrollTop===0)shut();return}
  if(S.page){if(!hor&&dy>80&&pb.scrollTop===0)closePage();return}
  if(p.classList.contains("open")){if(!hor&&dy>80&&dg.scrollTop===0)open(false);return}
@@ -410,13 +473,15 @@ addEventListener("pointerup",e=>{clearTimeout(ht);const g=drag;drag=null;if(g&&g
  if(dy<-60)open(true);else if(dy>60)page("messages")});
 p.addEventListener("click",e=>{if(moved){moved=false;return}if(skip){skip=false;return}const t=e.target;
  if(pe.classList.contains("on")){const b=t.closest(".pop [data-act]");unpop();if(b)ACT[b.dataset.act](b.dataset.v,e);return}
+ if(S.iopen&&!t.closest(".isl"))return islClose();
+ const k=t.closest(".isl .big [data-act]");if(k&&!["song","play","tplus"].includes(k.dataset.act))islClose();
  if(p.classList.contains("sht")&&!t.closest(".st"))return shut();
  const b=t.closest("[data-act]");if(b&&!b.disabled)ACT[b.dataset.act](b.dataset.v,e)});
 
 // ---------- clock tick and the test buttons beside the phone ----------
 let n=0;setInterval(()=>{n++;if(S.playing&&S.access&&n%5===0&&++S.pos>=W)song(1);
  if(S.timer&&!left()){S.timer=0;flash("Timer","done",2500)}draw();if(S.page==="clock"&&S.timer)two2($(".pg h2"),...PAGES.clock().h)},600);
-document.querySelector("aside").addEventListener("click",e=>{const x=e.target.dataset.x;if(x==="theme")p.classList.toggle("dark");if(x==="msg")newMsg();if(x==="first")firstRun()});
+document.querySelector("aside").addEventListener("click",e=>{const x=e.target.dataset.x;if(x==="theme")p.classList.toggle("dark");if(x==="msg")newMsg();if(x==="first")firstRun();if(x==="charge"){S.charging=!S.charging;S.pi=0}if(x==="otp"){S.otp={code:String(100000+Math.random()*899999|0),from:"bank",until:Date.now()+60000};S.pi=0}pill()});
 home();draw();fill();open(false);shut();closePage();
-window.T={S,p,inp,fill,draw,home,open,page,settings,note,prime,askDefault,newMsg,firstRun,menuTile,edit,done,wsheet,picker,hold:k=>menuSlot($(`[data-slot][data-v=${k}]`)),set:o=>{Object.assign(S,o);home();draw()}};
+window.T={S,p,inp,fill,draw,home,pill,kinds,kindNow,open,page,settings,note,prime,askDefault,newMsg,firstRun,menuTile,edit,done,wsheet,picker,hold:k=>menuSlot($(`[data-slot][data-v=${k}]`)),set:o=>{Object.assign(S,o);home();draw()}};
 </script>

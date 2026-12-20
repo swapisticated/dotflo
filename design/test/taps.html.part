@@ -30,6 +30,22 @@ tap(wk("torch"));ok("torch on, filled",S.torch&&wk("torch").classList.contains("
 T.newMsg();T.newMsg();ok("2 convs: headline +1, badge on apps",/\+1/.test(head())&&p.querySelectorAll(".apps .n").length>=1);
 tap(wk("message"));ok("several -> messages page",S.page==="messages");tap(q("[data-act=clear]"));tap(q("[data-act=pgclose]"));
 tap(wk("message"));ok("nothing new -> messages page",S.page==="messages");tap(q("[data-act=pgclose]"));
+// the dock pill
+const mini=()=>q(".isl .mini");S.tick=null;S.playing=false;T.draw();ok("pill calm when nothing is live",T.kindNow()==="calm");tap(mini());ok("calm tap opens search",p.classList.contains("open")&&p.classList.contains("typing"));tap(q("[data-act=close]"));
+S.playing=true;T.pill();ok("music live in the pill",T.kindNow()==="music"&&mini().querySelectorAll(".on,.mid").length>20);
+tap(mini());ok("tap opens the panel",S.iopen&&q(".isl").classList.contains("open")&&/frank ocean/.test(q(".il").textContent));
+tap(q('.isl [data-act=song][data-v="1"]'));ok("next from the panel, stays open",S.song===1&&S.iopen);
+tap(q('.isl [data-act=play]'));ok("pause from the panel, stays open",!S.playing&&S.iopen);tap(q('.isl [data-act=play]'));
+swipe(q(".isl .big"),0,100);ok("swipe down closes the panel",!S.iopen);
+tap(mini());tap(q(".hd"));ok("tap outside closes, does nothing else",!S.iopen&&!S.page);
+T.newMsg();ok("new message takes the pill",T.kindNow()==="ticker");const s0=S.tick.step;await w(400);ok("ticker moves",S.tick.step>s0+3);
+tap(mini());ok("message panel",/reply/.test(q(".ik").innerHTML));tap(q(".isl [data-act=conv]"));ok("reply key -> reply sheet, panel closed",p.classList.contains("sht")&&!S.iopen);tap(q(".hd"));
+S.tick=null;S.timer=Date.now()+60000;S.pi=0;T.pill();ok("timer comes before music",T.kindNow()==="timer"&&q(".isl .lv").children.length===2);
+swipe(mini(),-80,0);ok("swipe sideways = next live thing",T.kindNow()==="music");swipe(mini(),80,0);
+tap(mini());tap(q(".isl [data-act=tplus]"));ok("+1 min, stays open",S.timer-Date.now()>100000&&S.iopen);tap(q(".isl [data-act=timer]"));ok("stop closes the panel",!S.timer&&!S.iopen);
+S.otp={code:"482913",from:"bank",until:Date.now()+60000};S.pi=0;T.pill();ok("code in the pill, in the accent",T.kindNow()==="otp"&&mini().querySelectorAll(".hot").length>20);
+tap(mini());tap(q(".isl [data-act=copy]"));ok("copy",!S.otp&&/Copied/.test(head()));await w(1600);
+S.charging=true;S.pi=0;T.pill();ok("charging in the pill",T.kindNow()==="charge"&&mini().querySelectorAll(".on").length>40);S.charging=false;S.notes=[];T.draw();
 // edit the home
 await hold(p,700);ok("hold empty = edit home",S.edit&&/Edit home/.test(head())&&cells()===0&&q(".eb").offsetParent!==null);
 swipe(q(".hd"),0,-120);ok("no swipes while editing",!p.classList.contains("open"));
@@ -54,11 +70,11 @@ tap(q(".eb [data-act=addw]"));ok("add from the edit bar",/Add a widget/.test(sh(
 ok("torch back in the only free spot",(x=>x&&x.c===3&&x.r===3)(wo("torch"))&&cells()===0);
 tap(q(".eb [data-act=settings]"));ok("settings from the edit bar",/Settings/.test(sh()));tap(q('[data-v="theme:light"]'));ok("light",!p.classList.contains("dark"));tap(q('[data-v="theme:dark"]'));tap(q(".hd"));
 tap(q("[data-act=done]"));ok("done",!S.edit&&cells()===0&&!p.classList.contains("editing"));
-tap(q(".pill"));tap(q(".sb [data-act=settings]"));ok("settings from the app list",/Settings/.test(sh()));tap(q(".st [data-act=edit]"));ok("settings -> edit home",S.edit&&!p.classList.contains("open"));tap(q("[data-act=done]"));
+swipe(q(".hd"),0,-120);tap(q(".sb [data-act=settings]"));ok("settings from the app list",/Settings/.test(sh()));tap(q(".st [data-act=edit]"));ok("settings -> edit home",S.edit&&!p.classList.contains("open"));tap(q("[data-act=done]"));
 await hold(wk("time"));tap(q(".pop [data-act=edit]"));ok("widget hold -> edit with its sheet",S.edit&&/Time/.test(sh()));tap(q(".hd"));tap(q("[data-act=done]"));
 // the rest of the home
 await hold(q('.apps [data-v=chrome]'));tap(q(".pop [data-act=remove]"));ok("remove app",S.tray[1]===null);tap(q(".apps .add"));tap(q('.dg [data-v=github]'));ok("pick app",S.tray[1]==="github");
-tap(q(".pill"));T.inp.value="12*4";T.fill();ok("search sum",/= 48/.test(q(".dr h2").textContent));tap(q("[data-act=close]"));
+T.open(true,true);T.inp.value="12*4";T.fill();ok("search sum",/= 48/.test(q(".dr h2").textContent));tap(q("[data-act=close]"));
 swipe(q(".hd"),0,-120);ok("swipe up = all apps",p.classList.contains("open"));tap(q("[data-act=close]"));swipe(q(".hd"),0,120);ok("swipe down = messages",S.page==="messages");tap(q("[data-act=pgclose]"));
 T.firstRun();ok("first run",head().startsWith("Pick your apps")&&p.querySelectorAll(".apps .add").length===8);
 tap(q(".apps .add"));tap(q('.dg [data-v=whatsapp]'));tap(q(".apps .add"));tap(q('.dg [data-v=maps]'));await w(700);ok("asks default",/Make dotflo/.test(sh()));tap(q('[data-v="default:0"]'));

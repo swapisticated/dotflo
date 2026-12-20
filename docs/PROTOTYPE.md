@@ -1,8 +1,8 @@
 # the prototype
 
-`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v8.html` are frozen earlier steps and are not edited.
+`design/braun.html` is the current prototype. Open it in Chrome and use the mouse like a finger. `braun-v1.html` to `braun-v9.html` are frozen earlier steps and are not edited.
 
-All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux with a mouse, plus a scripted run of 61 checks made with real tap, hold, swipe and drag events (2026-12-20, `design/test/taps.html.part`). Nobody has used it with a thumb on a phone.
+All data is fake. Nothing talks to a phone. The page needs an internet connection for icon fonts. It has only been checked in Chrome on Linux with a mouse, plus a scripted run of 80 checks made with real tap, hold, swipe and drag events (2026-12-20, `design/test/taps.html.part`). Nobody has used it with a thumb on a phone.
 
 **The rule this version was built to:** nothing on screen is only for show. Every visible thing answers a tap. Holds and swipes are extra ways to do something a tap can also reach.
 
@@ -33,7 +33,7 @@ From top to bottom: the headline, a widget area of 4 by 4 cells (each cell 76 by
 | app circle | opens the app | menu: app shortcuts, `change app`, `remove`, `app info` | |
 | empty slot (`+`) | opens the app list to pick an app for that slot | | |
 | dock circle | opens the app | same menu as apps | |
-| dock pill | search with the keyboard up | | |
+| dock pill | calm: search with the keyboard up. live: opens the pill into a panel with keys | | left or right: the next live thing |
 | empty space | | edit the home | up: all apps. down: messages |
 
 Ten apps are on the home: eight circles and two in the dock.
@@ -96,7 +96,20 @@ Each slides up over the home, has the two-line headline, a scrolling body and a 
 
 ## dock pill
 
-The grille is 12 by 4 dots. Top row: one accent dot per unread message. Lower rows move while music plays.
+A dot display, 26 by 7 dots, the same size and place as before (136 by 54). It shows the one thing that is live, in dots, and goes back to a grille when nothing is.
+
+| state | when | the dots | tap opens a panel with |
+|---|---|---|---|
+| code | a one-time code arrived (60 s) | the six digits in small accent dots | copy, close |
+| message | a message arrived, once | sender (accent) and text scroll through like an LED sign, about three letters a second, cut at 40 letters | reply, mark as read, open chat |
+| timer | a timer runs | `mm:ss`, the colon blinks | +1 min, stop, open clock |
+| charging | plugged in | a battery that fills, a pulse moving through the empty part, the percent | battery settings |
+| music | playing | an equaliser across the pill; the played part lit, the rest grey, the current column accent | previous, play or pause, next, open spotify |
+| calm | nothing live | a grille; one accent dot per unread message | (a tap opens search) |
+
+- The order above is the priority. When more than one thing is live, tiny dots on the right edge show how many, and a sideways swipe on the pill moves between them.
+- The panel grows out of the pill to the full dock width (324 by 232): the same dots, larger; one line of mono text; round keys; search is always the last key. Tap outside or swipe down closes it. Keys that leave the home (reply, open, search, stop, copy) close it; previous, next, play and +1 min keep it open.
+- The `charger` and `otp code` buttons beside the phone fake those two events; `new message` also starts the ticker.
 
 ## app list and search
 
@@ -151,6 +164,8 @@ Research means other launchers do it or Android documents it. Nothing has been t
 | widgets on a grid with apps below | owner's decision (2026-12-20), after Nothing OS and Minimaa |
 | the 4 by 4 widget area, the default six widgets, which sizes each kind takes, the day rows, torch and timer as widgets | an agent's choice; not confirmed |
 | the three dock behaviours | an agent's proposals; not yet accepted or rejected one by one |
+| the pill as a live dot display that opens into a panel; which things count as live and their order | owner asked for a dynamic pill (2026-12-20); the form is an agent's choice. idea seen in research: a \"dynamic island\" pill for codes, charging, timers |
+| reading a one-time code from notifications | Android: needs notification access, like messages |
 
 ## how to check a change
 

@@ -33,12 +33,14 @@ Read `CLAUDE.md` first. Dates are 2026 unless noted. The project itself started 
 - (same) Editing: tap a widget for sizes, move, change, remove; tap a free cell to add; drag to move or swap. No automatic reflow.
 - (same) Inside a widget only sideways swipes count; up and down stay with the home.
 - (same) The time widget no longer turns into the timer; the timer has its own widget and the headline.
+- (same, after "make the pill actually dynamic") The pill keeps its size and shape; only its dots change. It shows codes, a message ticker, timer, charging or music, and opens into a panel with keys. Cost: while something is live, search takes two taps (pill, then search) or a swipe up.
 
 ## open
 
 - React Native or Kotlin.
 - Which dock behaviours stay: pill opens search, hold for shortcuts, live dots.
 - More than six apps on home: folders, a second page, or something else.
+- The headline and the pill can show the same live thing (music, timer). Whether the headline should go back to the date when the pill carries it.
 - Whether apps should also live on the widget grid (as on Nothing and Pixel) or stay in their own rows below it.
 - Several notifications from several apps.
 - Design of the edge panel.
