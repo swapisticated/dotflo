@@ -1,4 +1,5 @@
 import React from 'react';
+import { SANS } from '../lib/theme';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { KIND, KINDS, dims, spot, sz, type Kind, type Wid } from '../lib/widgets';
@@ -31,7 +32,7 @@ function Shape({ size, small, on, off, onPress }: { size: string; small?: boolea
           backgroundColor: on ? t.ink : 'transparent',
         }}
       />
-      <Text style={{ fontFamily: 'monospace', fontSize: 11 * s, color: on ? t.ink : t.lab }}>{size}</Text>
+      <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: on ? t.ink : t.lab }}>{size}</Text>
     </Pressable>
   );
 }
@@ -44,7 +45,7 @@ const Btn = ({ label, onPress }: { label: string; onPress: () => void }) => {
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({ flex: 1, height: 46 * s, borderRadius: 23 * s, borderWidth: 1, borderColor: t.mut, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-      <Text style={{ fontWeight: '700', fontSize: 14 * s, color: t.ink }}>{label}</Text>
+      <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 14 * s, color: t.ink }}>{label}</Text>
     </Pressable>
   );
 };
@@ -85,7 +86,7 @@ export function Picker({ wid, skip, change, onPick }: { wid: Wid[]; skip: number
       <Head a={change ? 'Change widget' : 'Add a widget'} b="pick one and its size" size={28} style={{ marginBottom: 8 * s }} />
       {KINDS.map(k => (
         <View key={k} style={{ minHeight: 50 * s, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ fontWeight: '700', fontSize: 16 * s, color: t.ink }}>{k}</Text>
+          <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 16 * s, color: t.ink }}>{k}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
             {KIND[k].map(size => {
               const [w, h] = dims(size);
@@ -134,7 +135,7 @@ export function EditBar({ onSettings, onDone, onAdd }: { onSettings: () => void;
         accessibilityLabel="done"
         onPress={onDone}
         style={({ pressed }) => ({ width: 136 * s, height: 54 * s, borderRadius: 27 * s, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-        <Text style={{ fontWeight: '700', fontSize: 16 * s, color: t.bg }}>done</Text>
+        <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 16 * s, color: t.bg }}>done</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="add a widget" onPress={onAdd} style={ring}>
         <Ic name="plus" size={24 * s} />

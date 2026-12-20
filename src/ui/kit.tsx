@@ -2,7 +2,7 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MONO, type Theme } from '../lib/theme';
+import { SANS, SERIF, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import type { IconPaths } from '../lib/dotIcons';
@@ -35,30 +35,34 @@ export function useMakeLayout(measured: { width: number; height: number } | null
 export const Ink = ({ children, style, ...p }: React.ComponentProps<typeof Text>) => {
   const t = useTheme();
   return (
-    <Text {...p} style={[{ color: t.ink }, style]}>
+    <Text {...p} style={[{ fontFamily: SANS, color: t.ink }, style]}>
       {children}
     </Text>
   );
 };
 
-/** the two-line headline: first line ink, second line grey */
+/** the two-line headline: first line bold sans in ink, second line serif italic in grey */
 export function Head({ a, b, size = 34, style }: { a: string; b: string; size?: number; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const { s } = useLayout();
   const f = size * Math.min(1, s * 1.02);
-  const base: TextStyle = {
+  const first: TextStyle = {
+    fontFamily: SANS,
     fontSize: f,
     lineHeight: f * 1.02,
     fontWeight: '700',
     letterSpacing: -1.2 * (f / 34),
     includeFontPadding: false,
+    color: t.ink,
   };
+  // the serif is drawn smaller than it looks, so it gets 12% more size to sit level with the sans
+  const second: TextStyle = { fontFamily: SERIF, fontStyle: 'italic', fontWeight: '400', fontSize: f * 1.12, lineHeight: f * 1.1, includeFontPadding: false, color: t.mut };
   return (
     <View style={style} accessible accessibilityRole="header" accessibilityLabel={`${a}, ${b}`}>
-      <Text numberOfLines={1} style={[base, { color: t.ink }]}>
+      <Text numberOfLines={1} style={first}>
         {a}
       </Text>
-      <Text numberOfLines={1} style={[base, { color: t.mut }]}>
+      <Text numberOfLines={1} style={second}>
         {b}
       </Text>
     </View>
@@ -68,7 +72,7 @@ export function Head({ a, b, size = 34, style }: { a: string; b: string; size?: 
 export const Mono = ({ children, style, ...p }: React.ComponentProps<typeof Text>) => {
   const t = useTheme();
   return (
-    <Text {...p} style={[{ fontFamily: MONO, fontSize: 11, color: t.lab }, style]}>
+    <Text {...p} style={[{ fontFamily: SANS, fontSize: 11, color: t.lab }, style]}>
       {children}
     </Text>
   );
@@ -202,7 +206,7 @@ export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: n
     return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
   }
   return (
-    <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: size * 0.4, color, includeFontPadding: false }}>
+    <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: size * 0.4, color, includeFontPadding: false }}>
       {app.name.trim().charAt(0).toLowerCase() || '?'}
     </Text>
   );
@@ -265,7 +269,7 @@ export function Pill({ label, onPress, ghost, disabled }: { label: string; onPre
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={{ color: ghost ? t.lab : t.ink, fontWeight: '600', fontSize: 17 * s, letterSpacing: 0.2, includeFontPadding: false, textAlignVertical: 'center' }}>
+        style={{ fontFamily: SANS, color: ghost ? t.lab : t.ink, fontWeight: '600', fontSize: 17 * s, letterSpacing: 0.2, includeFontPadding: false, textAlignVertical: 'center' }}>
         {label}
       </Text>
       {ghost ? null : <Ic name="arrow" size={20 * s} />}

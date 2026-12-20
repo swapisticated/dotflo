@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { SANS } from '../lib/theme';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useLayout, useTheme } from './kit';
 
@@ -41,7 +42,7 @@ export function Pop({ items, side, bottom, onClose }: { items: PopItem[]; side: 
               borderWidth: it.outline ? 1 : 0,
               borderColor: t.mut,
             }}>
-            <Text style={{ color: t.ink, fontWeight: '700', fontSize: 15 * s }}>{it.label}</Text>
+            <Text style={{ fontFamily: SANS, color: t.ink, fontWeight: '700', fontSize: 15 * s }}>{it.label}</Text>
           </Pressable>
         ))}
       </Animated.View>

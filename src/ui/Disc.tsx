@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { SANS } from '../lib/theme';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -37,7 +38,7 @@ export function Disc({ playing, onPress, size = 154, title }: { playing: boolean
         <Circle cx={77} cy={77} r={21} fill={t.ink} />
         <Path fill={t.bg} d={playing ? 'M71 69h4v16h-4zM79 69h4v16h-4z' : 'M72 68l13 9-13 9z'} />
         {title ? (
-          <SvgText x={77} y={119} fontSize={9} fontFamily="monospace" fill={t.lab} textAnchor="middle">
+          <SvgText x={77} y={119} fontSize={9} fontFamily={SANS} fill={t.lab} textAnchor="middle">
             {(title.length > 22 ? title.slice(0, 21) + '…' : title).toLowerCase()}
           </SvgText>
         ) : null}

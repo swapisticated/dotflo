@@ -41,4 +41,6 @@ export const makeTheme = (dark: boolean, acc: string): Theme => ({
   dark,
 });
 
-export const MONO = 'monospace';
+// bundled in android/app/src/main/assets/fonts (OFL). a family name picks <name>.ttf, <name>_bold.ttf, <name>_italic.ttf by weight and style
+export const SANS = 'InterTight';
+export const SERIF = 'InstrumentSerif';

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { SANS } from '../lib/theme';
 import { Animated, PanResponder, View } from 'react-native';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { field, labelled, levels, sz, type WOut, type Wid } from '../lib/widgets';
@@ -149,10 +150,10 @@ function WidgetView({ x, o, title, playing, onTap, onHold, onSwipe, edit = false
       <Svg width={312 * s} height={(312 * 118) / 288 * s} viewBox="0 0 288 118">
         {[0, 1, 2, 3].map(r => (
           <React.Fragment key={r}>
-            <SvgText x={0} y={r * 30 + 9} fontSize={8.5} fontFamily="monospace" fill={t.lab}>
+            <SvgText x={0} y={r * 30 + 9} fontSize={8.5} fontFamily={SANS} fill={t.lab}>
               {o.t?.[r * 2] ?? ''}
             </SvgText>
-            <SvgText x={288} y={r * 30 + 9} fontSize={8.5} fontFamily="monospace" fill={t.lab} textAnchor="end">
+            <SvgText x={288} y={r * 30 + 9} fontSize={8.5} fontFamily={SANS} fill={t.lab} textAnchor="end">
               {o.t?.[r * 2 + 1] ?? ''}
             </SvgText>
           </React.Fragment>

@@ -5,7 +5,7 @@ import { Sys, askContacts, askLocation } from '../lib/native';
 import { set as saveStore } from '../lib/store';
 import { nameOf, type AppInfo } from '../lib/search';
 import { STEPS, stepIndex, canContinue, ctaFor, cycleFaces, emptyChoices, recap, suggestTray, toggleTray, type Choices } from '../lib/setup';
-import { ACCENTS, MONO, makeTheme } from '../lib/theme';
+import { ACCENTS, SANS, makeTheme } from '../lib/theme';
 import { DotField } from './DotField';
 import { AppButton, Head, Pill, ThemeCtx, useLayout, useTheme } from './kit';
 
@@ -204,7 +204,7 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 30, backgroundColor: t.bg }}>
       {n > 0 ? (
         <Pressable accessibilityRole="button" accessibilityLabel="back" onPress={onBack} style={{ position: 'absolute', left: 20 * s, top: Math.max(26 * s, top + 4), padding: 6 }}>
-          <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>‹ back</Text>
+          <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab }}>‹ back</Text>
         </Pressable>
       ) : null}
       <Animated.View style={{ flex: 1, opacity: fade }}>
@@ -245,7 +245,7 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
                   return (
                     <View style={{ width: cw, alignItems: 'center', marginBottom: 14 * s, gap: 5 }}>
                       <AppButton app={a} invert={on} onPress={() => onTray(a.packageName)} />
-                      <Text numberOfLines={1} style={{ fontSize: 12, color: on ? t.ink : t.mut, maxWidth: cw - 4 }}>
+                      <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 12, color: on ? t.ink : t.mut, maxWidth: cw - 4 }}>
                         {nameOf(a, {})}
                       </Text>
                     </View>
@@ -279,7 +279,7 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
                       accessibilityState={{ selected: c.icons === k }}
                       onPress={() => onIcons(k)}
                       style={{ paddingHorizontal: 16 * s, height: 38 * s, borderRadius: 19 * s, justifyContent: 'center', borderWidth: 1, borderColor: c.icons === k ? t.ink : 'transparent', backgroundColor: c.icons === k ? t.bg : 'transparent' }}>
-                      <Text style={{ fontSize: 15, fontWeight: '600', color: c.icons === k ? t.ink : t.mut }}>{k === 'dots' ? 'dot matrix' : 'plain'}</Text>
+                      <Text style={{ fontFamily: SANS, fontSize: 15, fontWeight: '600', color: c.icons === k ? t.ink : t.mut }}>{k === 'dots' ? 'dot matrix' : 'plain'}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -300,7 +300,7 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
                       accessibilityState={{ selected: c.auto === v }}
                       onPress={() => onAuto(v as boolean)}
                       style={{ height: 36, paddingHorizontal: 15, borderRadius: 18, justifyContent: 'center', backgroundColor: c.auto === v ? t.tray : 'transparent', borderWidth: c.auto === v ? 1 : 0, borderColor: t.mut }}>
-                      <Text style={{ fontWeight: '700', fontSize: 14, color: c.auto === v ? t.ink : t.mut }}>{l as string}</Text>
+                      <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 14, color: c.auto === v ? t.ink : t.mut }}>{l as string}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -313,8 +313,8 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
                 ] as const
               ).map(([k, text, f, off]) => (
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38 }}>
-                  <Text style={{ width: 22, fontFamily: MONO, fontSize: 11, color: c.auto && faceName === f ? t.acc : t.lab }}>{k}</Text>
-                  <Text style={{ fontSize: 15, color: off ? t.mut : t.ink, textDecorationLine: off ? 'line-through' : 'none' }}>{text}</Text>
+                  <Text style={{ width: 22, fontFamily: SANS, fontSize: 11, color: c.auto && faceName === f ? t.acc : t.lab }}>{k}</Text>
+                  <Text style={{ fontFamily: SANS, fontSize: 15, color: off ? t.mut : t.ink, textDecorationLine: off ? 'line-through' : 'none' }}>{text}</Text>
                 </View>
               ))}
               <Note text={c.notif === true ? 'The words above follow the display. Swipe it to any face.' : 'Messages and music are off, so it stays on the time. Swipe it for the rest.'} />
@@ -328,15 +328,15 @@ function OnboardingBody({ n, c, hint, fade, face, faceName, apps, onBack, onChan
                   accessibilityHint="change this"
                   onPress={() => onChange(r.step)}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46 * s, borderBottomWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
-                  <Text style={{ flex: 1, fontSize: 16, color: t.ink }}>{r.label}</Text>
-                  <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', fontFamily: MONO, fontSize: 11, color: r.off ? t.mut : t.lab }}>{r.value}</Text>
-                  <Text style={{ fontFamily: MONO, fontSize: 14, color: t.mut }}>›</Text>
+                  <Text style={{ fontFamily: SANS, flex: 1, fontSize: 16, color: t.ink }}>{r.label}</Text>
+                  <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: 'right', fontFamily: SANS, fontSize: 11, color: r.off ? t.mut : t.lab }}>{r.value}</Text>
+                  <Text style={{ fontFamily: SANS, fontSize: 14, color: t.mut }}>›</Text>
                 </Pressable>
               ))}
             </ScrollView>
           ) : (
             <View>
-              <Text style={{ fontSize: 17 * Math.min(1, s * 1.05), lineHeight: 25 * Math.min(1, s * 1.05), color: t.lab }}>{body}</Text>
+              <Text style={{ fontFamily: SANS, fontSize: 17 * Math.min(1, s * 1.05), lineHeight: 25 * Math.min(1, s * 1.05), color: t.lab }}>{body}</Text>
               {st.why && !hint ? (
                 <View style={{ marginTop: 22 * s, gap: 12 }}>
                   <Why k="you get" v={st.why[0]} />
@@ -361,7 +361,7 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
   const t = useTheme();
   return (
     <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
-      <Text style={{ fontSize: 16, color: t.ink }}>{label}</Text>
+      <Text style={{ fontFamily: SANS, fontSize: 16, color: t.ink }}>{label}</Text>
       {children}
     </View>
   );
@@ -369,15 +369,15 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 
 const Note = ({ text }: { text: string }) => {
   const t = useTheme();
-  return <Text style={{ marginTop: 14, fontFamily: MONO, fontSize: 11, lineHeight: 17, color: t.lab }}>{text.toLowerCase()}</Text>;
+  return <Text style={{ marginTop: 14, fontFamily: SANS, fontSize: 11, lineHeight: 17, color: t.lab }}>{text.toLowerCase()}</Text>;
 };
 
 const Why = ({ k, v }: { k: string; v: string }) => {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
-      <Text style={{ width: 62, paddingTop: 2, fontFamily: MONO, fontSize: 11, color: t.lab }}>{k}</Text>
-      <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, color: t.ink }}>{v}</Text>
+      <Text style={{ width: 62, paddingTop: 2, fontFamily: SANS, fontSize: 11, color: t.lab }}>{k}</Text>
+      <Text style={{ fontFamily: SANS, flex: 1, fontSize: 14, lineHeight: 19, color: t.ink }}>{v}</Text>
     </View>
   );
 };
