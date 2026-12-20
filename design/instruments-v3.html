@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dotflo · instruments (mock)</title><link rel="icon" href="data:,">
+<style>
+/* instruments: the home as the face of a device, placed on the 4-column grid.
+   every widget is a control taken from a real machine and matched to the phone fact that behaves the same way.
+   left: the phone with three sets. right: every instrument on its own, with where it comes from.
+   everything is live and shares one state, so a tap in the list also shows on the phone. all data is fake.
+   third version (2026-12-20). the owner liked the dot instruments of the first one (instruments-v1.html) but asked for
+   no glow, no shine, no labels above the widgets and no glowing marks; the all-material redraw (instruments-material.html)
+   came out too close to a pixel launcher. so: the first drawings, cleaned, on real wallpapers.
+   colours are the material roles of the wallpaper, worked out with matugen. three are built in; on the owner's
+   machine a few of his own wallpapers are read from refs/walls/ (not in the repo). */
+@font-face{font-family:it;src:url(../android/app/src/main/assets/fonts/InterTight.ttf);font-weight:400}
+@font-face{font-family:it;src:url(../android/app/src/main/assets/fonts/InterTight_bold.ttf);font-weight:700}
+@font-face{font-family:is;src:url(../android/app/src/main/assets/fonts/InstrumentSerif_italic.ttf);font-style:italic}
+@font-face{font-family:itb;src:url(fonts/InterTight_black.ttf);font-weight:900}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0b0b;color:#8a8a8a;font:13px/1.5 it,sans-serif;display:flex;gap:44px;justify-content:center;align-items:flex-start;padding:30px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+[data-drag]{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+
+/* ---------- page ---------- */
+.right{width:736px}
+.right h1{font-size:15px;color:#ddd;margin-bottom:4px}
+.ctl{display:flex;gap:26px;margin:14px 0 8px;flex-wrap:wrap;align-items:flex-start}
+.ctl .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;max-width:420px}
+.ctl button{font-size:12px;background:#1c1c1c;color:#ccc;border-radius:99px;padding:6px 12px}
+.ctl button.on{background:#e8e8e8;color:#111}
+.ctl button.th{width:34px;height:50px;padding:0;border-radius:9px;background-size:cover;background-position:center;outline:2px solid transparent;outline-offset:2px}
+.ctl button.th.on{outline-color:#e8e8e8}
+#note{min-height:40px;margin-bottom:18px;max-width:640px}
+.cat{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--wall);border-radius:26px;padding:24px 24px 22px;color:var(--ink)}
+.card.w{grid-column:1/3}
+.stage{min-height:204px;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.card h3{font-size:15px;margin-bottom:6px}
+.card dl{display:grid;grid-template-columns:44px 1fr;gap:3px 10px;font-size:12px;line-height:1.45}
+.card dt{color:var(--lab)}.card dd{color:var(--mut)}
+
+/* ---------- phone ---------- */
+.phone{position:sticky;top:30px;flex:none;width:360px;height:800px;border-radius:38px;overflow:hidden;background:var(--wall);color:var(--ink);transition:background .6s}
+.wall{position:absolute;inset:0;background-size:cover;background-position:center}
+/* a picture gets one flat dark layer over it so the clock and the serif line stay readable */
+.wall::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--dim,0)}
+.bar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;color:var(--mut);font-feature-settings:"tnum"}
+.hero{position:absolute;left:22px;right:16px;top:52px;display:flex;flex-direction:column;gap:14px}
+.hero .live{font:italic 31px/1.1 is,serif;color:var(--mut);white-space:nowrap;outline:none}
+.hero .live.own{font-size:28px;white-space:normal}
+/* small marks under the date, shown only while true: alarm set, timer running, torch on, charging */
+.stat{display:flex;gap:9px;height:15px;margin-top:8px}
+.stat .ic{stroke:var(--mut)}
+/* the other clock: four heavy digits, two on two, each cut out of the one before it. the date sits beside it */
+.hero.cutmode{flex-direction:row;align-items:center;gap:18px;top:42px}
+.hero.cutmode .side{min-width:0;flex:1}
+.hero.cutmode .live{font-size:27px;line-height:1.08;white-space:normal}
+.hero.cutmode .live.own{font-size:22px}
+.cut{display:block}
+.cut text{font-family:itb,it,sans-serif;font-weight:900;text-anchor:middle;dominant-baseline:central;font-feature-settings:"tnum"}
+.cut .soft{fill:var(--mut)}
+.cut .bold{fill:var(--ink)}
+.cut .k{fill:#000;stroke:#000;stroke-linejoin:round}
+.dg circle{fill:var(--ink)}
+.dg .mn circle{fill:var(--mut)}   /* two tones: the hours bright, the minutes quieter */
+.dg{display:block}
+.colon{animation:breathe 2s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.25}}
+.home{position:absolute;left:16px;right:16px;top:236px}
+
+/* ---------- shared parts ---------- */
+.rw{display:flex;justify-content:space-between}
+.mut{color:var(--mut)}.s11{font-size:11px}.s13{font-size:13px}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big{font-weight:700;letter-spacing:-1px;line-height:1;font-feature-settings:"tnum"}
+.ic{stroke:var(--ink);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pill{height:76px;border-radius:38px;background:var(--sf);transition:background .6s}
+.circ{width:76px;height:76px;border-radius:50%;background:var(--sf);display:grid;place-items:center;flex:none;transition:background .6s}
+.sq{width:160px;height:160px;border-radius:30px;background:var(--sf);position:relative;transition:background .6s}
+[data-act]{transition:transform .1s}
+[data-act]:active{transform:scale(.96)}
+/* a key is a round key. apps, torch and timer are all keys. a value may be printed under one (the alarm time, the temperature) */
+.kc{width:76px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.k76{height:76px;justify-content:center}
+.kc small{font-size:10px;letter-spacing:.3px;color:var(--lab);line-height:12px;font-feature-settings:"tnum"}
+.key{position:relative;width:58px;height:58px;border-radius:50%;background:var(--key);display:grid;place-items:center;transition:background .3s,transform .1s}
+.key:active{transform:scale(.94)}
+.key.lit{background:var(--acc)}
+.key.lit .ic{stroke:var(--on)}
+.key .tm{font-size:13px;font-weight:700;color:var(--on);font-feature-settings:"tnum"}
+/* an app with something new shows the count on its key */
+.bdg{position:absolute;top:-1px;right:-1px;min-width:17px;height:17px;border-radius:9px;background:var(--acc);color:var(--on);font-size:10px;line-height:17px;font-weight:700;font-style:normal;text-align:center;padding:0 4px;font-feature-settings:"tnum"}
+.bdg:empty{display:none}
+.viz{display:flex;gap:var(--g);align-items:flex-end}
+.viz .c{display:flex;flex-direction:column-reverse;gap:var(--g)}
+.viz i{width:var(--d);height:var(--d);border-radius:50%;background:var(--acc);opacity:0;transition:opacity .12s}
+.viz i.on{opacity:1}
+
+/* ---------- band: the whole day as one tuning scale, the needle moves ---------- */
+.band{width:328px;height:58px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:baseline;height:14px}
+.ro{font-size:12px;color:var(--mut);font-feature-settings:"tnum";white-space:nowrap}
+.ro b{color:var(--ink)}
+.band .sc{position:absolute;left:0;right:0;top:26px;height:20px}
+.band .sc i{position:absolute;top:9px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--ink);opacity:.2}
+.band .sc i.h{top:5px;width:1.5px;height:11px;margin-left:-.75px;border-radius:1px;opacity:.3}
+.band .sc i.p{opacity:.6}
+.band .sc b{position:absolute;top:-4px;width:5px;height:5px;margin-left:-2.5px;background:var(--ink);transform:rotate(45deg)}
+.band .sc b.p{opacity:.3}
+.needle{position:absolute;width:2px;margin-left:-1px;border-radius:1px;background:var(--acc)}
+.band .needle{top:-8px;height:30px;transition:left .55s cubic-bezier(.3,1.5,.5,1)}
+.band.tuning .needle{transition:left .08s}
+.band .nums{position:absolute;left:0;right:0;top:46px;height:12px}
+.band .nums span{position:absolute;transform:translateX(-50%);font-size:9px;color:var(--lab);font-feature-settings:"tnum";line-height:12px}
+
+/* ---------- bands: hours, days and months slide under one fixed needle ---------- */
+.bands{width:328px}
+.bands .top{margin-bottom:6px}
+.win{position:relative;height:124px;border-radius:26px;background:var(--sf);overflow:hidden;transition:background .6s}
+.win .rowm{position:absolute;left:0;right:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 1%,#000 15%,#000 85%,transparent 99%);mask-image:linear-gradient(90deg,transparent 1%,#000 15%,#000 85%,transparent 99%)}
+.win .r1{top:10px;height:50px}.win .r2{top:68px;height:20px}.win .r3{top:97px;height:20px}
+.win .ln{position:absolute;left:18px;right:18px;height:1px;background:var(--ink);opacity:.08}
+.bd{position:absolute;inset:0;transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
+.bands.tuning .bd{transition:none}
+.bd i{position:absolute;width:1.5px;margin-left:-.75px;border-radius:1px;background:var(--ink);opacity:.35}
+.bd u{position:absolute;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--ink);opacity:.2}
+.bd span{position:absolute;font-size:10px;line-height:12px;color:var(--lab);white-space:nowrap;font-feature-settings:"tnum"}
+.bd span.c{color:var(--ink);font-weight:700}
+.bd b{position:absolute;top:0;transform:translateX(-50%);font-size:10px;line-height:12px;font-weight:400;color:var(--ink);white-space:nowrap}
+.bd b.p{opacity:.35}
+.bd b::after{content:"";position:absolute;left:50%;top:15px;width:4px;height:4px;margin-left:-2px;background:var(--ink);transform:rotate(45deg)}
+.r1 i{top:25px;height:9px}.r1 u{top:28px}.r1 span{top:37px;transform:translateX(-50%)}
+.r2 i,.r3 i{top:3px;height:14px}.r2 span,.r3 span{top:4px}
+.win .needle{left:124px;top:6px;bottom:6px}
+
+/* ---------- dial: music, and the wind-up timer ---------- */
+.dial{position:relative;width:160px;height:160px;border-radius:50%;background:var(--sf);transition:background .6s}
+.dial svg{position:absolute;inset:0}
+.dial svg circle{fill:var(--ink);transition:opacity .25s}
+.dial svg line{stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;opacity:.75}
+.dial .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;pointer-events:none}
+.dial .mid>*{pointer-events:auto}
+.dial .tt{text-align:center;width:104px;pointer-events:none}
+.dial .tt b{display:block;font-size:13px;line-height:1.25}
+.dial .tt span{font-size:11px;color:var(--mut);line-height:1.2;display:block}
+.play{width:50px;height:50px;border-radius:50%;background:var(--ink);display:grid;place-items:center;transition:transform .1s}
+.play:active{transform:scale(.94)}
+.play svg{position:static;fill:var(--sf)}
+
+/* ---------- weather: a range in a pill, a needle meter in a square, a small picture on a key ---------- */
+.g1{display:flex;align-items:center;gap:8px;padding:0 16px 0 18px;width:160px;cursor:pointer}
+.g1 .big{font-size:28px;width:46px}
+.rng{display:flex;gap:4px;margin:6px 0 4px}
+.rng i{width:5px;height:5px;border-radius:50%;background:var(--ink);opacity:.15;transition:all .3s}
+.rng i.p{opacity:.55}
+.rng i.n{background:var(--acc);opacity:1}
+.ends{display:flex;justify-content:space-between;width:68px;font-size:9px;color:var(--lab);font-feature-settings:"tnum";line-height:10px}
+.g2{cursor:pointer}
+.g2 svg{position:absolute;inset:0}
+.g2 .arc circle{fill:var(--ink);opacity:.16;transition:opacity .4s}
+.g2 .arc circle.p{opacity:.6}
+.g2 .ndl{transition:transform .8s cubic-bezier(.3,1.6,.5,1)}
+.g2 .ndl line{stroke:var(--ink);stroke-width:1.4;stroke-linecap:round}
+.g2 .ndl circle{fill:var(--acc)}
+.g2 .piv{fill:var(--key);stroke:var(--ink);stroke-width:1.2}
+.g2 text{font-size:9px;fill:var(--lab);font-feature-settings:"tnum"}
+.g2t{position:absolute;left:0;right:0;bottom:13px;text-align:center;white-space:nowrap}
+.g2t b{font-size:22px;letter-spacing:-.5px}
+.g2t span{font-size:11px;color:var(--mut);margin-left:4px}
+.sky{display:grid;grid-template-columns:repeat(11,3px);gap:1.4px}
+.sky i{width:3px;height:3px;border-radius:50%;background:var(--ink);opacity:0;transition:opacity .25s}
+.sky i.on{opacity:1}
+
+/* ---------- selector: one knob, a few printed positions ---------- */
+.sel svg{display:block}
+.sel .kb{fill:var(--key);transition:fill .6s}
+.sel .ix{stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}
+.sel .turn{transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+.sel .ps{fill:var(--ink);opacity:.3;transition:all .3s}
+.sel .ps.on{fill:var(--acc);opacity:1}
+
+/* ---------- messages: a counter and a line ---------- */
+.cnt{cursor:pointer}
+.cnt.zero .dg circle{opacity:.25}
+.pg{width:244px;padding:17px 26px 0 24px;cursor:pointer}
+.pg .l1{display:flex;align-items:baseline;justify-content:space-between}
+.pg .who{font-size:16px;font-weight:700}
+.pg .who.read{font-weight:400;color:var(--mut)}
+
+/* ---------- battery cells ---------- */
+.cl{width:160px;padding:19px 22px 0;cursor:pointer}
+.rng10{display:flex;justify-content:space-between}
+.rng10 i{width:7px;height:7px;border-radius:50%;background:var(--ink);opacity:.15}
+.rng10 i.p{opacity:.6}
+.rng10 i.n{background:var(--acc);opacity:1;animation:breathe 1.6s ease-in-out infinite}
+.cl .l1{display:flex;align-items:baseline;justify-content:space-between;margin-top:9px}
+.cl .l1 b{font-size:16px;font-feature-settings:"tnum"}
+
+/* ---------- fader: volume ---------- */
+.fd{width:76px;height:160px;border-radius:38px;background:var(--sf);position:relative;transition:background .6s}
+.fd .tk{position:absolute;left:17px;width:7px;height:1.5px;border-radius:1px;background:var(--ink);opacity:.3}
+.fd .tk.l{width:11px;opacity:.55}
+.fd .trk{position:absolute;left:46px;top:26px;height:100px;width:2px;margin-left:-1px;border-radius:1px;background:color-mix(in srgb,var(--ink) 15%,transparent)}
+.fd .fill{position:absolute;left:0;right:0;bottom:0;border-radius:1px;background:var(--ink);opacity:.6}
+.fd .kn{position:absolute;left:46px;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:var(--ink)}
+.fd .fv{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:10px;line-height:12px;color:var(--lab);font-feature-settings:"tnum"}
+
+/* ---------- flap date ---------- */
+.fl{width:76px;height:76px;border-radius:20px;background:var(--sf);text-align:center;cursor:pointer;transition:background .6s}
+.fl small{font-size:10px;color:var(--lab);letter-spacing:.3px;display:block;margin-top:1px}
+.flap{position:relative;width:60px;height:44px;margin:0 auto;top:7px;margin-bottom:8px;font-size:38px;font-weight:700;line-height:44px;letter-spacing:-1px;perspective:220px;font-feature-settings:"tnum"}
+.flap span{position:absolute;inset:0}
+.flap .t,.flap .ft{clip-path:inset(0 0 50% 0)}
+.flap .b,.flap .fb{clip-path:inset(50% 0 0 0)}
+.flap::after{content:"";position:absolute;left:-8px;right:-8px;top:50%;height:1.5px;margin-top:-.75px;background:var(--sf)}
+.flap.go .ft{animation:ft .17s ease-in forwards}
+.flap.go .fb{animation:fb .2s ease-out .17s both}
+@keyframes ft{to{transform:rotateX(-90deg)}}
+@keyframes fb{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+
+/* ---------- alarm: a small clock face with a mark on the rim ---------- */
+.al .rim{fill:var(--ink);opacity:.3}
+.al .hd{stroke:var(--ink);stroke-width:1.5;stroke-linecap:round}
+.al .hub{fill:var(--ink)}
+.al .mk{fill:var(--ink);opacity:.3}
+.al .mk.on{fill:var(--acc);opacity:1}
+
+/* ---------- words: your own line, printed ---------- */
+.words{width:328px;font:italic 24px/1.12 is,serif;color:var(--mut);outline:none;padding:0 6px;min-height:54px}
+
+/* ---------- dock: phone, the live pill, camera. the pill is the one from braun.html ---------- */
+.dock{position:absolute;left:22px;right:22px;bottom:34px;display:flex;align-items:center;justify-content:space-between}
+.ring{width:54px;height:54px;border-radius:50%;border:1.5px dotted color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center}
+/* the pill: a 26 by 7 dot display for whatever is live. a tap opens it into a panel with keys */
+.isl{position:absolute;left:112px;bottom:34px;width:136px;height:54px;border-radius:27px;background:var(--sf);z-index:2;overflow:hidden;
+  transition:left .38s cubic-bezier(.2,.9,.2,1),width .38s cubic-bezier(.2,.9,.2,1),height .38s cubic-bezier(.2,.9,.2,1),border-radius .38s}
+.isl.open{left:18px;width:324px;height:232px;border-radius:34px}
+.isl .mini{position:absolute;left:0;bottom:0;width:136px;height:54px;display:grid;place-items:center;transition:opacity .15s,transform .12s;cursor:pointer}
+.isl .mini:active{transform:scale(.95)}
+.isl.open .mini{opacity:0;pointer-events:none}
+.isl .mini svg{width:114px;display:block}
+.isl .lv{position:absolute;right:7px;top:50%;transform:translateY(-50%);display:grid;gap:4px}
+.isl .lv i{width:4px;height:4px;border-radius:50%;background:var(--mut);opacity:.6}
+.isl .lv i.on{background:var(--ink);opacity:1}
+.isl .pan{position:absolute;left:0;bottom:0;width:324px;height:232px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;opacity:0;pointer-events:none;transition:opacity .15s}
+.isl.open .pan{opacity:1;pointer-events:auto;transition:opacity .2s .14s}
+.isl .pan svg.fld{width:262px;display:block}
+.il{font-size:12px;color:var(--lab);margin:12px 0 auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-feature-settings:"tnum"}
+.ik{display:flex;gap:10px}
+.ik button{width:48px;height:48px;border-radius:50%;background:var(--wall);display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink)}
+.ik .pr{background:var(--ink)}
+.ik .pr .ic{stroke:var(--wall)}
+.ik .sx{background:none;border:1px dotted var(--mut)}
+.isl circle{fill:color-mix(in srgb,var(--ink) 13%,transparent);r:1.7px;transition:fill .25s,r .25s}
+.isl .mini circle{r:3px;fill:color-mix(in srgb,var(--mut) 40%,transparent)}
+.isl circle.on,.isl circle.hot{r:3.8px}
+.isl circle.mid{r:2.8px;fill:var(--mut)}
+.isl circle.on{fill:var(--ink)}
+.isl circle.hot{fill:var(--acc)}
+/* while a message shows: the unlit dots step back and changes are quick, so the letters stay sharp */
+.isl.txt circle{transition:fill .1s,r .1s}
+.isl.txt .mini circle:not(.on):not(.hot){fill:color-mix(in srgb,var(--mut) 15%,transparent)}
+/* the wide way: for the length of a message the pill takes the width of the dock */
+.isl .mini svg.fldw{display:none;width:272px}
+.isl.wide{left:18px;width:324px}
+.isl.wide .mini{width:324px}
+.isl.wide .mini svg.fld{display:none}
+.isl.wide .mini svg.fldw{display:block}
+/* two things live at once: the pill moves over and the second one sits beside it as a small round display.
+   a tap on the small one brings it forward. (apple's island does the same with a small circle.) */
+.isl.split{left:85px}
+.isl.split.open,.isl.split.wide{left:18px}
+.isl2{position:absolute;left:229px;bottom:38px;width:46px;height:46px;border-radius:50%;background:var(--sf);z-index:1;display:grid;place-items:center;
+  opacity:0;transform:translateX(-34px) scale(.4);pointer-events:none;transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .2s,background .6s}
+.isl2.on{opacity:1;transform:none;pointer-events:auto}
+.isl2:active{transform:scale(.92)}
+.isl2 svg{width:31px;display:block}
+.isl2 circle{fill:color-mix(in srgb,var(--mut) 28%,transparent);r:3px;transition:fill .2s,r .2s}
+.isl2 circle.on{fill:var(--ink);r:3.8px}
+.isl2 circle.hot{fill:var(--acc);r:3.8px}
+.ik .pr{color:var(--wall)}
+/* the pill's options: a sheet from the bottom. hold the pill to open it. every variant in this mock is meant to end up as a choice like these */
+.scrim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:4}
+.scrim.on{opacity:.5;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:668px;border-radius:34px 34px 0 0;background:var(--sf);z-index:5;padding:10px 22px 24px;overflow-y:auto;transform:translateY(102%);transition:transform .38s cubic-bezier(.2,.9,.2,1);color:var(--ink)}
+.sheet.up{transform:none}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--mut);opacity:.5;margin:0 auto 14px}
+.sh1{font-size:22px;font-weight:700;letter-spacing:-.4px}
+.sh2{font-size:12px;color:var(--mut);margin-top:2px}
+.osec{font-size:10px;letter-spacing:.6px;color:var(--lab);margin:15px 0 2px}
+.orow{display:flex;justify-content:space-between;align-items:center;height:40px;font-size:15px}
+.sw{width:46px;height:28px;border-radius:14px;background:var(--key);position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--mut);transition:transform .25s cubic-bezier(.3,1.5,.5,1),background .2s}
+.sw.on{background:var(--acc)}
+.sw.on::after{transform:translateX(18px);background:var(--on)}
+.seg3{display:flex;gap:8px;height:40px;align-items:center}
+.seg3 button{height:32px;padding:0 16px;border-radius:16px;background:var(--key);font-size:13px;color:var(--mut)}
+.seg3 button.on{background:var(--ink);color:var(--wall);font-weight:700}
+/* in the list: the three ways to show a message, running side by side */
+.dmrow{display:flex;align-items:center;gap:14px;margin:8px 0}
+.dmrow span{width:44px;font-size:11px;color:var(--lab)}
+.dm{height:54px;border-radius:27px;background:var(--sf);display:grid;place-items:center}
+.dm svg{display:block}
+.dm circle{r:3px;fill:color-mix(in srgb,var(--mut) 15%,transparent);transition:fill .1s,r .1s}
+.dm circle.on{fill:var(--ink);r:3.8px}
+.dm circle.hot{fill:var(--acc);r:3.8px}
+.homebar{position:absolute;bottom:8px;left:50%;width:110px;height:4px;margin-left:-55px;border-radius:2px;background:var(--mut);opacity:.6}
+</style></head>
+<body>
+
+<div class="phone" id="ph">
+  <div class="wall" id="wall"></div>
+  <div class="bar"><span>21:42</span><span>5g · 84%</span></div>
+  <div class="hero" id="hero">
+    <div id="time"></div>
+    <div class="side"><div class="live" id="live" spellcheck="false"></div><div class="stat" data-p="stat"></div></div>
+  </div>
+  <div class="home" id="home"></div>
+  <div class="dock">
+    <div class="ring"><svg class="ic" width="22" height="22" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
+    <div style="width:136px"></div>
+    <div class="ring"><svg class="ic" width="22" height="22" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+  </div>
+  <div class="isl" id="isl"><button class="mini" data-act="isl" data-drag="pill" aria-label="search"><svg class="fld" viewBox="0 0 249.6 67.2"></svg><svg class="fldw" viewBox="0 0 595.2 67.2"></svg><i class="lv"></i></button>
+    <div class="pan"><svg class="fld" viewBox="0 0 249.6 67.2"></svg><div class="il"></div><div class="ik"></div></div></div>
+  <button class="isl2" id="isl2" data-act="isl2" aria-label="next live thing"><svg viewBox="0 0 67.2 67.2"></svg></button>
+  <div class="scrim" id="scrim" data-act="sheetx"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="homebar"></div>
+</div>
+
+<div class="right">
+  <h1>instruments · mock</h1>
+  <div>the home as the face of a device, on the grid. every widget is a control from a real machine, matched to the phone fact that behaves the same way. seventeen below, all working. every variant here (the sets, the clock, the colours, how a message shows) is meant to become a choice for the user, not something to pick one of. taps and drags are shared with the phone. nothing glows, and nothing is labelled from above.</div>
+  <div class="ctl">
+    <div>set on the phone<div class="row" id="sets"><button data-s="radio">radio</button><button data-s="tuner">tuner</button><button data-s="desk">desk</button></div></div>
+    <div>wallpaper<div class="row" id="walls"></div></div>
+    <div>colours<div class="row" id="schemes"><button data-c="tonal">tonal</button><button data-c="neutral">neutral</button></div></div>
+    <div>clock<div class="row" id="clocks"><button data-k="dots">dots</button><button data-k="cut">cut</button></div></div>
+    <div>a message in the pill<div class="row" id="tmodes"><button data-t="words">words</button><button data-t="scroll">scroll</button><button data-t="wide">wide</button><button data-t="again">play again</button></div></div>
+    <div>make something live (the pill shows it)<div class="row" id="others"><button data-o="otp">a code</button><button data-o="call">a call</button><button data-o="nav">navigation</button><button data-o="order">food order</button><button data-o="dl">a download</button><button data-o="soon">alarm soon</button></div></div>
+    <div>options on the phone<div class="row"><button id="openopts">the pill's options (or hold the pill)</button></div></div>
+  </div>
+  <div id="note"></div>
+  <div class="cat" id="cat"></div>
+</div>
+
+<script>
+// ---------- colours ----------
+// material roles for three built-in wallpapers, from matugen (dark; tonal spot and neutral). the css uses its own short names for them
+const BUILTIN={"dusk":{"tonal":{"bg":"#141318","s2":"#201f25","s4":"#35343a","on":"#e5e1e9","onv":"#c9c5d0","out":"#928f99","pri":"#c7bfff","onpri":"#2f295f"},"neutral":{"bg":"#141315","s2":"#201f21","s4":"#353436","on":"#e5e1e3","onv":"#c9c5c7","out":"#939092","pri":"#c9c4d6","onpri":"#312f3c"}},"moss":{"tonal":{"bg":"#10140f","s2":"#1d211b","s4":"#323630","on":"#e0e4da","onv":"#c2c8bd","out":"#8c9388","pri":"#a2d399","onpri":"#0c390e"},"neutral":{"bg":"#131412","s2":"#1f201e","s4":"#343533","on":"#e4e2df","onv":"#c8c6c3","out":"#91918e","pri":"#becab8","onpri":"#293326"}},"clay":{"tonal":{"bg":"#1a110e","s2":"#271e1a","s4":"#3d322e","on":"#f1dfd9","onv":"#d8c2ba","out":"#a08d85","pri":"#ffb596","onpri":"#542106"},"neutral":{"bg":"#161312","s2":"#221f1e","s4":"#383432","on":"#e9e1de","onv":"#ccc5c3","out":"#968f8d","pri":"#dfc0b4","onpri":"#3f2c24"}}};
+const ROLE={wall:"bg",sf:"s2",key:"s4",ink:"on",mut:"onv",lab:"out",acc:"pri",on:"onpri"};
+let WALLS=[];                     // the owner's own wallpapers, when refs/walls/walls.json is there
+
+// ---------- fake data and state ----------
+const TRACKS=[["night drive","lowfi radio"],["paper boats","the quiet hours"],["slow tide","mira lane"]];
+const EVENTS=[[7*60,"gym"],[10*60+30,"standup"],[13*60,"lunch with arjun"],[18*60,"groceries"],[22*60+30,"call mom"]];
+const WX=[{t:21,lo:12,hi:25,s:"partly cloudy",k:"cloud"},{t:17,lo:11,hi:23,s:"rain",k:"rain"}];
+const ALARM=7*60, DAYS=["sun","mon","tue","wed","thu","fri","sat"], APPS=["chat","browser","mail","maps"];
+const S={wall:"dusk",scheme:"tonal",clock:"dots",tmode:"words",set:"radio",pi:0,iopen:false,ik:null,ikd:null,tick:null,order:null,otp:null,call:null,nav:null,dl:null,soon:null,fx:null,
+  opt:{show:{messages:true,codes:true,calls:true,apps:true,timer:true,alarm:true,torch:true,charging:true,music:true},split:true,ring:true},now:21*60+42,tune:null,slide:0,playing:true,prog:.38,track:0,read:false,torch:false,timerEnd:0,timerSet:0,charging:false,level:84,vol:62,day:20,alarm:true,wx:0,words:"slow is smooth,<br>smooth is fast."};
+// what makes a status mark show under the date
+const LIVE={alarm:()=>S.alarm,timer:()=>!!S.timerEnd,torch:()=>S.torch,charging:()=>S.charging};
+const NOTES={
+  radio:"radio: a printed scale for the whole day, a dial for music, a range pill for weather, two keys, a counter with its message line, then the app keys.",
+  tuner:"tuner: hours, days and months slide under one needle. the next event comes towards the needle as time passes. drag it sideways to look ahead.",
+  desk:"desk: the serif line under the clock is your own line here. a flap date, the alarm, battery cells, a needle meter for weather, the dial."};
+
+// ---------- small builders ----------
+const ICON={chat:"M5 6h14v9H10l-4 3v-3H5z",browser:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",mail:"M4 6h16v12H4zM4 7l8 6 8-6",
+  maps:"M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",torch:"M8 3h8v4l-2 3v10h-4V10L8 7zM8 7h8",timer:"M12 8v5l3 2M9 2h6M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16",
+  alarm:"M12 8v4l2.5 2M5 3L2.5 5.5M19 3l2.5 2.5M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14",charging:"M13 3L6 13h5l-1 8 7-10h-5z",
+  prev:"M6 5v14M19 5l-10 7 10 7z",next:"M18 5v14M5 5l10 7-10 7z",play:"M7 4l12 8-12 8z",pause:"M8 5v14M16 5v14",stop:"M7 7h10v10H7z",
+  reply:"M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1",read:"M2 13l4 4 8-9M10 16l1 1 9-10",close:"M6 6l12 12M18 6L6 18"};
+const ic=(n,s)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24"><path d="${ICON[n]}"/></svg>`;
+const PAUSE='<svg width="17" height="17" viewBox="0 0 18 18"><rect x="4" y="3" width="3.5" height="12" rx="1"/><rect x="10.5" y="3" width="3.5" height="12" rx="1"/></svg>';
+const PLAY='<svg width="17" height="17" viewBox="0 0 18 18"><path d="M5 3l10 6-10 6z"/></svg>';
+const viz=(cols,rows,d,g)=>`<div class="viz" data-viz="${cols}x${rows}" style="--d:${d}px;--g:${g}px">${Array.from({length:cols},()=>`<div class="c">${"<i></i>".repeat(rows)}</div>`).join("")}</div>`;
+// 5 by 7 dot font (same table as braun.html): 5 column bytes per glyph, bit j = row j from the top
+const G={0:"3E5149453E",1:"00427F4000",2:"4261514946",3:"2141454B31",4:"1814127F10",5:"2745454539",6:"3C4A494930",7:"0171090503",8:"3649494936",9:"064949291E",":":"14"};
+let cutId=0;
+// the cut clock, laid out from the digit size fs: a digit is about .62 wide and .73 tall; columns sit .5 apart and rows .7 apart, so they overlap
+function cut(hh,mm,fs){const g=[hh[0],hh[1],mm[0],mm[1]],id="c"+(cutId++),W=fs*1.14,H=fs*1.45;
+  const pos=[[.32,.375],[.82,.375],[.32,1.075],[.82,1.075]].map(([x,y])=>[(x*fs).toFixed(1),(y*fs).toFixed(1)]);
+  const tx=(i,cls)=>`<text x="${pos[i][0]}" y="${pos[i][1]}" font-size="${fs}" class="${cls}"`;
+  const mask=i=>`<mask id="${id}${i}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W.toFixed(0)}" height="${H.toFixed(0)}"><rect width="${W.toFixed(0)}" height="${H.toFixed(0)}" fill="#fff"/>${[1,2,3].filter(j=>j>i).map(j=>tx(j,"k")+` stroke-width="${(fs*.09).toFixed(1)}">${g[j]}</text>`).join("")}</mask>`;
+  return `<svg class="cut" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}"><defs>${mask(0)}${mask(1)}${mask(2)}</defs>
+    ${tx(0,"soft")} mask="url(#${id}0)">${g[0]}</text>${tx(1,"bold")} mask="url(#${id}1)">${g[1]}</text>${tx(2,"bold")} mask="url(#${id}2)">${g[2]}</text>${tx(3,"soft")}>${g[3]}</text></svg>`}
+function dots(str,P,R,attr){let x=0,o="",min=false;
+  for(const ch of str){const g=G[ch],n=g.length/2;o+=`<g${ch===":"?' class="colon"':min?' class="mn"':""}>`;if(ch===":")min=true;
+    for(let i=0;i<n;i++){const b=parseInt(g.substr(i*2,2),16);for(let j=0;j<7;j++)if(b>>j&1)o+=`<circle cx="${(x+i*P+R).toFixed(1)}" cy="${(j*P+R).toFixed(1)}" r="${R}"${attr?attr(x/P+i):""}/>`}
+    o+="</g>";x+=(n+1)*P}
+  return `<svg class="dg" width="${Math.ceil(x-2*P+2*R)}" height="${Math.ceil(6*P+2*R)}">${o}</svg>`}
+const ring=(R,c)=>Array.from({length:60},(_,i)=>{const a=-Math.PI/2+i/60*2*Math.PI;return `<circle cx="${(c+R*Math.cos(a)).toFixed(1)}" cy="${(c+R*Math.sin(a)).toFixed(1)}" r="1.8"/>`}).join("");
+const bx=m=>4+m/1440*320;                                     // where a minute of the day sits on the 328px band
+const NX=124, HP=41/60, DP=112/1440, MP=150/(31*1440);       // bands: the needle's x, and px per minute for hours, days, months
+
+// ---------- instruments: each returns its markup. the parts that change carry data-p and are filled by a painter ----------
+const I={
+  band:()=>`<div class="band" data-drag="band">
+    <div class="top"><span class="ro" data-p="readout"></span></div>
+    <div class="sc" data-p="band">${Array.from({length:25},(_,h)=>`<i class="${h%6===0?"h":""}" data-h="${h}" style="left:${bx(h*60)}px"></i>`).join("")}${EVENTS.map(([m])=>`<b data-m="${m}" style="left:${bx(m)}px"></b>`).join("")}<em class="needle" data-p="needle"></em></div>
+    <div class="nums">${[0,6,12,18,24].map(h=>`<span style="left:${bx(h*60)}px">${String(h).padStart(2,"0")}</span>`).join("")}</div></div>`,
+  bands:()=>{const h0=Math.floor(S.now/60);let hrs="",days="",mons="";
+    for(let h=h0-8;h<=h0+20;h++){const x=NX+(h*60-S.now)*HP;hrs+=`<i style="left:${x}px"></i><u style="left:${x+20.5}px"></u><span class="${h===h0?"c":""}" style="left:${x}px">${String((h%24+24)%24).padStart(2,"0")}</span>`}
+    const sts=EVENTS.map(([m,n])=>`<b class="${m<S.now?"p":""}" style="left:${NX+(m-S.now)*HP}px">${n}</b>`).join("");
+    for(let d=-3;d<=5;d++){const x=NX+(d*1440-S.now)*DP;days+=`<i style="left:${x}px"></i><span class="${d===0?"c":""}" style="left:${x+6}px">${DAYS[(d%7+7)%7]} ${S.day+d}</span>`}
+    for(const [n,d] of [["nov",-49],["dec",-19],["jan",12],["feb",43]]){const x=NX+(d*1440-S.now)*MP;mons+=`<i style="left:${x}px"></i><span class="${n==="dec"?"c":""}" style="left:${x+6}px">${n}</span>`}
+    return `<div class="bands" data-drag="bands"><div class="top"><span class="ro" data-p="readout2"></span></div>
+      <div class="win"><div class="rowm r1"><div class="bd" data-p="slide" data-pp="${HP}">${sts}${hrs}</div></div><div class="ln" style="top:63px"></div>
+      <div class="rowm r2"><div class="bd" data-p="slide" data-pp="${DP}">${days}</div></div><div class="ln" style="top:92px"></div>
+      <div class="rowm r3"><div class="bd" data-p="slide" data-pp="${MP}">${mons}</div></div><em class="needle"></em></div></div>`},
+  dial:()=>`<div class="dial" data-drag="dial"><svg width="160" height="160" data-p="ring">${ring(71,80)}</svg>
+    <div class="mid">${viz(7,3,4,3)}<button class="play" data-act="play" data-p="play"></button><div class="tt" data-p="track"></div></div></div>`,
+  wind:()=>`<div class="dial" data-drag="wind"><svg width="160" height="160"><g data-p="windRing">${ring(71,80)}</g><line x1="80" y1="18" x2="80" y2="27" data-p="windI" style="transform-origin:80px 80px"/></svg>
+    <div class="mid"><div class="big" style="font-size:30px" data-p="windT"></div><div class="mut s11" data-p="windS"></div></div></div>`,
+  range:()=>`<div class="pill g1" data-act="wx"><div class="big" data-p="wxT"></div><div><div class="mut s11 ell" style="width:72px" data-p="wxS"></div><div class="rng" data-p="wxR">${"<i></i>".repeat(8)}</div><div class="ends"><span data-p="wxLo"></span><span data-p="wxHi"></span></div></div></div>`,
+  meter:()=>{const arc=Array.from({length:14},(_,i)=>{const a=(-140+100*i/13)*Math.PI/180;return `<circle cx="${(80+84*Math.cos(a)).toFixed(1)}" cy="${(116+84*Math.sin(a)).toFixed(1)}" r="2"/>`}).join("");
+    return `<div class="sq g2" data-act="wx"><svg width="160" height="160"><g class="arc" data-p="wxArc">${arc}</g>
+      <text x="12" y="82" data-p="wxLo"></text><text x="148" y="82" text-anchor="end" data-p="wxHi"></text>
+      <g class="ndl" data-p="wxN" style="transform-origin:80px 116px"><line x1="80" y1="116" x2="80" y2="42"/><circle cx="80" cy="38" r="3.6"/></g><circle cx="80" cy="116" r="5" class="piv"/></svg>
+      <div class="g2t"><b data-p="wxT"></b><span data-p="wxS"></span></div></div>`},
+  sky:()=>`<div class="kc"><button class="key" data-act="wx" aria-label="weather"><div class="sky" data-p="sky">${"<i></i>".repeat(77)}</div></button><small data-p="wxT"></small></div>`,
+  selector:()=>`<div class="kc sel"><button data-act="set" aria-label="set"><svg width="76" height="62">${[-55,0,55].map((a,i)=>`<circle class="ps" data-p="selP" data-i="${i}" cx="${(38+31*Math.sin(a*Math.PI/180)).toFixed(1)}" cy="${(38-31*Math.cos(a*Math.PI/180)).toFixed(1)}" r="2.4"/>`).join("")}
+    <circle class="kb" cx="38" cy="38" r="22"/><g class="turn" data-p="selK" style="transform-origin:38px 38px"><line class="ix" x1="38" y1="22" x2="38" y2="31"/></g></svg></button><small data-p="selL"></small></div>`,
+  counter:()=>`<button class="circ cnt" data-act="msg" data-p="count" aria-label="unread messages"></button>`,
+  pager:()=>`<div class="pill pg" data-act="msg"><div class="l1"><span class="who" data-p="who">maya</span><span class="mut s11" data-p="when"></span></div><div class="mut s13 ell" style="margin-top:2px">are we still on for 7? bringing the cake</div></div>`,
+  key:(k,tall)=>`<div class="kc${tall?" k76":""}"><button class="key" data-act="${k}" data-p="${k}" aria-label="${k}">${ic(k,22)}</button></div>`,
+  // an app key shows a count when that app has something new. here chat is the app the messages came from
+  app:n=>`<div class="kc"><button class="key"${n==="chat"?' data-act="msg"':""} aria-label="${n}">${ic(n,22)}${n==="chat"?'<i class="bdg" data-p="badge"></i>':""}</button></div>`,
+  cells:()=>`<div class="pill cl" data-act="charge"><div class="rng10" data-p="cells">${"<i></i>".repeat(10)}</div><div class="l1"><b data-p="lvl"></b><span class="mut s11" data-p="chg"></span></div></div>`,
+  fader:()=>`<div class="fd" data-drag="fader">${Array.from({length:11},(_,i)=>`<i class="tk${i%5===0?" l":""}" style="top:${26+i*10-.75}px"></i>`).join("")}<div class="trk"><div class="fill" data-p="volF"></div></div><div class="kn" data-p="volK"></div><span class="fv" data-p="volT"></span></div>`,
+  flap:()=>`<div class="fl" data-act="flip"><div class="flap" data-p="flap"><span class="t"></span><span class="b"></span><span class="ft"></span><span class="fb"></span></div><small data-p="flapL"></small></div>`,
+  alarm:()=>`<div class="kc al"><button class="key" data-act="alarm" aria-label="alarm"><svg width="58" height="58" data-p="alarm"></svg></button><small data-p="alarmL"></small></div>`,
+  words:()=>`<div class="words" contenteditable="true" spellcheck="false">${S.words}</div>`,
+};
+
+// ---------- the three sets on the phone ----------
+const apps=()=>`<div class="rw" style="margin-top:16px">${APPS.map(I.app).join("")}</div>`;
+const dialRow=()=>`<div class="rw" style="margin-top:14px"><div>${I.dial()}</div>
+      <div style="width:160px">${I.range()}<div class="rw" style="margin-top:8px">${I.key("torch",1)}${I.key("timer",1)}</div></div></div>`;
+const SETS={
+  radio:()=>`${I.band()}${dialRow()}<div class="rw" style="margin-top:12px">${I.counter()}${I.pager()}</div>${apps()}`,
+  tuner:()=>`${I.bands()}${dialRow()}${apps()}`,
+  desk:()=>`<div class="rw">${I.flap()}${I.alarm()}${I.cells()}</div><div class="rw" style="margin-top:12px">${I.meter()}${I.dial()}</div>${apps()}`,
+};
+
+// ---------- the list on the right ----------
+const CAT=[
+  {w:1,n:"band",h:()=>I.band(),from:"the tuning scale of a radio",shows:"the whole day as one band. events are stations on it, the needle is now.",touch:"drag along it to tune through the day. it locks onto an event. let go and it springs back to now."},
+  {w:1,n:"bands",h:()=>I.bands(),from:"a radio with several scales under one pointer (braun t 1000)",shows:"hours, days and months, each on its own scale, all sliding under one fixed needle. read down the needle: 21 and a bit, sunday 20, december. event names are printed like station names and move towards the needle as time passes.",touch:"drag sideways to look ahead or back. it locks onto an event. let go and it springs back to now."},
+  {n:"dial",h:()=>I.dial(),from:"a record platter with strobe dots on its rim (technics sl-1200), a tuning knob",shows:"the song as a ring of dots, the play key in the middle. the small dots move only while music plays.",touch:"tap the key. drag around the ring to seek. swipe across the middle for the next song."},
+  {n:"meter",h:()=>I.meter(),from:"the needle meter of a tape recorder (nagra, revox)",shows:"the temperature as a needle between today's low and high. you see where now sits in the day, not only a number.",touch:"tap for tomorrow. the needle swings over."},
+  {n:"range",h:()=>I.range(),from:"the same meter, flattened into a pill",shows:"the number, and a row of dots from today's low to high with now marked.",touch:"tap for tomorrow."},
+  {n:"sky",h:()=>I.sky(),from:"the small moving pictures on a pocket operator or game & watch display",shows:"the weather as a dot picture on a key: the cloud drifts, rain falls. the temperature is its legend.",touch:"tap for tomorrow (rain)."},
+  {n:"keys",h:()=>`<div class="rw" style="width:244px">${I.key("torch")}${I.key("timer")}${I.app("chat")}</div>`,from:"round keys (braun et66, game & watch). one key is coloured: the yellow key on the calculator, the orange one on the walkman",shows:"a key that is on stays lit in the accent. the timer key shows its countdown. an app key shows a count when that app has something new.",touch:"tap. apps are the same keys."},
+  {n:"wind",h:()=>I.wind(),from:"a mechanical kitchen timer",shows:"minutes as dots on the ring with a mark every five and an index line. it unwinds as time runs.",touch:"turn it clockwise to set the minutes, let go and it starts. tap to stop."},
+  {w:1,n:"counter",h:()=>`<div class="rw" style="width:328px">${I.counter()}${I.pager()}</div>`,from:"the digit counter of a tape machine (revox), and a pager's one line",shows:"how many are waiting, in dots, and the last message. with nothing new it shows 0 and the last message in grey, never an empty box.",touch:"tap to read. in the app this opens the message with the reply bar."},
+  {n:"fader",h:()=>I.fader(),from:"the pitch fader of a turntable, the sliders of a world radio (grundig satellit)",shows:"media volume against a printed scale, the number at the bottom.",touch:"drag the knob up or down."},
+  {n:"selector",h:()=>I.selector(),from:"the main switch of a tape recorder (nagra): one knob, a few printed positions",shows:"which set of instruments is on the panel. this is the device-face answer to home pages.",touch:"tap to turn it one step. watch the phone on the left change set."},
+  {n:"cells",h:()=>I.cells(),from:"the battery check of a portable radio or tape player",shows:"ten cells. the last one breathes while charging. always real, needs no permission.",touch:"tap here to plug the charger in or out (mock only)."},
+  {n:"flap",h:()=>I.flap(),from:"a flip clock (solari cifra 3)",shows:"the date on two flaps with a seam. it flips at midnight.",touch:"tap here to see it flip (mock only)."},
+  {n:"alarm",h:()=>I.alarm(),from:"the alarm hand of a travel clock (braun ab 1), in its own colour",shows:"a small clock face. the next alarm is a mark on the rim, its time printed below.",touch:"in the app a tap opens the clock app; android does not let a launcher switch an alarm. here a tap shows the two states."},
+  {w:1,n:"pill",h:()=>{const dm=(mode,cols,w)=>`<div class="dmrow"><span>${mode}</span><div class="dm" data-mode="${mode}" data-cols="${cols}" style="width:${w}px"><svg viewBox="0 0 ${(cols*9.6).toFixed(1)} 67.2" style="width:${Math.round(cols*4.385)}px"></svg></div></div>`;
+      return `<div>${dm("words",26,136)}${dm("scroll",26,136)}${dm("wide",62,324)}<div class="mut s11" style="margin-top:10px;max-width:400px;line-height:1.5">the same message, three ways. the pill itself is in the dock of the phone on the left: use the buttons above to make things live, and hold it for its options.</div></div>`},from:"a pager's line of dots; samsung's now bar and apple's dynamic island for how live things are shown (see docs/live-pill-research.md)",shows:"whatever is live, in 26 by 7 dots, most pressing first: a code from a message, a call, a new message, navigation, an order or a download from another app, a timer, an alarm about to ring, the torch left on, charging, music. each small state reads left to right: a picture of what it is in the accent, then the value. with two live things the pill splits and the second sits beside it in a small round display; from three on, small dots count them. when something finishes, one ring of dots runs outwards.",touch:"tap to open it into a panel with keys for that thing. tap the small round display, or swipe sideways, to bring the next live thing forward. hold it for its options: what may show, how a message is shown, whether it splits, whether the ring runs. tap outside to close."},
+  {w:1,n:"words",h:()=>I.words(),from:"a nameplate on a machine, a label you made yourself",shows:"one line of your own, in the serif. no box, it sits on the wallpaper. in the desk set it takes the place of the date under the clock.",touch:"tap and type."},
+  {w:1,n:"clock and status",h:()=>`<div>${dots("21:42",7,2.2)}<div style="font:italic 19px/1.1 is,serif;color:var(--mut);margin-top:10px">sunday, december 20</div><div class="stat" data-p="stat"></div></div>`,from:"the status marks on an lcd watch (casio); the two-tone digits of a flip clock (solari cifra 3)",shows:"the dot clock in two tones: hours bright, minutes quieter, and a colon that breathes. under the date, small marks appear only while true: alarm set, timer running, torch on, charging. the other clock (four heavy digits cut out of each other) is on the switch above.",touch:"nothing. switch the torch, timer, alarm or charger above and watch the marks."},
+];
+
+// ---------- painters: fill one changing part from the state ----------
+const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(Math.floor(m%60)).padStart(2,"0");
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const set=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
+const wx=()=>WX[S.wx], frac=()=>(wx().t-wx().lo)/(wx().hi-wx().lo);
+const station=()=>S.tune==null?null:EVENTS.find(([m])=>Math.abs(m-S.tune)<=40);
+const nextEvent=()=>{const e=EVENTS.find(([m])=>m>S.now);return e?`next · <b>${fmt(e[0])}</b> ${e[1]}`:"nothing left today"};
+const windMin=()=>S.timerEnd?Math.max(0,(S.timerEnd-Date.now())/60000):S.timerSet;
+// weather pictures, 11 by 7 dots, drawn as outlines. the cloud drifts one dot; rain falls one row per step
+const CLOUD=["...###....","..#...#...",".#.....##.","#.......#.","#........#",".########.",".........."], RAINTOP=["..####....",".#....##..","#.......#.",".#######.."], DROPS=[".#..#..#...","..#..#..#..","...#..#..#."];
+let tick=0;
+const skyRows=()=>{const f=Math.floor(tick/5);
+  if(wx().k==="rain")return RAINTOP.map(r=>r+".").concat([0,1,2].map(r=>DROPS[((f-r)%3+3)%3]));
+  return CLOUD.map(r=>f%2?"."+r:r+".")};
+const SETNAMES=["radio","tuner","desk"];
+const P={
+  stat:el=>set(el,Object.keys(LIVE).filter(k=>LIVE[k]()).map(k=>ic(k,15)).join("")),
+  badge:el=>set(el,S.read?"":"2"),
+  band:el=>{el.querySelectorAll("i").forEach(i=>i.classList.toggle("p",i.dataset.h*60<=S.now));el.querySelectorAll("b").forEach(b=>b.classList.toggle("p",+b.dataset.m<S.now))},
+  needle:el=>{const e=station();el.style.left=bx(S.tune==null?S.now:e?e[0]:S.tune)+"px"},
+  readout:el=>{if(S.tune==null)return set(el,nextEvent());const e=station();set(el,`<b>${fmt(e?e[0]:S.tune)}</b> ${e?e[1]:"free"}`)},
+  slide:el=>{el.style.transform=`translateX(${-S.slide*el.dataset.pp}px)`},
+  readout2:el=>{if(!S.slide)return set(el,nextEvent());const t=S.now+S.slide,d=Math.floor(t/1440),e=d===0&&EVENTS.find(([m])=>Math.abs(m-t)<=2);
+    set(el,`${d?DAYS[(d%7+7)%7]+" ":""}<b>${fmt((t%1440+1440)%1440)}</b> ${e?e[1]:"free"}`)},
+  ring:el=>{const k=Math.round(S.prog*60)%60;[...el.children].forEach((c,i)=>{const head=i===k;c.setAttribute("r",head?4:1.8);c.style.fill=head?"var(--acc)":"";c.style.opacity=head?1:i<k?.6:.16})},
+  play:el=>{set(el,S.playing?PAUSE:PLAY);el.setAttribute("aria-label",S.playing?"pause":"play")},
+  track:el=>set(el,`<b class="ell">${TRACKS[S.track][0]}</b><span>${TRACKS[S.track][1]}</span>`),
+  windRing:el=>{const m=windMin(),k=Math.ceil(m)%60;[...el.children].forEach((c,i)=>{const head=i===k;c.setAttribute("r",head?4:i%5===0?2.5:1.5);c.style.fill=head?"var(--acc)":"";c.style.opacity=head?1:i<m?.65:i%5===0?.3:.16})},
+  windI:el=>{el.style.transform=`rotate(${windMin()*6}deg)`},
+  windT:el=>set(el,S.timerEnd?mmss(S.timerEnd-Date.now()):Math.round(S.timerSet)+":00"),
+  windS:el=>set(el,S.timerEnd?"running":"min"),
+  wxT:el=>set(el,wx().t+"°"),
+  wxS:el=>set(el,S.wx?"tomorrow · "+wx().s:wx().s),
+  wxLo:el=>{el.textContent=wx().lo},
+  wxHi:el=>{el.textContent=wx().hi},
+  wxR:el=>{const k=Math.round(frac()*7);[...el.children].forEach((d,i)=>{d.className=i===k?"n":i<k?"p":""})},
+  wxArc:el=>{const k=frac()*13;[...el.children].forEach((d,i)=>d.classList.toggle("p",i<=k))},
+  wxN:el=>{el.style.transform=`rotate(${-50+100*frac()}deg)`},
+  sky:el=>{const rows=skyRows().join("");[...el.children].forEach((d,i)=>d.classList.toggle("on",rows[i]==="#"))},
+  count:el=>{const n=S.read?0:2;set(el,dots(String(n),6.2,2.3));el.classList.toggle("zero",!n)},
+  who:el=>el.classList.toggle("read",S.read),
+  when:el=>set(el,S.read?"21:31":"2 new · 21:31"),
+  torch:el=>el.classList.toggle("lit",S.torch),
+  timer:el=>{el.classList.toggle("lit",!!S.timerEnd);set(el,S.timerEnd?`<span class="tm">${mmss(S.timerEnd-Date.now())}</span>`:ic("timer",22))},
+  cells:el=>{const k=Math.round(S.level/10);[...el.children].forEach((d,i)=>{d.className=S.charging&&i===k-1?"n":i<k?"p":""})},
+  lvl:el=>set(el,S.level+"%"),
+  chg:el=>set(el,S.charging?"charging":"on battery"),
+  volF:el=>{el.style.height=S.vol+"%"},
+  volK:el=>{el.style.top=26+(100-S.vol)+"px"},
+  volT:el=>set(el,String(Math.round(S.vol))),
+  flap:el=>{if(!el._init){el._init=1;el.children[0].textContent=el.children[1].textContent=S.day}},
+  flapL:el=>set(el,DAYS[(S.day-20+70)%7]+" · dec"),
+  alarm:el=>{const c=29,pt=(a,r)=>[(c+r*Math.sin(a*Math.PI/180)).toFixed(1),(c-r*Math.cos(a*Math.PI/180)).toFixed(1)];
+    let o="";for(let i=0;i<12;i++){const [x,y]=pt(i*30,22);o+=`<circle cx="${x}" cy="${y}" r="1.3" class="rim"/>`}
+    const [hx,hy]=pt(S.now/60%12*30,10),[mx,my]=pt(S.now%60*6,16),[ax,ay]=pt(ALARM/60%12*30,22);
+    set(el,o+`<line x1="${c}" y1="${c}" x2="${hx}" y2="${hy}" class="hd"/><line x1="${c}" y1="${c}" x2="${mx}" y2="${my}" class="hd"/><circle cx="${c}" cy="${c}" r="1.8" class="hub"/><circle cx="${ax}" cy="${ay}" r="3.4" class="mk${S.alarm?" on":""}"/>`)},
+  alarmL:el=>set(el,S.alarm?fmt(ALARM):"off"),
+  selP:el=>el.classList.toggle("on",SETNAMES[el.dataset.i]===S.set),
+  selK:el=>{el.style.transform=`rotate(${(SETNAMES.indexOf(S.set)-1)*55}deg)`},
+  selL:el=>set(el,S.set),
+};
+const paint=()=>document.querySelectorAll("[data-p]").forEach(el=>P[el.dataset.p](el));
+
+// ---------- the dock pill: a dot display for whatever is live (the same one as in braun.html) ----------
+// calm: a grille; unread messages are accent dots. live (a new message, a timer, charging, music): the dots show it.
+// a tap opens the pill into a panel with keys; a sideways swipe goes to the next live thing when there are several.
+const PC=26;
+Object.assign(G,{A:"7E1111117E",B:"7F49494936",C:"3E41414122",D:"7F4141221C",E:"7F49494941",F:"7F09090901",G:"3E4149497A",H:"7F0808087F",I:"417F41",J:"2040413F01",K:"7F08142241",L:"7F40404040",M:"7F020C027F",
+  N:"7F0408107F",O:"3E4141413E",P:"7F09090906",Q:"3E4151215E",R:"7F09192946",S:"4649494931",T:"01017F0101",U:"3F4040403F",V:"1F2040201F",W:"3F4038403F",X:"6314081463",Y:"0708700807",Z:"6151494543",
+  "?":"0201510906","!":"5F",".":"60",",":"5030","+":"08083E0808","-":"080808","'":"03",";":"00"," ":"0000"});
+const frame=()=>({on:new Set,mid:new Set,hot:new Set});
+// text to columns of dots, [bits, accent]; parts: [[text, accent], ...]
+const strip=parts=>{const o=[];parts.forEach(([t,h])=>[...t.toUpperCase()].forEach(c=>{const g=G[c]||"0000";for(let i=0;i<g.length/2;i++)o.push([parseInt(g.substr(i*2,2),16),h]);o.push([0,h])}));o.pop();return o};
+const put=(cols,x0,f,W=PC)=>{for(let x=0;x<W;x++){const k=cols[x-x0];if(k)for(let j=0;j<7;j++)if(k[0]>>j&1)(k[1]?f.hot:f.on).add(j*W+x)}return f};
+// a message in the pill. three ways to show it, to compare:
+//   words:  one word at a time, still and centred. a word too long for the pill slides across once. the sender comes first, in the accent
+//   scroll: the whole line runs past, slower than before
+//   wide:   the pill grows to the width of the dock while the line runs past, so about ten letters show at once
+const PW=62;                                   // columns of the pill while it is wide
+const line=t=>strip([[t.from+": ",1],[t.text,0]]);
+const pages=t=>t.pg||(t.pg=[[t.from,1],...t.text.split(/\s+/).map(w=>[w,0])].map(([w,h])=>{const c=strip([[w,h]]),over=Math.max(0,c.length-PC);return {c,over,ms:(h?620:300)+w.length*50+over*60}}));
+const span=(t,mode=S.tmode)=>mode==="words"?pages(t).reduce((a,p)=>a+p.ms,0):(line(t).length+(mode==="wide"?PW:PC))*(mode==="wide"?70:85);
+function tickFrame(t,W,mode=S.tmode,loop=!S.tick){const f=frame(),e=Date.now()-t.t0;
+  if(mode==="words"){const pg=pages(t);let lt=loop?e%span(t,mode):Math.min(e,span(t,mode)-1),i=0;while(lt>=pg[i].ms)lt-=pg[i++].ms;
+    const p=pg[i],sh=p.over?Math.max(0,Math.min(p.over,Math.round((lt-220)/(p.ms-440)*p.over))):0;return put(p.c,p.over?-sh:(PC-p.c.length)>>1,f)}
+  const c=line(t),st=Math.floor(e/(mode==="wide"?70:85))%(c.length+W+1);return put(c,W-st,f,W)}
+const DEMO={from:"maya",text:"are we still on for 7?",t0:Date.now()};
+const light=(svg,f)=>[...svg.children].forEach((c,n)=>{const v=f.hot.has(n)?"hot":f.on.has(n)?"on":f.mid.has(n)?"mid":"";if((c.getAttribute("class")||"")!==v)c.setAttribute("class",v)});
+const secLeft=()=>Math.max(0,Math.ceil((S.timerEnd-Date.now())/1000)), two=n=>String(n).padStart(2,"0");
+let eqh=Array.from({length:PC},()=>1+(Math.random()*6|0)), fc=0, ikh="", lvh="";
+// small pictures, 5 dots wide. in the pill they stand on the left and say what the thing is; the value stands on the right
+const GL={timer:["#####","#...#",".#.#.","..#..",".#.#.","#...#","#####"],bolt:["...#.","..#..",".##..","#####","..##.","..#..",".#..."],
+  bag:[".###.",".#.#.","#####","#...#","#...#","#...#","#####"],home:["..#..",".###.","#####","#...#","#.#.#","#.#.#","#####"],
+  key:[".###.","#...#","#...#",".###.","..#..","..##.","..#.."],phone:[".##..","###..","##...","##...","##...","###..",".##.."],
+  turn:["..#..",".#...","#####",".#..#","..#.#","....#","....#"],down:["..#..","..#..","..#..","#.#.#",".###.","..#..","#####"],
+  bell:["..#..",".###.",".###.",".###.","#####",".....","..#.."],torch:["#####","#####",".###.","..#..","..#..","..#..","..#.."]};
+Object.assign(G,{"%":"2313086462","/":"2010080402"});
+// 3 by 5 digits, for a code: six of them fit in the pill
+const F3={0:"111101101101111",1:"010110010010111",2:"111001111100111",3:"111001111001111",4:"101101111001001",5:"111100111001111",6:"111100111101111",7:"111001001001001",8:"111101111101111",9:"111101111001111"};
+// things made live from the buttons beside the phone. the timed ones run fast and finish by themselves
+const START={otp:()=>({code:"482913",from:"bank",until:Date.now()+30000}),call:()=>({t0:Date.now()}),nav:()=>({t0:Date.now(),dur:30000,done:0}),
+  order:()=>({t0:Date.now(),dur:48000,done:0}),dl:()=>({t0:Date.now(),dur:20000,done:0}),soon:()=>({t0:Date.now(),dur:60000,done:0})};
+const prog=o=>o?Math.min(1,(Date.now()-o.t0)/o.dur):0;
+const callSec=()=>Math.floor((Date.now()-S.call.t0)/1000), clock=t=>(t/60|0)+":"+String(t%60).padStart(2,"0");
+const navDist=()=>Math.max(0,Math.round(300*(1-prog(S.nav))/10)*10), dlPct=()=>Math.round(prog(S.dl)*100), soonMin=()=>Math.max(0,12-Math.floor(prog(S.soon)*12));
+// which option switches which thing off. the owner: every variant here becomes a choice for the user later
+const GROUP={ticker:"messages",otp:"codes",call:"calls",nav:"apps",order:"apps",progress:"apps",timer:"timer",alarm:"alarm",torch:"torch",charge:"charging",music:"music"};
+const pic=(n,h=1)=>[0,1,2,3,4].map(i=>[GL[n].reduce((b,row,j)=>b|(row[i]==="#"?1<<j:0),0),h]);
+const lead=(n,text)=>[...pic(n),[0,0],[0,0],...strip([[text,0]])];           // picture in the accent, two dots of air, the value
+const centre=(c,f,W=PC)=>put(c,(W-c.length)>>1,f,W);
+// a food order from another app, as android 16 "live updates" give it: a title, a short text, progress with two stops.
+// here it runs fast: the 24 minutes pass in 48 seconds
+const orderProg=()=>prog(S.order);
+const orderMin=()=>Math.max(1,Math.ceil(24*(1-orderProg())));
+const orderStage=()=>orderProg()<.33?"preparing your order":orderProg()<.66?"picked up":"almost there";
+const PF={
+  calm:()=>{const f=frame();for(let i=0;i<(S.read?0:2);i++)f.hot.add(i*2);return f},
+  ticker:(W=PC)=>tickFrame(S.tick||S.ikd,W),
+  // a code from a message: six small digits in the accent. it goes away by itself after half a minute
+  otp:()=>{const f=frame();[...S.otp.code].forEach((ch,n)=>{for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(F3[ch][j*3+i]==="1")f.hot.add((j+1)*PC+1+n*4+(n>2?1:0)+i)});return f},
+  call:()=>centre(lead("phone",clock(callSec())),frame()),
+  nav:()=>centre(S.nav.done?strip([["HERE",1]]):lead("turn",String(navDist())),frame()),
+  // small: an arrow and the percent. opened: a thick bar
+  progress:()=>{const f=frame();if(!S.iopen)return centre(S.dl.done?strip([["DONE",1]]):lead("down",dlPct()+"%"),f);
+    const at=Math.round(prog(S.dl)*25);for(let c=0;c<PC;c++)for(const j of [2,3,4])(c<at?f.on:c===at?f.hot:f.mid).add(j*PC+c);return f},
+  alarm:()=>centre(lead("bell",soonMin()+"M"),frame()),
+  torch:()=>centre(lead("torch","ON"),frame()),
+  timer:()=>{const t=secLeft();return centre(lead("timer",t>=600?Math.ceil(t/60)+"M":(t/60|0)+((Date.now()/500|0)%2?";":":")+two(t%60)),frame())},
+  // small: a bag and the minutes. opened: a line of dots from the shop to home, lit as far as the order has come
+  order:()=>{const f=frame(),p=orderProg();if(!S.iopen)return centre(S.order.done?strip([["HERE",1]]):lead("bag",orderMin()+"M"),f);
+    put(pic("bag",0),0,f);put(pic("home",0),21,f);const at=6+Math.round(p*13);
+    for(let c=6;c<=19;c++)(c<at?f.on:f.mid).add(3*PC+c);for(const st of [.33,.66]){const c=6+Math.round(st*13);(c<at?f.on:f.mid).add(2*PC+c)}
+    for(const j of [2,3,4])f.hot.add(j*PC+at);return f},
+  charge:()=>{const f=frame(),n=Math.min(10,Math.round(S.level/10)),a=n+1+((Date.now()/350|0)%Math.max(1,10-n));
+    for(let c=0;c<12;c++){f.on.add(c);f.on.add(6*PC+c)}for(let j=1;j<6;j++){f.on.add(j*PC);f.on.add(j*PC+11)}for(let j=2;j<5;j++)f.on.add(j*PC+12);
+    for(let c=1;c<=10;c++)for(let j=1;j<6;j++)if(c<=n)f.on.add(j*PC+c);else if(c===a)f.hot.add(j*PC+c);
+    return put(strip([[String(S.level),0]]),14,f)},
+  music:()=>{const f=frame(),p=Math.min(PC-1,Math.floor(S.prog*PC));for(let c=0;c<PC;c++)for(let j=7-eqh[c];j<7;j++)(c===p&&j===7-eqh[c]?f.hot:c<=p?f.on:f.mid).add(j*PC+c);return f}};
+// keys in the open panel: [icon or text, action, value, primary]
+const PK={
+  music:()=>[TRACKS[S.track].join(" · "),[["prev","song",-1],[S.playing?"pause":"play","play",0,1],["next","song",1]]],
+  timer:()=>["timer · "+(secLeft()/60|0)+" min "+secLeft()%60+" s left",[["+1","tplus",0],["stop","timer",0,1]]],
+  ticker:()=>[S.ikd.from+" · "+S.ikd.text,[["reply","msg",0,1],["read","msg",0]]],
+  charge:()=>["charging · full in "+Math.round((100-S.level)*1.5)+" min",[]],
+  order:()=>["food · "+(S.order.done?"your order is here":"arriving in "+orderMin()+" min · "+orderStage()),[]],
+  otp:()=>["code from "+S.otp.from+" · "+Math.max(0,Math.ceil((S.otp.until-Date.now())/1000))+" s left",[["copy","copy",0,1]]],
+  call:()=>["maya · on a call · "+clock(callSec()),[["end","hang",0,1]]],
+  nav:()=>["maps · "+(S.nav.done?"you have arrived":"turn left in "+navDist()+" m · arrive 22:10"),[]],
+  progress:()=>["browser · report.pdf · "+(S.dl.done?"done":dlPct()+"%"),[]],
+  alarm:()=>["alarm · rings at 07:00 · in "+soonMin()+" min",[]],
+  torch:()=>["torch is on",[["off","torch",0,1]]]};
+const newMsg=()=>{S.tick={from:"maya",text:"are we still on for 7?",t0:Date.now()};S.pi=0};
+// what is live, most pressing first. the options can keep any of them out of the pill
+const kinds=()=>[S.otp&&"otp",S.call&&"call",S.tick&&"ticker",S.nav&&"nav",S.order&&"order",S.timerEnd&&"timer",S.soon&&"alarm",S.dl&&"progress",S.torch&&"torch",S.charging&&"charge",S.playing&&"music"].filter(k=>k&&S.opt.show[GROUP[k]]);
+// the second live thing, in the small round display: 7 by 7 dots, one picture or one digit
+const MIN={
+  ticker:()=>put(strip([["2",1]]),1,frame(),7),
+  order:()=>put(pic("bag"),1,frame(),7),
+  otp:()=>put(pic("key"),1,frame(),7),call:()=>put(pic("phone"),1,frame(),7),nav:()=>put(pic("turn"),1,frame(),7),
+  progress:()=>put(pic("down"),1,frame(),7),alarm:()=>put(pic("bell"),1,frame(),7),torch:()=>put(pic("torch"),1,frame(),7),
+  timer:()=>{const m=Math.ceil(secLeft()/60);return m<10?put(strip([[String(m),0]]),1,frame(),7):put(pic("timer"),1,frame(),7)},
+  charge:()=>put(pic("bolt"),1,frame(),7),
+  music:()=>{const f=frame();[1,3,5].forEach((c,n)=>{for(let j=7-Math.min(6,eqh[n*5]);j<7;j++)f.on.add(j*7+c)});return f}};
+const kindNow=()=>{const L=kinds();return L.length?L[S.pi%L.length]:"calm"};
+const HAS={otp:()=>S.otp,call:()=>S.call,ticker:()=>!S.read,nav:()=>S.nav,order:()=>S.order,timer:()=>S.timerEnd,alarm:()=>S.soon,progress:()=>S.dl,torch:()=>S.torch,charge:()=>S.charging,music:()=>true};
+const valid=k=>!!HAS[k]()&&S.opt.show[GROUP[k]];
+const cycle=dir=>{const L=kinds();if(L.length<2)return;S.pi=(S.pi+dir+L.length)%L.length;if(S.iopen){S.ik=kindNow();S.ikd=S.ik==="ticker"?{...S.tick}:null}};
+function pill(){const isl=$("isl");if(S.iopen&&!valid(S.ik))S.iopen=false;isl.classList.toggle("open",S.iopen);
+  const k=S.iopen?S.ik:kindNow(),f=PF[k](),L=kinds(),wide=k==="ticker"&&S.tmode==="wide"&&!S.iopen&&!!S.tick;
+  const next=S.opt.split&&L.length>1&&!S.iopen&&!wide?L[(S.pi+1)%L.length]:null, two2=$("isl2");
+  isl.classList.toggle("txt",k==="ticker");isl.classList.toggle("wide",wide);isl.classList.toggle("split",!!next);two2.classList.toggle("on",!!next);
+  // something just finished (the timer ran out, the order arrived): one ring of accent dots runs outwards from the middle
+  if(S.fx){const age=(Date.now()-S.fx)/700;if(age>1)S.fx=null;else for(let r=0;r<7;r++)for(let c=0;c<PC;c++)if(Math.abs(Math.hypot((c-12.5)/13,(r-3)/13)-age)<.11){f.hot.add(r*PC+c);f.on.delete(r*PC+c)}}
+  isl.classList.toggle("fx",!!S.fx);
+  isl.querySelectorAll("svg.fld").forEach(svg=>light(svg,f));if(wide)light(isl.querySelector("svg.fldw"),PF.ticker(PW));
+  if(next){light(two2.firstChild,MIN[next]());two2.setAttribute("aria-label",next+", bring forward")}
+  isl.querySelector(".mini").setAttribute("aria-label",k==="calm"?"search":k+", open");
+  // with two live things the small round display says so; from three on (or with the split switched off) small dots count them
+  const lv=L.length>(S.opt.split?2:1)?L.map(x=>`<i class="${x===k?"on":""}"></i>`).join(""):"";if(lv!==lvh){lvh=lv;isl.querySelector(".lv").innerHTML=lv}
+  if(S.iopen){const [l,keys]=PK[k](),h=keys.map(([i,a,v,pr])=>`<button class="${pr?"pr":""}" data-act="${a}" data-v="${v}" aria-label="${i}">${ICON[i]?ic(i,20):i}</button>`).join("")+`<button class="sx" data-act="islx" aria-label="close">${ic("close",20)}</button>`;
+    isl.querySelector(".il").textContent=l;if(ikh!==h){ikh=h;isl.querySelector(".ik").innerHTML=h}}}
+// the pill's options. reached by holding the pill
+const ROWS=[["messages","messages"],["codes","codes from messages"],["calls","calls"],["apps","live updates from other apps"],["timer","timer"],["alarm","an alarm about to ring"],["torch","torch on"],["charging","charging"],["music","music"]];
+function sheetHtml(){const sw=(on,act,v)=>`<button class="sw${on?" on":""}" data-act="${act}" data-v="${v}" role="switch" aria-checked="${!!on}" aria-label="${v}"></button>`;
+  return `<div class="grab"></div><div class="sh1">the pill</div><div class="sh2">what it may show, and how. hold the pill to come back here.</div>
+    <div class="osec">show in the pill</div>${ROWS.map(([k,l])=>`<div class="orow"><span>${l}</span>${sw(S.opt.show[k],"optshow",k)}</div>`).join("")}
+    <div class="osec">a message</div><div class="seg3">${["words","scroll","wide"].map(m=>`<button class="${S.tmode===m?"on":""}" data-act="optmsg" data-v="${m}">${m}</button>`).join("")}</div>
+    <div class="osec">two live things</div><div class="orow"><span>split the pill</span>${sw(S.opt.split,"optflag","split")}</div>
+    <div class="osec">when something finishes</div><div class="orow"><span>a ring of dots</span>${sw(S.opt.ring,"optflag","ring")}</div>`}
+const sheet=up=>{if(up)$("sheet").innerHTML=sheetHtml();$("sheet").classList.toggle("up",up);$("scrim").classList.toggle("on",up)};
+// the pill runs faster than the clock: the ticker moves one column every 60 ms, about three letters a second
+setInterval(()=>{fc++;if(S.tick&&Date.now()-S.tick.t0>=span(S.tick))S.tick=null;
+  for(const k of ["order","nav","dl","soon"]){const o=S[k];if(!o)continue;                       // the timed things finish, show a ring, and go
+    if(!o.done&&prog(o)>=1){o.done=Date.now();if(S.opt.ring)S.fx=Date.now()}else if(o.done&&Date.now()-o.done>(k==="order"?3500:1600))S[k]=null}
+  if(S.otp&&S.otp.until<Date.now())S.otp=null;
+  if(fc%4===0)document.querySelectorAll("#others [data-o]").forEach(b=>b.classList.toggle("on",!!S[b.dataset.o]));
+  document.querySelectorAll(".dm").forEach(el=>light(el.firstChild,tickFrame(DEMO,+el.dataset.cols,el.dataset.mode,true)));
+  if(fc%5===0&&S.playing)eqh=eqh.map(h=>Math.max(1,Math.min(7,h+(Math.random()*5|0)-2)));pill()},60);
+
+// ---------- build ----------
+const live=document.getElementById("live"), $=id=>document.getElementById(id);
+function colours(){
+  const own=WALLS.find(w=>w.name===S.wall), pal=(own||BUILTIN[S.wall]||BUILTIN.dusk)[S.scheme];
+  for(const v in ROLE)document.body.style.setProperty("--"+v,pal[ROLE[v]]);
+  $("wall").style.backgroundImage=own?`url(../refs/walls/${own.img})`:"";
+  $("wall").style.setProperty("--dim",own?Math.min(.62,.24+own.lum*.6).toFixed(2):0);   // a brighter picture is dimmed more
+}
+function build(){
+  colours();
+  const own=S.set==="desk", cutm=S.clock==="cut";      // in the desk set the serif line is the owner's own words, the flap shows the date
+  live.innerHTML=own?S.words:cutm?"sunday,<br>december 20":"sunday, december 20";live.classList.toggle("own",own);live.contentEditable=own;
+  $("hero").classList.toggle("cutmode",cutm);
+  $("time").innerHTML=cutm?cut("21","42",118):dots("21:42",12,3.6);
+  $("home").style.top=(own&&!cutm?276:236)+"px";$("home").innerHTML=SETS[S.set]();
+  $("note").textContent=NOTES[S.set];
+  for(const [id,k,v] of [["sets","s",S.set],["walls","w",S.wall],["schemes","c",S.scheme],["clocks","k",S.clock],["tmodes","t",S.tmode]])[...$(id).children].forEach(b=>b.classList.toggle("on",b.dataset[k]===v));
+  history.replaceState(null,"","#"+[S.set,S.wall,S.scheme,S.clock,S.tmode].join("-"));
+  paint();
+}
+live.addEventListener("input",()=>{if(S.set==="desk")S.words=live.innerHTML});
+const fillDots=()=>document.querySelectorAll("#isl svg,#isl2 svg,.dm svg").forEach(svg=>{if(svg.firstChild)return;let o="";const W=svg.classList.contains("fldw")?PW:svg.closest("#isl2")?7:svg.closest(".dm")?+svg.parentNode.dataset.cols:PC;for(let r=0;r<7;r++)for(let c=0;c<W;c++)o+=`<circle cx="${(c*9.6+4.8).toFixed(1)}" cy="${(r*9.6+4.8).toFixed(1)}"/>`;svg.innerHTML=o});
+fillDots();
+newMsg();                          // the page opens as a message arrives: the pill scrolls it once, then shows the music
+$("cat").innerHTML=CAT.map(c=>`<div class="card${c.w?" w":""}"><div class="stage">${c.h()}</div><h3>${c.n}</h3><dl><dt>from</dt><dd>${c.from}</dd><dt>shows</dt><dd>${c.shows}</dd><dt>touch</dt><dd>${c.touch}</dd></dl></div>`).join("");
+fillDots();
+
+// ---------- taps ----------
+let swipedAt=0;
+document.addEventListener("click",e=>{if(S.iopen&&!e.target.closest("#isl")){S.iopen=false;pill()}          // a tap outside the open pill closes it
+  const b=e.target.closest("[data-act]");if(!b||Date.now()-swipedAt<350)return;const a=b.dataset.act;
+  if(a==="play")S.playing=!S.playing;
+  else if(a==="msg"){S.read=!S.read;if(S.read)S.tick=null;else newMsg()}       // marking it unread again stands in for a new message
+  else if(a==="isl"){const k=kindNow();if(k!=="calm"){S.iopen=true;S.ik=k;S.ikd=k==="ticker"?{...S.tick}:null}}
+  else if(a==="islx")S.iopen=false;
+  else if(a==="isl2"){const L=kinds();if(L.length>1)S.pi=(S.pi+1)%L.length}
+  else if(a==="copy")S.otp=null;
+  else if(a==="hang")S.call=null;
+  else if(a==="sheetx")sheet(false);
+  else if(a==="optshow"||a==="optflag"||a==="optmsg"){const v=b.dataset.v;if(a==="optshow")S.opt.show[v]=!S.opt.show[v];else if(a==="optflag")S.opt[v]=!S.opt[v];else S.tmode=v;
+    S.pi=0;$("sheet").innerHTML=sheetHtml();[...$("tmodes").children].forEach(x=>x.classList.toggle("on",x.dataset.t===S.tmode))}
+  else if(a==="song"){S.track=(S.track+(+b.dataset.v)+TRACKS.length)%TRACKS.length;S.prog=0}
+  else if(a==="tplus"){if(S.timerEnd)S.timerEnd+=60e3}
+  else if(a==="torch")S.torch=!S.torch;
+  else if(a==="timer")S.timerEnd=S.timerEnd?0:Date.now()+5*60e3;
+  else if(a==="wx")S.wx=1-S.wx;
+  else if(a==="charge")S.charging=!S.charging;
+  else if(a==="alarm")S.alarm=!S.alarm;
+  else if(a==="flip"){const o=S.day;S.day=S.day%31+1;flip(o,S.day)}
+  else if(a==="set"){S.set=SETNAMES[(SETNAMES.indexOf(S.set)+1)%3];return build()}
+  paint()});
+function flip(o,n){document.querySelectorAll(".flap").forEach(el=>{const [t,b,ft,fb]=el.children;t.textContent=n;b.textContent=o;ft.textContent=o;fb.textContent=n;
+  el.classList.remove("go");void el.offsetWidth;el.classList.add("go");
+  setTimeout(()=>{b.textContent=n;ft.textContent=fb.textContent="";el.classList.remove("go")},400)})}
+$("sets").onclick=e=>{if(e.target.dataset.s){S.set=e.target.dataset.s;build()}};
+$("walls").onclick=e=>{const w=e.target.closest("[data-w]");if(w){S.wall=w.dataset.w;build()}};
+$("schemes").onclick=e=>{if(e.target.dataset.c){S.scheme=e.target.dataset.c;build()}};
+$("clocks").onclick=e=>{if(e.target.dataset.k){S.clock=e.target.dataset.k;build()}};
+$("others").onclick=e=>{const k=e.target.dataset.o;if(!k)return;S[k]=S[k]?null:START[k]();S.pi=0;e.target.classList.toggle("on",!!S[k])};
+$("openopts").onclick=()=>sheet(true);
+window.T={S};                      // for the check script
+// choosing a way to show a message plays the message again, so the difference can be seen
+$("tmodes").onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t!=="again")S.tmode=t;S.read=false;S.iopen=false;newMsg();build()};
+
+// ---------- drags: tune the band, slide the bands, turn the dial, wind the timer, move the fader ----------
+let drag=null;
+const polar=(e,r)=>{const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);return {d:Math.hypot(dx,dy),t:((Math.atan2(dy,dx)+Math.PI/2)/(2*Math.PI)+1)%1}};
+const MOVE={
+  band:e=>{S.tune=Math.max(0,Math.min(1439,(e.clientX-drag.r.left-4)/320*1440))},
+  // dragging left looks ahead. within 18 minutes of an event the scale locks onto it
+  bands:e=>{const s=Math.max(-360,Math.min(1080,-(e.clientX-drag.x)/HP)),t=S.now+s,ev=EVENTS.find(([m])=>Math.abs(m-t)<=18);S.slide=ev?ev[0]-S.now:s},
+  seek:e=>{S.prog=polar(e,drag.r).t},
+  wind:e=>{const t=polar(e,drag.r).t*60;
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;S.timerEnd=0;drag.last=t}
+    if(!drag.moved)return;
+    // do not jump across the top: past 60 stays at 60, back below 0 stays at 0
+    if(drag.last>45&&t<15)S.timerSet=60;else if(drag.last<15&&t>45)S.timerSet=0;else S.timerSet=drag.last=t},
+  fader:e=>{S.vol=Math.max(0,Math.min(100,100-(e.clientY-drag.r.top-26)))},
+  swipe:()=>{},
+  pill:()=>{},
+};
+document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-drag]");if(!el)return;const r=el.getBoundingClientRect();let k=el.dataset.drag;
+  if(k==="dial"){k=polar(e,r).d>52?"seek":"swipe"}                 // the rim seeks, the middle swipes to the next song
+  drag={k,el,r,x:e.clientX,y:e.clientY,moved:false,last:0};
+  if(k!=="swipe"&&k!=="pill")el.setPointerCapture(e.pointerId);
+  if(k==="pill")drag.hold=setTimeout(()=>{drag=null;swipedAt=Date.now()+500;sheet(true)},520);          // a hold on the pill opens its options
+  if(k==="band"||k==="bands")el.classList.add("tuning");
+  if(k!=="wind"&&k!=="bands"){MOVE[k](e);paint()}});
+document.addEventListener("pointermove",e=>{if(!drag)return;if(drag.hold&&Math.abs(e.clientX-drag.x)>8)clearTimeout(drag.hold);MOVE[drag.k](e);paint()});
+document.addEventListener("pointerup",e=>{if(!drag)return;const d=drag;drag=null;clearTimeout(d.hold);
+  if(d.k==="band"){d.el.classList.remove("tuning");S.tune=null}
+  if(d.k==="bands"){d.el.classList.remove("tuning");S.slide=0}
+  if(d.k==="swipe"){const dx=e.clientX-d.x;if(Math.abs(dx)>28){S.track=(S.track+(dx<0?1:TRACKS.length-1))%TRACKS.length;S.prog=0;swipedAt=Date.now()}}
+  if(d.k==="pill"){const dx=e.clientX-d.x;if(Math.abs(dx)>20){cycle(dx<0?1:-1);swipedAt=Date.now()}}
+  if(d.k==="wind"){if(!d.moved)S.timerEnd=0;else if(S.timerSet>=1)S.timerEnd=Date.now()+Math.round(S.timerSet)*60e3;S.timerSet=0}
+  paint()});
+
+// ---------- time passing: music dots, the weather picture, the song, the timer ----------
+const lv=[0,0,0,0,0];
+setInterval(()=>{tick++;
+  document.querySelectorAll("[data-viz]").forEach(v=>{const [cols,rows]=v.dataset.viz.split("x").map(Number),half=(cols-1)/2;
+    [...v.children].forEach((col,c)=>{const b=Math.round(Math.abs(c-half));
+      const target=S.playing?Math.max(1,Math.round(rows*(1-b/(half+1.2))*(0.5+0.5*Math.abs(Math.sin(tick*0.37*(b+1)+b))))):0;
+      lv[b]+=(target-lv[b])*0.6;[...col.children].forEach((d,r)=>d.classList.toggle("on",r<Math.round(lv[b])))})});
+  if(tick%5===0)document.querySelectorAll('[data-p="sky"]').forEach(P.sky)},130);
+setInterval(()=>{
+  if(S.playing&&!(drag&&drag.k==="seek")){S.prog+=1/180;if(S.prog>=1){S.prog=0;S.track=(S.track+1)%TRACKS.length}}
+  if(S.timerEnd&&Date.now()>=S.timerEnd){S.timerEnd=0;if(S.opt.ring)S.fx=Date.now()}
+  paint()},1000);
+
+// ---------- start: read the owner's wallpapers if they are there, then build ----------
+fetch("../refs/walls/walls.json").then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{
+  WALLS=j?j.walls:[];
+  $("walls").innerHTML=WALLS.map(w=>`<button class="th" data-w="${w.name}" title="${w.name}" style="background-image:url(../refs/walls/${w.img})"></button>`).join("")+Object.keys(BUILTIN).map(n=>`<button data-w="${n}">${n}</button>`).join("");
+  if(WALLS.length)S.wall=WALLS[0].name;
+  const h=location.hash.slice(1).split("-");
+  if(SETS[h[0]])S.set=h[0];if(h[1]&&(BUILTIN[h[1]]||WALLS.find(w=>w.name===h[1])))S.wall=h[1];if(h[2]==="neutral")S.scheme="neutral";if(h[3]==="cut")S.clock="cut";if(h[4]==="scroll"||h[4]==="wide")S.tmode=h[4];
+  if(S.tick)S.tick.t0=Date.now();
+  build();document.body.dataset.ready=1});
+</script>
+</body></html>

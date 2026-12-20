@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dotflo · instruments (mock)</title><link rel="icon" href="data:,">
+<style>
+/* instruments, material version (2026-12-20). the earlier version with dots, lamps and printed legends is instruments-v1.html.
+   the owner asked for: no glow, no shine, no labels above the widgets, no dots. so every instrument is drawn with
+   plain material parts: tonal surfaces, solid tracks and arcs, material icons, one accent from the wallpaper.
+   left: the phone with three sets. right: every instrument on its own, with where the idea comes from.
+   everything is live and shares one state. all data is fake.
+   colours are the material roles for a wallpaper, worked out with matugen. three are built in; on the owner's
+   machine a few of his own wallpapers are read from refs/walls/ (not in the repo).
+   icons are material symbols rounded (apache 2.0), copied in as outlines. */
+@font-face{font-family:it;src:url(../android/app/src/main/assets/fonts/InterTight.ttf);font-weight:400}
+@font-face{font-family:it;src:url(../android/app/src/main/assets/fonts/InterTight_bold.ttf);font-weight:700}
+@font-face{font-family:itb;src:url(fonts/InterTight_black.ttf);font-weight:900}
+@font-face{font-family:is;src:url(../android/app/src/main/assets/fonts/InstrumentSerif_italic.ttf);font-style:italic}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0b0b;color:#8a8a8a;font:13px/1.5 it,sans-serif;display:flex;gap:44px;justify-content:center;align-items:flex-start;padding:30px;
+  --spring:cubic-bezier(.38,1.21,.22,1)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+[data-drag]{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.mi{fill:currentColor;display:block;flex:none}
+
+/* ---------- page ---------- */
+.right{width:736px}
+.right h1{font-size:15px;color:#ddd;margin-bottom:4px}
+.ctl{display:flex;gap:26px;margin:14px 0 8px;flex-wrap:wrap;align-items:flex-start}
+.ctl .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;max-width:420px}
+.ctl .row button{font-size:12px;background:#1c1c1c;color:#ccc;border-radius:99px;padding:6px 12px}
+.ctl .row button.on{background:#e8e8e8;color:#111}
+.ctl .row button.th{width:34px;height:50px;padding:0;border-radius:9px;background-size:cover;background-position:center;outline:2px solid transparent;outline-offset:2px}
+.ctl .row button.th.on{outline-color:#e8e8e8}
+#note{min-height:40px;margin-bottom:18px;max-width:640px}
+.cat{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cc{background:var(--bg);border-radius:26px;padding:24px 24px 22px;color:var(--on)}
+.cc.w{grid-column:1/3}
+.stage{min-height:200px;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.cc h3{font-size:15px;margin-bottom:6px}
+.cc dl{display:grid;grid-template-columns:44px 1fr;gap:3px 10px;font-size:12px;line-height:1.45}
+.cc dt{color:var(--out)}.cc dd{color:var(--onv)}
+
+/* ---------- phone ---------- */
+.phone{position:sticky;top:30px;flex:none;width:360px;height:800px;border-radius:38px;overflow:hidden;background:var(--bg);color:var(--on)}
+.wall{position:absolute;inset:0;background-size:cover;background-position:center}
+.wall::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--dim,0)}
+.bar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;color:var(--on);opacity:.8;font-feature-settings:"tnum"}
+.hero{position:absolute;left:20px;right:16px;top:42px;height:174px;display:flex;gap:18px;align-items:center}
+.hero.wide{flex-direction:column;align-items:flex-start;justify-content:center;gap:14px}
+.hero .side{min-width:0;flex:1}
+.hero .live{font:italic 27px/1.08 is,serif;color:var(--on);outline:none}
+.hero .live.own{font-size:22px}
+.hero .stat{display:flex;gap:8px;margin-top:10px;height:16px;color:var(--onv)}
+.hero.wide .stat{margin-top:6px}
+/* the clock: four heavy digits, two on two, each cut out of the one before it. two tones of the accent */
+.cut{display:block}
+.cut text{font-family:itb,it,sans-serif;font-weight:900;text-anchor:middle;dominant-baseline:central;font-feature-settings:"tnum"}
+.cut .soft{fill:color-mix(in srgb,var(--pri) 46%,var(--pric))}
+.cut .bold{fill:var(--pri)}
+.cut .k{fill:#000;stroke:#000;stroke-linejoin:round}
+.dg{display:block}.dg circle{fill:var(--pri)}.dg .mn circle{fill:color-mix(in srgb,var(--pri) 46%,var(--pric))}
+.home{position:absolute;left:16px;right:16px;top:226px}
+
+/* ---------- shared parts ---------- */
+.card{background:var(--s2);border-radius:28px}
+.pill{height:76px;border-radius:38px}
+.rw{display:flex;justify-content:space-between}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{font-size:12px;color:var(--onv);font-feature-settings:"tnum"}
+.big{font-weight:700;letter-spacing:-1px;line-height:1;font-feature-settings:"tnum"}
+[data-act]{transition:transform .12s}
+[data-act]:active{transform:scale(.96)}
+.sh{position:relative;display:grid;place-items:center;flex:none}
+.sh .bgs{position:absolute;inset:0}
+.sh>*:not(.bgs){position:relative}
+/* a key: a round tonal button with an icon. apps, torch and timer are the same key. one that is on turns into a rounded square in the accent */
+.kc{width:76px;display:grid;place-items:center}
+.k76{height:76px}
+.key{position:relative;width:60px;height:60px;border-radius:50%;background:var(--secc);color:var(--onsecc);display:grid;place-items:center;flex:none;
+  transition:border-radius .35s var(--spring),background .2s,color .2s,transform .12s}
+.key:active{transform:scale(.94)}
+.key.lit{background:var(--pri);color:var(--onpri);border-radius:20px}
+.key .tm{font-size:14px;font-weight:700;font-feature-settings:"tnum"}
+.bdg{min-width:18px;height:18px;border-radius:9px;background:var(--pri);color:var(--onpri);font-size:11px;line-height:18px;font-weight:700;font-style:normal;text-align:center;padding:0 5px;font-feature-settings:"tnum"}
+.bdg:empty{display:none}
+.key .bdg{position:absolute;top:-2px;right:-2px}
+
+/* ---------- day: a slider track for the whole day ---------- */
+.day{width:328px;height:84px;padding:14px 18px 0}
+.hd{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;color:var(--on);white-space:nowrap}
+.hd .lead{color:var(--pri)}
+.hd .tl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hd .tr{font-size:12px;color:var(--onv);font-feature-settings:"tnum"}
+.trk{position:relative;height:32px;margin-top:8px}
+.trk .act,.trk .ina{position:absolute;top:10px;height:12px;transition:width .5s var(--spring),left .5s var(--spring)}
+.trk .act{left:0;background:var(--pri);border-radius:6px 2px 2px 6px}
+.trk .ina{right:0;background:var(--secc);border-radius:2px 6px 6px 2px}
+.trk b{position:absolute;top:13px;width:2px;height:6px;margin-left:-1px;border-radius:1px;background:var(--onsecc);opacity:.75}
+.trk b.p{background:var(--onpri)}
+.hdl{position:absolute;width:4px;margin-left:-2px;border-radius:2px;background:var(--pri)}
+.trk .hdl{top:0;height:32px;transition:left .5s var(--spring)}
+.tuning .trk .hdl,.tuning .trk .act,.tuning .trk .ina{transition:none}
+
+/* ---------- bands: hours, days and months slide under one fixed handle ---------- */
+.bands{width:328px;height:152px;padding-top:14px}
+.bands .hd{padding:0 18px}
+.win{position:relative;height:106px;margin-top:8px;overflow:hidden}
+.win .rowm{position:absolute;left:0;right:0;overflow:hidden}
+.win .r1{top:4px;height:44px}.win .r2{top:57px;height:18px}.win .r3{top:83px;height:18px}
+.win .ln{position:absolute;left:18px;right:18px;height:1px;background:var(--outv)}
+.bd{position:absolute;inset:0;transition:transform .5s var(--spring)}
+.tuning .bd{transition:none}
+.bd i{position:absolute;top:1px;width:1px;height:14px;background:var(--outv)}
+.bd span{position:absolute;font-size:12px;line-height:16px;color:var(--onv);white-space:nowrap;font-feature-settings:"tnum"}
+.bd span.c{color:var(--on);font-weight:700}
+.r1 span{top:28px;transform:translateX(-50%)}
+.r2 span,.r3 span{top:0}
+/* an event rides on the hour scale as a chip */
+.bd .chip{position:absolute;top:0;transform:translateX(-50%);height:22px;font-style:normal;border:1px solid var(--out);border-radius:8px;padding:0 8px;font-size:11px;line-height:20px;color:var(--on);white-space:nowrap;background:var(--s2)}
+.bd .chip.p{opacity:.4}
+.win .hdl{left:124px;top:2px;bottom:6px}
+
+/* ---------- music and the timer: a circle with a track around it ---------- */
+.dial{position:relative;width:160px;height:160px;border-radius:50%;background:var(--s2)}
+.dial svg.ringsvg{position:absolute;inset:0}
+.dial .wv,.dial .rest,.dial .tk2,.dial .ac2{fill:none;stroke-linecap:round}
+.dial .wv{stroke:var(--pri);stroke-width:4}
+.dial .rest{stroke:var(--secc);stroke-width:4}
+.dial .tk2{stroke:var(--secc);stroke-width:10}
+.dial .ac2{stroke:var(--pri);stroke-width:10}
+.dial .th{fill:var(--pri);stroke:var(--s2);stroke-width:3}
+.dial .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none}
+.dial .mid>*{pointer-events:auto}
+.dial .tt{text-align:center;width:104px;pointer-events:none}
+.dial .tt b{display:block;font-size:13px;line-height:1.25;color:var(--on)}
+.dial .tt span{font-size:11px;color:var(--onv);line-height:1.2;display:block}
+.play{width:52px;height:52px;border-radius:50%;background:var(--pri);color:var(--onpri);display:grid;place-items:center;transition:border-radius .35s var(--spring),transform .12s}
+.play.on{border-radius:18px}
+.play:active{transform:scale(.94)}
+
+/* ---------- weather: a gauge, a pill, a shape ---------- */
+.gz{position:relative;width:160px;height:160px;cursor:pointer}
+.gz>svg{position:absolute;inset:0}
+.gz .g0,.gz .g1{fill:none;stroke-width:10;stroke-linecap:round}
+.gz .g0{stroke:var(--secc)}
+.gz .g1{stroke:var(--pri);transition:stroke-dasharray .7s var(--spring)}
+.gz .gm{position:absolute;left:0;right:0;top:50px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--onv)}
+.gz .gm b{font-size:30px;line-height:1;letter-spacing:-1px;color:var(--on)}
+.gz .lo,.gz .hi{position:absolute;bottom:13px;font-size:11px;color:var(--onv);font-feature-settings:"tnum"}
+.gz .lo{left:28px}.gz .hi{right:28px}
+.wp{display:flex;align-items:center;gap:12px;padding:0 14px;width:160px;cursor:pointer}
+.wp b{display:block;font-size:22px;line-height:1.1;letter-spacing:-.5px;color:var(--on)}
+.skyt{display:block}
+.skyt .bgs{animation:spin 50s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.skyc{display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--onpric)}
+.skyc b{font-size:14px;line-height:1}
+
+/* ---------- messages: a count in a shape, and a line ---------- */
+.cnt{display:block;flex:none}
+.cnt b{font-size:30px;line-height:1;font-feature-settings:"tnum"}
+.msg{height:76px;display:flex;align-items:center;gap:12px;padding:0 18px 0 14px;flex:1;min-width:0;cursor:pointer}
+.ava{width:44px;height:44px;border-radius:50%;background:var(--pric);color:var(--onpric);display:grid;place-items:center;font-weight:700;font-size:16px;flex:none}
+.mt{min-width:0;flex:1}
+.who{font-size:15px;font-weight:700;color:var(--on);line-height:1.3}
+.who.read{font-weight:400}
+.tr2{display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:11px;color:var(--onv);font-feature-settings:"tnum";flex:none}
+
+/* ---------- volume ---------- */
+.fd{width:76px;height:160px;border-radius:38px;background:var(--secc);position:relative;overflow:hidden}
+.fd .fill{position:absolute;left:0;right:0;bottom:0;background:var(--pri)}
+.fd .fill i{position:absolute;left:50%;top:9px;width:24px;height:4px;margin-left:-12px;border-radius:2px;background:var(--onpri)}
+.fd .vi{position:absolute;left:0;right:0;bottom:18px;display:grid;place-items:center;color:var(--onpri);pointer-events:none}
+.fd .vi.low{color:var(--onsecc)}
+
+/* ---------- sets: a group of joined buttons ---------- */
+.seg{display:flex;gap:2px}
+.seg button{height:40px;padding:0 18px;font-size:12px;font-weight:700;background:var(--secc);color:var(--onsecc);border-radius:8px;transition:border-radius .3s var(--spring),background .2s,color .2s}
+.seg button:first-child{border-radius:20px 8px 8px 20px}
+.seg button:last-child{border-radius:8px 20px 20px 8px}
+.seg button.on{background:var(--pri);color:var(--onpri);border-radius:20px}
+
+/* ---------- battery: the pill itself fills up ---------- */
+.bat{position:relative;width:160px;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 18px 0 22px;cursor:pointer}
+.bat .bf{position:absolute;left:0;top:0;bottom:0;background:var(--secc);transition:width .4s,background .3s}
+.bat .bf.chg{background:var(--pric)}
+.bat>*:not(.bf){position:relative}
+.bat b{font-size:20px;line-height:1.2;color:var(--on);font-feature-settings:"tnum"}
+.bat .bi{color:var(--onv)}
+.bat .bi.chg{color:var(--pri)}
+
+/* ---------- date and alarm tiles ---------- */
+.dt{width:76px;height:76px;border-radius:24px;background:var(--pric);color:var(--onpric);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.dt small{font-size:11px;font-weight:700;opacity:.75}
+.dt b{font-size:28px;margin-top:3px;font-feature-settings:"tnum"}
+.dt.pop{animation:pop .4s var(--spring)}
+@keyframes pop{0%{transform:scale(.86)}100%{transform:scale(1)}}
+.at{width:76px;height:76px;border-radius:50%;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--pri)}
+.at b{font-size:13px;line-height:1;color:var(--on);font-feature-settings:"tnum"}
+.at.off{color:var(--onv)}
+.at.off b{color:var(--onv);font-weight:400}
+
+/* ---------- words: the owner's own line ---------- */
+.words{width:328px;font:italic 24px/1.12 is,serif;color:var(--on);outline:none;padding:0 6px;min-height:54px}
+
+/* ---------- dock: a key, the search pill, a key ---------- */
+.dock{position:absolute;left:20px;right:20px;bottom:30px;display:flex;align-items:center;gap:10px}
+.dock .key{width:56px;height:56px;background:var(--s2);color:var(--on)}
+.sb{flex:1;height:56px;border-radius:28px;background:var(--s2);display:flex;align-items:center;gap:10px;padding:0 20px;color:var(--onv);font-size:15px}
+.homebar{position:absolute;bottom:8px;left:50%;width:110px;height:4px;margin-left:-55px;border-radius:2px;background:var(--on);opacity:.5}
+</style></head>
+<body>
+
+<div class="phone" id="ph">
+  <div class="wall" id="wall"></div>
+  <div class="bar"><span>21:42</span><span>5g · 84%</span></div>
+  <div class="hero" id="hero">
+    <div id="time"></div>
+    <div class="side"><div class="live" id="live" spellcheck="false"></div><div class="stat" data-p="stat"></div></div>
+  </div>
+  <div class="home" id="home"></div>
+  <div class="dock" id="dock"></div>
+  <div class="homebar"></div>
+</div>
+
+<div class="right">
+  <h1>instruments · mock, material version</h1>
+  <div>the same instruments as before, drawn with plain material parts: no glow, no labels above the widgets, no dots. sixteen below, all working. taps and drags are shared with the phone.</div>
+  <div class="ctl">
+    <div>set on the phone<div class="row" id="sets"></div></div>
+    <div>wallpaper<div class="row" id="walls"></div></div>
+    <div>colours<div class="row" id="schemes"><button data-c="tonal">tonal</button><button data-c="neutral">neutral</button></div></div>
+    <div>clock<div class="row" id="clocks"><button data-k="cut">cut</button><button data-k="dots">dots</button></div></div>
+  </div>
+  <div id="note"></div>
+  <div class="cat" id="cat"></div>
+</div>
+
+<script>
+// ---------- colours and icons ----------
+// material roles for three built-in wallpapers, from matugen (dark, tonal spot and neutral)
+const BUILTIN={"dusk":{"tonal":{"bg":"#141318","s1":"#1c1b20","s2":"#201f25","s3":"#2a292f","s4":"#35343a","on":"#e5e1e9","onv":"#c9c5d0","out":"#928f99","outv":"#47464f","pri":"#c7bfff","onpri":"#2f295f","pric":"#463f77","onpric":"#e4dfff","sec":"#c8c3dc","secc":"#474459","onsecc":"#e5dff9","ter":"#ecb8ce","terc":"#613b4d","onterc":"#ffd8e7","err":"#ffb4ab","onerr":"#690005"},"neutral":{"bg":"#141315","s1":"#1c1b1d","s2":"#201f21","s3":"#2b2a2b","s4":"#353436","on":"#e5e1e3","onv":"#c9c5c7","out":"#939092","outv":"#484648","pri":"#c9c4d6","onpri":"#312f3c","pric":"#474553","onpric":"#e5e0f2","sec":"#c9c5d0","secc":"#47464f","onsecc":"#e5e1ec","ter":"#c8c3dc","terc":"#474459","onterc":"#e5dff9","err":"#ffb4ab","onerr":"#690005"}},"moss":{"tonal":{"bg":"#10140f","s1":"#191d17","s2":"#1d211b","s3":"#272b25","s4":"#323630","on":"#e0e4da","onv":"#c2c8bd","out":"#8c9388","outv":"#424940","pri":"#a2d399","onpri":"#0c390e","pric":"#245023","onpric":"#bdf0b3","sec":"#baccb3","secc":"#3b4b38","onsecc":"#d6e8ce","ter":"#a0cfd4","terc":"#1e4d52","onterc":"#bcebf0","err":"#ffb4ab","onerr":"#690005"},"neutral":{"bg":"#131412","s1":"#1b1c1a","s2":"#1f201e","s3":"#2a2a28","s4":"#343533","on":"#e4e2df","onv":"#c8c6c3","out":"#91918e","outv":"#474745","pri":"#becab8","onpri":"#293326","pric":"#3f4a3c","onpric":"#dae6d3","sec":"#c2c8bd","secc":"#424940","onsecc":"#dee5d8","ter":"#baccb3","terc":"#3b4b38","onterc":"#d6e8ce","err":"#ffb4ab","onerr":"#690005"}},"clay":{"tonal":{"bg":"#1a110e","s1":"#231a16","s2":"#271e1a","s3":"#322824","s4":"#3d322e","on":"#f1dfd9","onv":"#d8c2ba","out":"#a08d85","outv":"#53443e","pri":"#ffb596","onpri":"#542106","pric":"#71361a","onpric":"#ffdbcd","sec":"#e6beae","secc":"#5d4034","onsecc":"#ffdbcd","ter":"#d2c78f","terc":"#4e471b","onterc":"#efe3a9","err":"#ffb4ab","onerr":"#690005"},"neutral":{"bg":"#161312","s1":"#1e1b1a","s2":"#221f1e","s3":"#2d2928","s4":"#383432","on":"#e9e1de","onv":"#ccc5c3","out":"#968f8d","outv":"#4a4644","pri":"#dfc0b4","onpri":"#3f2c24","pric":"#584239","onpric":"#fcdccf","sec":"#d8c2ba","secc":"#53443e","onsecc":"#f5ded5","ter":"#e6beae","terc":"#5d4034","onterc":"#ffdbcd","err":"#ffb4ab","onerr":"#690005"}}};
+// material symbols rounded, filled, weight 500, as outlines in a 960 box
+const ICON={"chat":"M232 -232 149 -149Q128 -128 100 -140Q72 -151 72 -182V-797Q72 -835 98 -862Q125 -888 163 -888H797Q835 -888 862 -862Q888 -835 888 -797V-323Q888 -285 862 -258Q835 -232 797 -232ZM280 -400H520Q537 -400 548 -412Q560 -423 560 -440Q560 -457 548 -468Q537 -480 520 -480H280Q263 -480 252 -468Q240 -457 240 -440Q240 -423 252 -412Q263 -400 280 -400ZM280 -520H680Q697 -520 708 -532Q720 -543 720 -560Q720 -577 708 -588Q697 -600 680 -600H280Q263 -600 252 -588Q240 -577 240 -560Q240 -543 252 -532Q263 -520 280 -520ZM280 -640H680Q697 -640 708 -652Q720 -663 720 -680Q720 -697 708 -708Q697 -720 680 -720H280Q263 -720 252 -708Q240 -697 240 -680Q240 -663 252 -652Q263 -640 280 -640Z","language":"M480 -72Q396 -72 322 -104Q247 -136 192 -192Q136 -247 104 -322Q72 -396 72 -480Q72 -564 104 -638Q136 -713 192 -768Q247 -824 322 -856Q396 -888 480 -888Q564 -888 638 -856Q713 -824 768 -768Q824 -713 856 -638Q888 -564 888 -480Q888 -396 856 -322Q824 -247 768 -192Q713 -136 638 -104Q564 -72 480 -72ZM480 -165Q505 -200 524 -239Q543 -278 555 -321H405Q417 -278 436 -239Q454 -200 480 -165ZM377 -181Q358 -213 345 -249Q332 -284 323 -321H207Q235 -272 278 -235Q321 -198 377 -181ZM583 -181Q638 -198 681 -235Q725 -272 753 -321H637Q628 -284 614 -249Q601 -213 583 -181ZM173 -401H307Q304 -421 303 -440Q301 -459 301 -480Q301 -501 303 -520Q304 -539 307 -559H173Q168 -540 165 -520Q163 -501 163 -480Q163 -459 165 -440Q168 -420 173 -401ZM387 -401H573Q576 -421 577 -440Q578 -459 578 -480Q578 -501 577 -520Q576 -539 573 -559H387Q384 -539 383 -520Q381 -501 381 -480Q381 -459 383 -440Q384 -421 387 -401ZM653 -401H787Q792 -420 794 -440Q797 -459 797 -480Q797 -501 794 -520Q792 -540 787 -559H653Q655 -539 657 -520Q658 -501 658 -480Q658 -459 657 -440Q655 -421 653 -401ZM637 -639H753Q725 -688 681 -725Q638 -762 583 -779Q601 -747 614 -711Q628 -676 637 -639ZM405 -639H555Q543 -682 524 -721Q505 -760 480 -795Q454 -760 436 -721Q417 -682 405 -639ZM207 -639H323Q332 -676 345 -711Q358 -747 377 -779Q321 -762 278 -725Q235 -688 207 -639Z","mail":"M163 -152Q125 -152 98 -178Q72 -205 72 -243V-717Q72 -755 98 -782Q125 -808 163 -808H797Q835 -808 862 -782Q888 -755 888 -717V-243Q888 -205 862 -178Q835 -152 797 -152ZM480 -438Q486 -438 492 -440Q498 -441 504 -445L780 -619Q788 -624 793 -632Q797 -640 797 -650Q797 -672 779 -683Q760 -694 740 -682L480 -517L220 -682Q200 -693 182 -682Q163 -671 163 -650Q163 -639 167 -631Q172 -623 180 -619L456 -445Q462 -441 468 -440Q474 -438 480 -438Z","call":"M798 -112Q672 -112 549 -167Q425 -222 324 -323Q222 -425 167 -548Q112 -672 112 -798Q112 -820 126 -834Q140 -848 162 -848H324Q343 -848 357 -837Q371 -825 374 -807L400 -672Q403 -652 399 -639Q395 -625 384 -615L286 -519Q305 -485 331 -452Q357 -419 389 -388Q419 -359 451 -334Q482 -309 517 -289L612 -384Q624 -395 641 -400Q658 -405 676 -402L807 -375Q826 -369 837 -356Q848 -343 848 -325V-162Q848 -140 834 -126Q820 -112 798 -112Z","photo_camera":"M480 -258Q556 -258 609 -311Q662 -364 662 -440Q662 -516 609 -569Q556 -622 480 -622Q404 -622 351 -569Q298 -516 298 -440Q298 -364 351 -311Q404 -258 480 -258ZM480 -344Q440 -344 412 -372Q384 -400 384 -440Q384 -480 412 -508Q440 -536 480 -536Q520 -536 548 -508Q576 -480 576 -440Q576 -400 548 -372Q520 -344 480 -344ZM163 -112Q125 -112 98 -138Q72 -165 72 -203V-677Q72 -715 98 -742Q125 -768 163 -768H282L332 -820Q345 -833 362 -841Q379 -848 397 -848H563Q581 -848 598 -841Q615 -833 628 -820L678 -768H797Q835 -768 862 -742Q888 -715 888 -677V-203Q888 -165 862 -138Q835 -112 797 -112Z","search":"M378 -314Q267 -314 190 -392Q113 -469 113 -580Q113 -691 190 -768Q267 -846 378 -846Q489 -846 566 -768Q644 -691 644 -580Q644 -536 630 -497Q617 -458 594 -429L816 -206Q828 -193 828 -174Q828 -155 815 -143Q803 -130 784 -130Q764 -130 752 -143L530 -365Q500 -342 461 -328Q422 -314 378 -314ZM378 -406Q451 -406 502 -456Q553 -507 553 -580Q553 -653 502 -704Q451 -754 378 -754Q305 -754 254 -704Q204 -653 204 -580Q204 -507 254 -456Q305 -406 378 -406Z","flashlight_on":"M232 -757V-797Q232 -835 258 -862Q285 -888 323 -888H637Q675 -888 702 -862Q728 -835 728 -797V-757ZM480 -341Q504 -341 520 -358Q537 -375 537 -399Q537 -422 520 -439Q504 -456 480 -456Q456 -456 440 -439Q423 -422 423 -399Q423 -375 440 -358Q456 -341 480 -341ZM312 -163V-514L247 -612Q239 -623 235 -636Q232 -648 232 -662V-677H728V-662Q728 -648 725 -636Q721 -623 713 -612L648 -514V-163Q648 -125 622 -98Q595 -72 557 -72H403Q365 -72 338 -98Q312 -125 312 -163Z","timer":"M396 -840Q378 -840 365 -853Q353 -865 353 -884Q353 -902 365 -915Q378 -927 396 -927H564Q582 -927 595 -915Q607 -902 607 -884Q607 -865 595 -853Q582 -840 564 -840ZM480 -393Q499 -393 511 -406Q524 -418 524 -437V-590Q524 -609 511 -621Q499 -634 480 -634Q461 -634 449 -621Q436 -609 436 -590V-437Q436 -418 449 -406Q461 -393 480 -393ZM480 -65Q404 -65 337 -94Q270 -124 220 -174Q170 -224 141 -290Q112 -357 112 -433Q112 -509 141 -576Q170 -643 220 -693Q270 -743 337 -772Q404 -801 480 -801Q542 -801 600 -781Q658 -761 709 -723L737 -751Q749 -764 768 -764Q786 -764 798 -751Q811 -739 811 -721Q811 -702 798 -690L770 -662Q808 -611 828 -554Q848 -496 848 -433Q848 -357 819 -290Q790 -224 740 -174Q690 -124 623 -94Q556 -65 480 -65Z","play_arrow":"M312 -268V-692Q312 -711 326 -724Q339 -737 357 -737Q363 -737 369 -735Q376 -734 381 -730L715 -519Q725 -512 730 -502Q735 -491 735 -480Q735 -469 730 -458Q725 -448 715 -441L381 -230Q376 -226 369 -225Q363 -223 357 -223Q339 -223 326 -236Q312 -249 312 -268Z","pause":"M647 -185Q610 -185 583 -212Q556 -239 556 -276V-684Q556 -721 583 -748Q610 -775 647 -775Q685 -775 711 -748Q738 -721 738 -684V-276Q738 -239 711 -212Q685 -185 647 -185ZM313 -185Q275 -185 249 -212Q222 -239 222 -276V-684Q222 -721 249 -748Q275 -775 313 -775Q350 -775 377 -748Q404 -721 404 -684V-276Q404 -239 377 -212Q350 -185 313 -185Z","partly_cloudy_day":"M731 -164 675 -221Q663 -235 663 -253Q663 -272 675 -285Q688 -298 707 -298Q726 -298 739 -285L796 -229Q810 -215 810 -196Q810 -178 796 -164Q782 -150 764 -150Q745 -150 731 -164ZM240 -154Q171 -154 123 -203Q74 -251 74 -320Q74 -388 123 -437Q172 -485 240 -485Q290 -485 331 -459Q373 -432 392 -385L401 -366H420Q465 -366 495 -335Q525 -304 525 -260Q525 -216 494 -185Q464 -154 420 -154ZM604 -278Q598 -340 556 -386Q515 -432 452 -443Q421 -497 369 -529Q317 -560 254 -565Q281 -635 343 -677Q404 -718 480 -718Q579 -718 649 -649Q718 -579 718 -480Q718 -417 688 -364Q658 -310 604 -278ZM802 -434Q783 -434 770 -448Q756 -461 756 -480Q756 -499 770 -512Q783 -526 802 -526H882Q901 -526 914 -512Q927 -499 927 -480Q927 -461 914 -448Q901 -434 882 -434ZM221 -675 164 -732Q151 -745 151 -764Q151 -783 164 -796Q178 -810 196 -810Q215 -810 229 -796L285 -739Q297 -726 297 -707Q297 -688 285 -675Q272 -663 253 -663Q234 -663 221 -675ZM675 -675Q663 -688 663 -707Q663 -726 675 -739L731 -796Q745 -810 764 -810Q782 -810 796 -796Q809 -783 809 -764Q809 -745 796 -732L739 -675Q726 -663 707 -663Q688 -663 675 -675ZM480 -756Q461 -756 448 -770Q434 -783 434 -802V-882Q434 -901 448 -914Q461 -927 480 -927Q499 -927 512 -914Q526 -901 526 -882V-802Q526 -783 512 -770Q499 -756 480 -756Z","rainy":"M560 -70Q543 -61 525 -67Q508 -73 499 -91L439 -211Q430 -227 436 -245Q443 -263 460 -272Q477 -280 495 -274Q512 -268 521 -251L581 -131Q590 -114 584 -96Q578 -79 560 -70ZM800 -70Q783 -61 765 -67Q748 -73 739 -91L679 -211Q670 -227 676 -245Q683 -263 700 -272Q717 -280 735 -274Q752 -268 761 -251L821 -131Q830 -114 824 -96Q818 -79 800 -70ZM320 -70Q303 -61 285 -67Q268 -73 259 -91L199 -211Q190 -227 196 -245Q203 -263 220 -272Q237 -280 255 -274Q272 -268 281 -251L341 -131Q350 -114 344 -96Q338 -79 320 -70ZM300 -318Q207 -318 141 -384Q74 -450 74 -544Q74 -628 130 -691Q185 -755 267 -767Q300 -824 357 -856Q413 -889 480 -889Q571 -889 639 -832Q706 -774 722 -688Q791 -680 838 -628Q886 -576 886 -504Q886 -426 831 -372Q777 -318 700 -318Z","alarm":"M522 -456V-598Q522 -616 510 -628Q498 -640 480 -640Q462 -640 450 -628Q438 -616 438 -598V-441Q438 -432 441 -424Q445 -415 452 -409L561 -300Q572 -288 590 -288Q608 -288 620 -300Q631 -311 631 -329Q631 -347 620 -359ZM480 -72Q404 -72 337 -101Q269 -130 220 -180Q170 -229 141 -297Q112 -364 112 -440Q112 -516 141 -583Q170 -651 220 -700Q269 -750 337 -779Q404 -808 480 -808Q556 -808 623 -779Q691 -750 740 -700Q790 -651 819 -583Q848 -516 848 -440Q848 -364 819 -297Q790 -229 740 -180Q691 -130 623 -101Q556 -72 480 -72ZM73 -670Q61 -682 62 -700Q62 -717 73 -729L191 -847Q203 -859 221 -859Q238 -859 250 -847Q262 -835 262 -817Q262 -800 250 -788L132 -670Q120 -658 103 -658Q85 -658 73 -670ZM887 -670Q875 -658 857 -658Q840 -658 828 -670L710 -788Q698 -800 698 -817Q698 -835 710 -847Q722 -859 740 -858Q757 -858 769 -847L887 -729Q899 -717 899 -699Q899 -682 887 -670Z","alarm_off":"M747 -325 366 -710Q346 -732 351 -760Q357 -788 385 -796Q406 -803 430 -805Q454 -808 478 -808Q553 -808 620 -779Q687 -751 737 -700Q788 -650 817 -582Q846 -514 846 -436Q846 -412 843 -389Q839 -366 833 -344Q825 -317 797 -310Q768 -304 747 -325ZM708 -788Q696 -800 696 -817Q696 -835 708 -847Q719 -859 737 -858Q755 -858 767 -847L884 -729Q896 -717 896 -699Q896 -682 884 -670Q873 -658 855 -658Q837 -658 826 -670ZM478 -72Q402 -72 335 -101Q268 -129 218 -179Q168 -228 139 -294Q109 -361 109 -437Q109 -499 128 -554Q146 -608 181 -654L148 -686L129 -668Q118 -657 100 -657Q83 -657 71 -669Q59 -680 59 -698Q59 -716 71 -727L89 -745L50 -784Q39 -796 39 -814Q39 -832 50 -844Q62 -856 81 -856Q99 -856 111 -844L845 -109Q857 -97 857 -80Q857 -62 845 -50Q833 -38 815 -38Q797 -38 785 -50L693 -141Q647 -109 592 -90Q538 -72 478 -72Z","battery_full":"M316 -72Q297 -72 283 -85Q270 -98 270 -117V-763Q270 -782 283 -795Q297 -808 316 -808H394V-843Q394 -862 408 -875Q421 -888 440 -888H520Q539 -888 552 -875Q566 -862 566 -843V-808H644Q663 -808 677 -795Q690 -782 690 -763V-117Q690 -98 677 -85Q663 -72 644 -72Z","bolt":"M353 -351H235Q207 -351 194 -375Q181 -400 197 -423L508 -870Q519 -885 536 -891Q553 -896 571 -890Q588 -883 597 -868Q606 -852 604 -834L571 -569H721Q750 -569 762 -543Q774 -517 755 -494L414 -85Q402 -71 385 -67Q368 -63 352 -70Q336 -77 327 -93Q318 -108 320 -126Z","volume_up":"M766 -481Q766 -564 722 -632Q678 -700 605 -735Q589 -742 582 -757Q575 -772 581 -788Q587 -805 603 -812Q619 -819 636 -812Q733 -768 792 -679Q850 -590 850 -481Q850 -372 792 -283Q733 -194 636 -150Q619 -143 603 -150Q587 -157 581 -174Q575 -190 582 -205Q589 -220 605 -227Q678 -262 722 -330Q766 -398 766 -481ZM275 -352H156Q137 -352 123 -365Q110 -378 110 -397V-563Q110 -582 123 -595Q137 -608 156 -608H275L409 -742Q430 -763 458 -752Q486 -740 486 -709V-251Q486 -220 458 -208Q430 -197 409 -218ZM670 -480Q670 -438 650 -400Q631 -362 599 -337Q588 -331 577 -337Q566 -343 566 -355V-607Q566 -619 577 -625Q588 -631 599 -625Q631 -599 650 -561Q670 -522 670 -480Z","event":"M580 -240Q538 -240 509 -269Q480 -298 480 -340Q480 -382 509 -411Q538 -440 580 -440Q622 -440 651 -411Q680 -382 680 -340Q680 -298 651 -269Q622 -240 580 -240ZM203 -72Q165 -72 138 -98Q112 -125 112 -163V-717Q112 -755 138 -782Q165 -808 203 -808H240V-846Q240 -863 252 -876Q265 -888 283 -888Q301 -888 313 -876Q326 -863 326 -846V-808H634V-846Q634 -863 647 -876Q659 -888 677 -888Q695 -888 708 -876Q720 -863 720 -846V-808H757Q795 -808 822 -782Q848 -755 848 -717V-163Q848 -125 822 -98Q795 -72 757 -72ZM203 -163H757Q757 -163 757 -163Q757 -163 757 -163V-560H203V-163Q203 -163 203 -163Q203 -163 203 -163Z","music_note":"M397 -111Q329 -111 281 -160Q232 -208 232 -276Q232 -345 281 -393Q329 -442 397 -442Q419 -442 437 -437Q455 -432 472 -423V-804Q472 -823 485 -836Q498 -849 517 -849H683Q702 -849 715 -836Q728 -823 728 -804V-724Q728 -704 715 -691Q702 -678 683 -678H563V-276Q563 -208 514 -160Q466 -111 397 -111Z","notifications_off":"M649 -192H197Q178 -192 165 -205Q152 -218 152 -237Q152 -257 165 -270Q178 -283 197 -283H229V-555Q229 -591 239 -626Q248 -661 268 -692L373 -555H288L79 -764Q67 -776 67 -793Q67 -811 79 -822Q91 -834 108 -834Q126 -834 138 -822L826 -134Q838 -122 839 -105Q839 -88 826 -75Q815 -63 797 -63Q780 -63 768 -75ZM731 -458Q731 -445 723 -433Q715 -422 703 -416Q690 -410 676 -413Q663 -416 653 -426L370 -709Q363 -717 359 -725Q356 -734 356 -744Q356 -756 362 -768Q369 -779 380 -784Q389 -788 397 -791Q405 -794 414 -797V-823Q414 -850 434 -869Q453 -888 480 -888Q507 -888 526 -869Q546 -850 546 -823V-797Q629 -776 680 -708Q731 -640 731 -555ZM480 -69Q450 -69 425 -86Q401 -102 401 -131Q401 -140 408 -146Q416 -152 425 -152H536Q545 -152 552 -146Q559 -140 559 -131Q559 -102 535 -86Q511 -69 480 -69Z","skip_next":"M664 -270V-690Q664 -709 677 -722Q690 -735 710 -735Q729 -735 742 -722Q755 -709 755 -690V-270Q755 -251 742 -238Q729 -225 710 -225Q690 -225 677 -238Q664 -251 664 -270ZM205 -310V-650Q205 -670 219 -683Q232 -695 250 -695Q256 -695 263 -694Q270 -693 276 -688L531 -518Q541 -511 546 -501Q551 -491 551 -480Q551 -469 546 -459Q541 -449 531 -442L276 -272Q270 -267 263 -266Q256 -265 250 -265Q232 -265 219 -277Q205 -290 205 -310Z","map":"M570 -122 360 -196 174 -123Q162 -119 151 -120Q140 -122 131 -128Q123 -133 117 -143Q112 -153 112 -165V-730Q112 -746 121 -758Q130 -770 145 -776L330 -838Q337 -840 345 -842Q352 -843 360 -843Q368 -843 375 -842Q383 -841 390 -838L600 -764L786 -837Q798 -841 809 -840Q820 -838 829 -832Q837 -827 843 -817Q848 -807 848 -795V-230Q848 -214 839 -202Q830 -190 815 -184L630 -122Q623 -120 615 -118Q608 -117 600 -117Q592 -117 585 -118Q577 -119 570 -122ZM560 -221V-683L400 -739V-277Z","battery_charging_full":"M659 -199H597Q583 -199 577 -211Q570 -223 578 -234L680 -379Q686 -386 693 -383Q701 -381 701 -372V-281H763Q777 -281 783 -269Q790 -257 782 -246L680 -101Q674 -94 667 -97Q659 -99 659 -108ZM316 -72Q297 -72 283 -85Q270 -98 270 -117V-763Q270 -782 283 -795Q297 -808 316 -808H394V-843Q394 -862 408 -875Q421 -888 440 -888H520Q539 -888 552 -875Q566 -862 566 -843V-808H644Q663 -808 677 -795Q690 -782 690 -763V-519Q690 -507 680 -497Q671 -488 658 -487Q614 -483 575 -465Q536 -446 505 -416Q472 -383 452 -337Q432 -292 432 -240Q432 -210 439 -181Q446 -153 459 -127Q469 -108 459 -90Q450 -72 431 -72Z"};
+const ic=(n,s)=>`<svg class="mi" width="${s}" height="${s}" viewBox="0 -960 960 960"><path d="${ICON[n]}"/></svg>`;
+// a scalloped circle with n soft bumps: the material "cookie" shapes
+const cookie=(n,dep,s,rot=0)=>{let d="";for(let i=0;i<=144;i++){const t=i/144*2*Math.PI,r=s/2*(1-dep+dep*Math.cos(n*t));d+=(i?"L":"M")+(s/2+r*Math.cos(t+rot)).toFixed(1)+" "+(s/2+r*Math.sin(t+rot)).toFixed(1)}return d+"Z"};
+const sh=(n,dep,s,fill,inner,rot)=>`<div class="sh" style="width:${s}px;height:${s}px"><svg class="bgs" width="${s}" height="${s}"><path d="${cookie(n,dep,s,rot)}" fill="var(--${fill})"/></svg>${inner}</div>`;
+
+// ---------- fake data and state ----------
+const TRACKS=[["night drive","lowfi radio"],["paper boats","the quiet hours"],["slow tide","mira lane"]];
+const EVENTS=[[7*60,"gym"],[10*60+30,"standup"],[13*60,"lunch with arjun"],[18*60,"groceries"],[22*60+30,"call mom"]];
+const WX=[{t:21,lo:12,hi:25,s:"partly cloudy",k:"partly_cloudy_day"},{t:17,lo:11,hi:23,s:"rain",k:"rainy"}];
+const ALARM=7*60, DAYS=["sun","mon","tue","wed","thu","fri","sat"], APPS={chat:"chat",browser:"language",mail:"mail",maps:"map"}, SETNAMES=["radio","tuner","desk"];
+const S={wall:"dusk",scheme:"tonal",clock:"cut",set:"radio",now:21*60+42,tune:null,slide:0,playing:true,prog:.38,amp:3,phase:0,track:0,read:false,torch:false,timerEnd:0,timerSet:0,charging:false,level:84,vol:62,day:20,alarm:true,wx:0,words:"slow is smooth,<br>smooth is fast."};
+const LIVE={alarm:()=>S.alarm,timer:()=>!!S.timerEnd,torch:()=>S.torch,charging:()=>S.charging};
+const NOTES={
+  radio:"radio: a track for the whole day, music as a circle you can turn, weather, two keys, messages, then the app keys.",
+  tuner:"tuner: hours, days and months slide under one handle. the next event comes towards it as time passes. drag sideways to look ahead.",
+  desk:"desk: the serif line beside the clock is your own line here. the date, the alarm, the battery, a weather gauge, music."};
+let WALLS=[];                     // the owner's own wallpapers, when refs/walls/walls.json is there
+
+// ---------- the clock ----------
+let cutId=0;
+// four digits, two on two. each digit is cut out of the ones drawn before it, with a small gap.
+// laid out from the digit size fs: a digit is about .62 wide and .73 tall; columns sit .5 apart and rows .7 apart, so they overlap
+function cut(hh,mm,fs){const g=[hh[0],hh[1],mm[0],mm[1]],id="c"+(cutId++),W=fs*1.14,H=fs*1.45;
+  const pos=[[.32,.375],[.82,.375],[.32,1.075],[.82,1.075]].map(([x,y])=>[(x*fs).toFixed(1),(y*fs).toFixed(1)]);
+  const tx=(i,cls)=>`<text x="${pos[i][0]}" y="${pos[i][1]}" font-size="${fs}" class="${cls}"`;
+  const mask=i=>`<mask id="${id}${i}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W.toFixed(0)}" height="${H.toFixed(0)}"><rect width="${W.toFixed(0)}" height="${H.toFixed(0)}" fill="#fff"/>${[1,2,3].filter(j=>j>i).map(j=>tx(j,"k")+` stroke-width="${(fs*.09).toFixed(1)}">${g[j]}</text>`).join("")}</mask>`;
+  return `<svg class="cut" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}"><defs>${mask(0)}${mask(1)}${mask(2)}</defs>
+    ${tx(0,"soft")} mask="url(#${id}0)">${g[0]}</text>${tx(1,"bold")} mask="url(#${id}1)">${g[1]}</text>${tx(2,"bold")} mask="url(#${id}2)">${g[2]}</text>${tx(3,"soft")}>${g[3]}</text></svg>`}
+// the earlier dot clock, kept as a choice. 5 by 7 dot font, same table as braun.html
+const G={0:"3E5149453E",1:"00427F4000",2:"4261514946",3:"2141454B31",4:"1814127F10",5:"2745454539",6:"3C4A494930",7:"0171090503",8:"3649494936",9:"064949291E",":":"14"};
+function dots(str,P,R){let x=0,o="",min=false;
+  for(const ch of str){const g=G[ch],n=g.length/2;o+=`<g${min&&ch!==":"?' class="mn"':""}>`;if(ch===":")min=true;
+    for(let i=0;i<n;i++){const b=parseInt(g.substr(i*2,2),16);for(let j=0;j<7;j++)if(b>>j&1)o+=`<circle cx="${(x+i*P+R).toFixed(1)}" cy="${(j*P+R).toFixed(1)}" r="${R}"/>`}
+    o+="</g>";x+=(n+1)*P}
+  return `<svg class="dg" width="${Math.ceil(x-2*P+2*R)}" height="${Math.ceil(6*P+2*R)}">${o}</svg>`}
+
+// ---------- instruments: each returns its markup. the parts that change carry data-p and are filled by a painter ----------
+const TW=292, bx=m=>m/1440*TW;                               // the day track is 292px wide
+const NX=124, HP=41/60, DP=112/1440, MP=150/(31*1440);       // bands: the handle's x, and px per minute for hours, days, months
+const GAUGE="M37.1 120A56 56 0 1 1 122.9 120";               // the weather gauge: 260 degrees, open at the bottom
+const head=(a,b)=>`<div class="hd"><span class="lead">${ic("event",18)}</span><span class="tl" data-p="${a}"></span><span class="tr" data-p="${b}"></span></div>`;
+const I={
+  band:()=>`<div class="card day" data-drag="band">${head("readout","readoutR")}
+    <div class="trk" data-p="band"><i class="act" data-p="bandA"></i><i class="ina" data-p="bandI"></i>${EVENTS.map(([m])=>`<b data-m="${m}" style="left:${bx(m)}px"></b>`).join("")}<em class="hdl" data-p="needle"></em></div></div>`,
+  bands:()=>{const h0=Math.floor(S.now/60);let hrs="",days="",mons="";
+    for(let h=h0-8;h<=h0+20;h++)hrs+=`<span class="${h===h0?"c":""}" style="left:${NX+(h*60-S.now)*HP}px">${String((h%24+24)%24).padStart(2,"0")}</span>`;
+    const sts=EVENTS.map(([m,n])=>`<em class="chip${m<S.now?" p":""}" style="left:${NX+(m-S.now)*HP}px">${n}</em>`).join("");
+    for(let d=-3;d<=5;d++){const x=NX+(d*1440-S.now)*DP;days+=`<i style="left:${x}px"></i><span class="${d===0?"c":""}" style="left:${x+7}px">${DAYS[(d%7+7)%7]} ${S.day+d}</span>`}
+    for(const [n,d] of [["nov",-49],["dec",-19],["jan",12],["feb",43]]){const x=NX+(d*1440-S.now)*MP;mons+=`<i style="left:${x}px"></i><span class="${n==="dec"?"c":""}" style="left:${x+7}px">${n}</span>`}
+    return `<div class="card bands" data-drag="bands">${head("readout2","readoutR2")}
+      <div class="win"><div class="rowm r1"><div class="bd" data-p="slide" data-pp="${HP}">${sts}${hrs}</div></div><div class="ln" style="top:52px"></div>
+      <div class="rowm r2"><div class="bd" data-p="slide" data-pp="${DP}">${days}</div></div><div class="ln" style="top:78px"></div>
+      <div class="rowm r3"><div class="bd" data-p="slide" data-pp="${MP}">${mons}</div></div><em class="hdl"></em></div></div>`},
+  dial:()=>`<div class="dial" data-drag="dial"><svg class="ringsvg" width="160" height="160"><path class="rest" data-p="rest"/><path class="wv" data-p="wave"/><circle class="th" r="7" data-p="thumb"/></svg>
+    <div class="mid"><button class="play" data-act="play" data-p="play"></button><div class="tt" data-p="track"></div></div></div>`,
+  wind:()=>`<div class="dial" data-drag="wind"><svg class="ringsvg" width="160" height="160"><circle class="tk2" cx="80" cy="80" r="62"/><circle class="ac2" cx="80" cy="80" r="62" pathLength="60" transform="rotate(-90 80 80)" data-p="windA"/><circle class="th" r="9" data-p="windTh"/></svg>
+    <div class="mid" style="gap:4px;color:var(--onv)">${ic("timer",20)}<div class="big" style="font-size:28px;color:var(--on)" data-p="windT"></div></div></div>`,
+  meter:()=>`<div class="card gz" data-act="wx"><svg width="160" height="160"><path class="g0" d="${GAUGE}"/><path class="g1" d="${GAUGE}" pathLength="100" data-p="wxArc"/></svg>
+    <div class="gm"><span data-p="wxIcon" data-s="20"></span><b data-p="wxT"></b></div><span class="lo" data-p="wxLo"></span><span class="hi" data-p="wxHi"></span></div>`,
+  range:()=>`<div class="card pill wp" data-act="wx">${sh(7,.07,46,"pric",`<span style="color:var(--onpric)" data-p="wxIcon" data-s="24"></span>`)}<div><b data-p="wxT"></b><div class="cap" data-p="wxLH"></div></div></div>`,
+  sky:()=>`<button class="skyt" data-act="wx" aria-label="weather">${sh(9,.06,76,"pric",`<div class="skyc"><span data-p="wxIcon" data-s="26"></span><b data-p="wxT"></b></div>`)}</button>`,
+  counter:()=>`<button class="cnt" data-act="msg" data-p="count" aria-label="unread messages"></button>`,
+  pager:()=>`<div class="card msg" data-act="msg"><span class="ava">m</span><div class="mt"><div class="who" data-p="who">maya</div><div class="cap ell">are we still on for 7? bringing the cake</div></div><div class="tr2"><span data-p="when"></span><i class="bdg" data-p="badge"></i></div></div>`,
+  key:k=>`<button class="key" data-act="${k}" data-p="${k}" aria-label="${k}"></button>`,
+  // an app key shows a count when that app has something new. here chat is the app the messages came from
+  app:n=>`<button class="key"${n==="chat"?' data-act="msg"':""} aria-label="${n}">${ic(APPS[n],26)}${n==="chat"?'<i class="bdg" data-p="badge"></i>':""}</button>`,
+  cells:()=>`<div class="card pill bat" data-act="charge"><i class="bf" data-p="batF"></i><div><b data-p="lvl"></b><div class="cap" data-p="chg"></div></div><span class="bi" data-p="batI"></span></div>`,
+  fader:()=>`<div class="fd" data-drag="fader"><div class="fill" data-p="volF"><i></i></div><span class="vi" data-p="volI">${ic("volume_up",22)}</span></div>`,
+  selector:()=>`<div class="seg">${SETNAMES.map(s=>`<button data-act="set" data-s="${s}" data-p="seg">${s}</button>`).join("")}</div>`,
+  date:()=>`<button class="dt" data-act="flip" aria-label="date"><small data-p="dateL"></small><b data-p="dateN"></b></button>`,
+  alarm:()=>`<button class="at" data-act="alarm" aria-label="alarm"><span data-p="alI"></span><b data-p="alarmL"></b></button>`,
+  words:()=>`<div class="words" contenteditable="true" spellcheck="false">${S.words}</div>`,
+};
+
+// ---------- the three sets on the phone ----------
+const apps=()=>`<div class="rw" style="margin-top:16px">${Object.keys(APPS).map(n=>`<div class="kc">${I.app(n)}</div>`).join("")}</div>`;
+const dialRow=()=>`<div class="rw" style="margin-top:8px"><div>${I.dial()}</div>
+      <div style="width:160px">${I.range()}<div class="rw" style="margin-top:8px"><div class="kc k76">${I.key("torch")}</div><div class="kc k76">${I.key("timer")}</div></div></div></div>`;
+const SETS={
+  radio:()=>`${I.band()}${dialRow()}<div class="rw" style="margin-top:8px;gap:8px">${I.counter()}${I.pager()}</div>${apps()}`,
+  tuner:()=>`${I.bands()}${dialRow()}${apps()}`,
+  desk:()=>`<div class="rw">${I.date()}${I.alarm()}${I.cells()}</div><div class="rw" style="margin-top:8px">${I.meter()}${I.dial()}</div>${apps()}`,
+};
+
+// ---------- the list on the right ----------
+const CAT=[
+  {w:1,n:"day",h:()=>I.band(),from:"the tuning scale of a radio",shows:"the whole day as one track. the filled part is the day so far, the handle is now, the small marks are events. the line above names the next one.",touch:"drag along it to move through the day. it locks onto an event. let go and it springs back to now."},
+  {w:1,n:"day, three scales",h:()=>I.bands(),from:"a radio with several scales under one pointer (braun t 1000)",shows:"hours, days and months, each on its own row, all sliding under one fixed handle. read down the handle: 21 and a bit, sunday 20, december. an event is a chip that comes towards the handle as time passes.",touch:"drag sideways to look ahead or back. it locks onto an event. let go and it springs back."},
+  {n:"music",h:()=>I.dial(),from:"a record platter, a tuning knob",shows:"the song as a line around the circle, the play key in the middle. the line is wavy and moving while music plays, flat when paused. the key is a rounded square while playing, a circle when paused.",touch:"tap the key. drag around the edge to seek. swipe across the middle for the next song."},
+  {n:"weather gauge",h:()=>I.meter(),from:"the needle meter of a tape recorder (nagra, revox)",shows:"the temperature as an arc between today's low and high. you see where now sits in the day, not only a number.",touch:"tap for tomorrow."},
+  {n:"weather pill",h:()=>I.range(),from:"the same, as a pill",shows:"the icon in a shape, the number, low and high.",touch:"tap for tomorrow."},
+  {n:"weather tile",h:()=>I.sky(),from:"the small pictures on a pocket synth's display",shows:"the icon and the number inside one soft shape that turns slowly.",touch:"tap for tomorrow."},
+  {n:"keys",h:()=>`<div class="rw" style="width:212px">${I.key("torch")}${I.key("timer")}${I.app("chat")}</div>`,from:"round calculator keys, one of them coloured (braun et66)",shows:"a key that is on turns into a rounded square in the accent. the timer key shows its countdown. an app key shows a count when that app has something new.",touch:"tap. apps are the same keys."},
+  {n:"timer",h:()=>I.wind(),from:"a mechanical kitchen timer",shows:"the minutes as an arc around the circle. it shrinks as time runs.",touch:"turn it clockwise to set the minutes, let go and it starts. tap to stop."},
+  {w:1,n:"messages",h:()=>`<div class="rw" style="width:328px;gap:8px">${I.counter()}${I.pager()}</div>`,from:"the digit counter of a tape machine, and a pager's one line",shows:"how many are waiting, as a number in a shape, and the last message. with nothing new the shape goes quiet and shows 0, and the message stays in a lighter weight. never an empty box.",touch:"tap to read. in the app this opens the message with the reply bar."},
+  {n:"volume",h:()=>I.fader(),from:"the pitch fader of a turntable",shows:"media volume as a filled pill.",touch:"drag up or down."},
+  {n:"sets",h:()=>I.selector(),from:"the main switch of a tape recorder (nagra)",shows:"which set of widgets is on the home. this would be the answer to home pages.",touch:"tap one. watch the phone on the left change."},
+  {n:"battery",h:()=>I.cells(),from:"the battery check of a portable radio",shows:"the pill itself fills up to the level. it changes tone while charging. always real, needs no permission.",touch:"tap here to plug the charger in or out (mock only)."},
+  {n:"date",h:()=>I.date(),from:"a flip clock",shows:"the day and the date in a rounded square in the accent tone.",touch:"tap here to go to the next day (mock only)."},
+  {n:"alarm",h:()=>I.alarm(),from:"the alarm hand of a travel clock (braun ab 1)",shows:"the next alarm, or that there is none.",touch:"in the app a tap opens the clock app; android does not let a launcher switch an alarm. here a tap shows the two states."},
+  {w:1,n:"words",h:()=>I.words(),from:"a nameplate on a machine",shows:"one line of your own, in the serif, straight on the wallpaper. in the desk set it takes the place of the date beside the clock.",touch:"tap and type."},
+  {w:1,n:"clock and status",h:()=>`<div style="display:flex;gap:18px;align-items:center"><div>${cut("21","42",76)}</div><div><div style="font:italic 20px/1.1 is,serif">sunday,<br>december 20</div><div class="stat" style="display:flex;gap:8px;margin-top:8px;height:16px;color:var(--onv)" data-p="stat"></div></div></div>`,from:"the status marks on an lcd watch; a cut-out clock in the material style",shows:"four heavy digits, two on two, each cut out of the one before it, in two tones of the accent. small icons appear beside the date only while true: alarm set, timer running, torch on, charging.",touch:"nothing. switch the torch, timer, alarm or charger above and watch the icons."},
+];
+
+// ---------- painters: fill one changing part from the state ----------
+const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(Math.floor(m%60)).padStart(2,"0");
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const set=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
+const wx=()=>WX[S.wx], frac=()=>(wx().t-wx().lo)/(wx().hi-wx().lo);
+const station=()=>S.tune==null?null:EVENTS.find(([m])=>Math.abs(m-S.tune)<=40);
+const handleAt=()=>{const e=station();return S.tune==null?S.now:e?e[0]:S.tune};
+const nextEvent=()=>EVENTS.find(([m])=>m>S.now);
+const inMin=m=>{const d=m-S.now;return d<60?`in ${d} min`:`in ${Math.floor(d/60)} h ${d%60?d%60+" min":""}`};
+const windMin=()=>S.timerEnd?Math.max(0,(S.timerEnd-Date.now())/60000):S.timerSet;
+const unread=()=>S.read?0:2;
+const onRing=(t,R)=>[80+R*Math.sin(t*2*Math.PI),80-R*Math.cos(t*2*Math.PI)];
+const P={
+  stat:el=>set(el,[["alarm","alarm"],["timer","timer"],["torch","flashlight_on"],["charging","bolt"]].filter(([k])=>LIVE[k]()).map(([,i])=>ic(i,16)).join("")),
+  band:el=>{const x=handleAt();el.querySelectorAll("b").forEach(b=>b.classList.toggle("p",+b.dataset.m<x))},
+  needle:el=>{el.style.left=bx(handleAt())+"px"},
+  bandA:el=>{el.style.width=Math.max(0,bx(handleAt())-6)+"px"},
+  bandI:el=>{el.style.width=Math.max(0,TW-bx(handleAt())-6)+"px"},
+  readout:el=>{if(S.tune==null){const e=nextEvent();return set(el,e?`<b>${fmt(e[0])}</b> ${e[1]}`:"nothing left today")}const e=station();set(el,`<b>${fmt(e?e[0]:S.tune)}</b> ${e?e[1]:"free"}`)},
+  readoutR:el=>{const e=nextEvent();set(el,S.tune==null&&e?inMin(e[0]):"")},
+  slide:el=>{el.style.transform=`translateX(${-S.slide*el.dataset.pp}px)`},
+  readout2:el=>{if(!S.slide){const e=nextEvent();return set(el,e?`<b>${fmt(e[0])}</b> ${e[1]}`:"nothing left today")}
+    const t=S.now+S.slide,d=Math.floor(t/1440),e=d===0&&EVENTS.find(([m])=>Math.abs(m-t)<=2);set(el,`${d?DAYS[(d%7+7)%7]+" ":""}<b>${fmt((t%1440+1440)%1440)}</b> ${e?e[1]:"free"}`)},
+  readoutR2:el=>{const e=nextEvent();set(el,!S.slide&&e?inMin(e[0]):"")},
+  // the played part of the song: a wavy line from the top round to the thumb. the wave flattens when paused
+  wave:el=>{const R=66,n=Math.max(2,Math.round(S.prog*200));let d="";
+    for(let i=0;i<=n;i++){const t=i/n*S.prog,r=R+S.amp*Math.sin(16*t*2*Math.PI-S.phase)*Math.min(1,i/6,(n-i)/6),a=t*2*Math.PI;d+=(i?"L":"M")+(80+r*Math.sin(a)).toFixed(1)+" "+(80-r*Math.cos(a)).toFixed(1)}
+    el.setAttribute("d",d)},
+  rest:el=>{const a=S.prog+.03,b=.97;if(a>=b)return el.setAttribute("d","");const [x1,y1]=onRing(a,66),[x2,y2]=onRing(b,66);el.setAttribute("d",`M${x1.toFixed(1)} ${y1.toFixed(1)}A66 66 0 ${b-a>.5?1:0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`)},
+  thumb:el=>{const [x,y]=onRing(S.prog,66);el.setAttribute("cx",x.toFixed(1));el.setAttribute("cy",y.toFixed(1))},
+  play:el=>{set(el,ic(S.playing?"pause":"play_arrow",26));el.classList.toggle("on",S.playing);el.setAttribute("aria-label",S.playing?"pause":"play")},
+  track:el=>set(el,`<b class="ell">${TRACKS[S.track][0]}</b><span>${TRACKS[S.track][1]}</span>`),
+  windA:el=>{const m=windMin();el.style.strokeDasharray=`${m.toFixed(2)} 60`;el.style.opacity=m>.05?1:0},
+  windTh:el=>{const [x,y]=onRing(windMin()/60,62);el.setAttribute("cx",x.toFixed(1));el.setAttribute("cy",y.toFixed(1))},
+  windT:el=>set(el,S.timerEnd?mmss(S.timerEnd-Date.now()):Math.round(S.timerSet)+":00"),
+  wxT:el=>set(el,wx().t+"°"),
+  wxLo:el=>set(el,wx().lo+"°"),
+  wxHi:el=>set(el,wx().hi+"°"),
+  wxLH:el=>set(el,`${S.wx?"tomorrow · ":""}${wx().lo}° / ${wx().hi}°`),
+  wxIcon:el=>set(el,ic(wx().k,+el.dataset.s)),
+  wxArc:el=>{el.style.strokeDasharray=`${(frac()*100).toFixed(1)} 100`},
+  count:el=>{const n=unread();set(el,sh(4,.13,76,n?"terc":"s3",`<b style="color:var(--${n?"onterc":"onv"})">${n}</b>`,Math.PI/4))},
+  who:el=>el.classList.toggle("read",S.read),
+  when:el=>set(el,"21:31"),
+  badge:el=>set(el,unread()?String(unread()):""),
+  torch:el=>{set(el,ic("flashlight_on",26));el.classList.toggle("lit",S.torch)},
+  timer:el=>{el.classList.toggle("lit",!!S.timerEnd);set(el,S.timerEnd?`<span class="tm">${mmss(S.timerEnd-Date.now())}</span>`:ic("timer",26))},
+  batF:el=>{el.style.width=S.level+"%";el.classList.toggle("chg",S.charging)},
+  batI:el=>{set(el,ic(S.charging?"bolt":"battery_full",22));el.classList.toggle("chg",S.charging)},
+  lvl:el=>set(el,S.level+"%"),
+  chg:el=>set(el,S.charging?"charging":"on battery"),
+  volF:el=>{el.style.height=S.vol+"%"},
+  volI:el=>el.classList.toggle("low",S.vol<24),
+  seg:el=>el.classList.toggle("on",el.dataset.s===S.set),
+  dateL:el=>set(el,DAYS[(S.day-20+70)%7]),
+  dateN:el=>set(el,String(S.day)),
+  alI:el=>{set(el,ic(S.alarm?"alarm":"alarm_off",24));el.parentNode.classList.toggle("off",!S.alarm)},
+  alarmL:el=>set(el,S.alarm?fmt(ALARM):"off"),
+};
+const paint=()=>document.querySelectorAll("[data-p]").forEach(el=>P[el.dataset.p](el));
+
+// ---------- build ----------
+const live=document.getElementById("live"), $=id=>document.getElementById(id);
+function colours(){
+  const own=WALLS.find(w=>w.name===S.wall), pal=(own||BUILTIN[S.wall]||BUILTIN.dusk)[S.scheme];
+  for(const k in pal)document.body.style.setProperty("--"+k,pal[k]);
+  // a picture gets a flat dark layer over it so the clock and the serif line stay readable; a brighter top gets more
+  $("wall").style.backgroundImage=own?`url(../refs/walls/${own.img})`:"";
+  $("wall").style.setProperty("--dim",own?Math.min(.62,.24+own.lum*.6).toFixed(2):0);
+}
+function build(){
+  colours();
+  const own=S.set==="desk";                       // in the desk set the serif line is the owner's own words; the date tile shows the date
+  live.innerHTML=own?S.words:"sunday,<br>december 20";live.contentEditable=own;live.classList.toggle("own",own);
+  $("hero").classList.toggle("wide",S.clock==="dots");
+  $("time").innerHTML=S.clock==="dots"?dots("21:42",12,3.6):cut("21","42",118);
+  if(S.clock==="dots"&&!own)live.innerHTML="sunday, december 20";
+  $("home").innerHTML=SETS[S.set]();
+  $("note").textContent=NOTES[S.set];
+  for(const [id,k,v] of [["sets","s",S.set],["walls","w",S.wall],["schemes","c",S.scheme],["clocks","k",S.clock]])[...$(id).children].forEach(b=>b.classList.toggle("on",b.dataset[k]===v));
+  history.replaceState(null,"","#"+[S.set,S.wall,S.scheme,S.clock].join("-"));
+  paint();
+}
+live.addEventListener("input",()=>{if(S.set==="desk")S.words=live.innerHTML});
+$("dock").innerHTML=`<button class="key" aria-label="phone">${ic("call",24)}</button><div class="sb">${ic("search",22)}search</div><button class="key" aria-label="camera">${ic("photo_camera",24)}</button>`;
+$("sets").innerHTML=SETNAMES.map(s=>`<button data-s="${s}">${s}</button>`).join("");
+$("cat").innerHTML=CAT.map(c=>`<div class="cc${c.w?" w":""}"><div class="stage">${c.h()}</div><h3>${c.n}</h3><dl><dt>from</dt><dd>${c.from}</dd><dt>shows</dt><dd>${c.shows}</dd><dt>touch</dt><dd>${c.touch}</dd></dl></div>`).join("");
+
+// ---------- taps ----------
+let swipedAt=0;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||Date.now()-swipedAt<350)return;const a=b.dataset.act;
+  if(a==="play")S.playing=!S.playing;
+  else if(a==="msg")S.read=!S.read;
+  else if(a==="torch")S.torch=!S.torch;
+  else if(a==="timer")S.timerEnd=S.timerEnd?0:Date.now()+5*60e3;
+  else if(a==="wx")S.wx=1-S.wx;
+  else if(a==="charge")S.charging=!S.charging;
+  else if(a==="alarm")S.alarm=!S.alarm;
+  else if(a==="flip"){S.day=S.day%31+1;document.querySelectorAll(".dt").forEach(el=>{el.classList.remove("pop");void el.offsetWidth;el.classList.add("pop")})}
+  else if(a==="set"){S.set=b.dataset.s;return build()}
+  paint()});
+$("sets").onclick=e=>{if(e.target.dataset.s){S.set=e.target.dataset.s;build()}};
+$("walls").onclick=e=>{const w=e.target.closest("[data-w]");if(w){S.wall=w.dataset.w;build()}};
+$("schemes").onclick=e=>{if(e.target.dataset.c){S.scheme=e.target.dataset.c;build()}};
+$("clocks").onclick=e=>{if(e.target.dataset.k){S.clock=e.target.dataset.k;build()}};
+
+// ---------- drags: move along the day, slide the bands, turn the music, wind the timer, set the volume ----------
+let drag=null;
+const polar=(e,r)=>{const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);return {d:Math.hypot(dx,dy),t:((Math.atan2(dy,dx)+Math.PI/2)/(2*Math.PI)+1)%1}};
+const MOVE={
+  band:e=>{S.tune=Math.max(0,Math.min(1439,(e.clientX-drag.r.left-18)/TW*1440))},
+  // dragging left looks ahead. within 18 minutes of an event the scale locks onto it
+  bands:e=>{const s=Math.max(-360,Math.min(1080,-(e.clientX-drag.x)/HP)),t=S.now+s,ev=EVENTS.find(([m])=>Math.abs(m-t)<=18);S.slide=ev?ev[0]-S.now:s},
+  seek:e=>{S.prog=Math.min(.97,polar(e,drag.r).t)},
+  wind:e=>{const t=polar(e,drag.r).t*60;
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;S.timerEnd=0;drag.last=t}
+    if(!drag.moved)return;
+    // do not jump across the top: past 60 stays at 60, back below 0 stays at 0
+    if(drag.last>45&&t<15)S.timerSet=60;else if(drag.last<15&&t>45)S.timerSet=0;else S.timerSet=drag.last=t},
+  fader:e=>{S.vol=Math.max(0,Math.min(100,100-(e.clientY-drag.r.top)/drag.r.height*100))},
+  swipe:()=>{},
+};
+document.addEventListener("pointerdown",e=>{const el=e.target.closest("[data-drag]");if(!el)return;const r=el.getBoundingClientRect();let k=el.dataset.drag;
+  if(k==="dial"){k=polar(e,r).d>50?"seek":"swipe"}                 // the edge seeks, the middle swipes to the next song
+  drag={k,el,r,x:e.clientX,y:e.clientY,moved:false,last:0};
+  if(k!=="swipe")el.setPointerCapture(e.pointerId);
+  if(k==="band"||k==="bands")el.classList.add("tuning");
+  if(k!=="wind"&&k!=="bands"){MOVE[k](e);paint()}});
+document.addEventListener("pointermove",e=>{if(!drag)return;MOVE[drag.k](e);paint()});
+document.addEventListener("pointerup",e=>{if(!drag)return;const d=drag;drag=null;
+  if(d.k==="band"){d.el.classList.remove("tuning");S.tune=null}
+  if(d.k==="bands"){d.el.classList.remove("tuning");S.slide=0}
+  if(d.k==="swipe"){const dx=e.clientX-d.x;if(Math.abs(dx)>28){S.track=(S.track+(dx<0?1:TRACKS.length-1))%TRACKS.length;S.prog=0;swipedAt=Date.now()}}
+  if(d.k==="wind"){if(!d.moved)S.timerEnd=0;else if(S.timerSet>=1)S.timerEnd=Date.now()+Math.round(S.timerSet)*60e3;S.timerSet=0}
+  paint()});
+
+// ---------- time passing: the wave of the music line, the song, the timer ----------
+setInterval(()=>{const want=S.playing?3:0;
+  if(!S.playing&&S.amp<.05)return;
+  S.amp+=(want-S.amp)*.25;if(S.playing)S.phase+=.45;
+  document.querySelectorAll('[data-p="wave"]').forEach(P.wave)},70);
+setInterval(()=>{
+  if(S.playing&&!(drag&&drag.k==="seek")){S.prog+=1/180;if(S.prog>=.97){S.prog=0;S.track=(S.track+1)%TRACKS.length}}
+  if(S.timerEnd&&Date.now()>=S.timerEnd)S.timerEnd=0;
+  paint()},1000);
+
+// ---------- start: read the owner's wallpapers if they are there, then build ----------
+fetch("../refs/walls/walls.json").then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{
+  WALLS=j?j.walls:[];
+  $("walls").innerHTML=WALLS.map(w=>`<button class="th" data-w="${w.name}" title="${w.name}" style="background-image:url(../refs/walls/${w.img})"></button>`).join("")+Object.keys(BUILTIN).map(n=>`<button data-w="${n}">${n}</button>`).join("");
+  if(WALLS.length)S.wall=WALLS[0].name;
+  const h=location.hash.slice(1).split("-");
+  if(SETS[h[0]])S.set=h[0];if(h[1]&&(BUILTIN[h[1]]||WALLS.find(w=>w.name===h[1])))S.wall=h[1];if(h[2]==="neutral")S.scheme="neutral";if(h[3]==="dots")S.clock="dots";
+  build();document.body.dataset.ready=1});
+</script>
+</body></html>
