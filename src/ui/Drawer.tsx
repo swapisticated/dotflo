@@ -4,7 +4,7 @@ import { AppButton, Head, Ic, useLayout, useTheme } from './kit';
 import { MONO } from '../lib/theme';
 import { allApps, mostUsed, nameOf, search, type AppInfo, type Hit } from '../lib/search';
 import { Sys, askContacts } from '../lib/native';
-import { okName } from '../lib/store';
+import { okName, useStore } from '../lib/store';
 import { clr } from '../lib/timer';
 import { Pop } from './Pop';
 
@@ -12,6 +12,7 @@ type Cell = { key: string; label: string; app?: AppInfo; glyph?: string; top?: b
 type Item = { t: 'sec'; text: string } | { t: 'cells'; cells: Cell[]; all?: boolean } | { t: 'btn'; text: string; onPress: () => void };
 
 export type DrawerProps = {
+  onLook: () => void;
   open: boolean;
   typing: boolean;
   pick: boolean;
@@ -39,7 +40,9 @@ const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length
 export function Drawer(p: DrawerProps) {
   const t = useTheme();
   const { s, h, top, bottom, dy } = useLayout();
-  const ROW = 104 * s;
+  const view = useStore(st => st.view);
+  const per = view === 'icons' ? 5 : view === 'grid' ? 4 : 1;
+  const ROW = (view === 'grid' ? 104 : view === 'icons' ? 84 : view === 'list' ? 62 : 48) * s;
   const [q, setQ] = useState('');
   const [showHid, setShowHid] = useState(false);
   const [menu, setMenu] = useState<AppInfo | null>(null);
@@ -131,25 +134,25 @@ export function Drawer(p: DrawerProps) {
         }
         return { key: 'p' + x.number, label: x.label, glyph: x.label[0], top: i === 0, onPress: () => p.onCall(x.number) };
       });
-      return chunk(cells, 4).map(c => ({ t: 'cells', cells: c }) as Item);
+      return chunk(cells, per).map(c => ({ t: 'cells', cells: c }) as Item);
     }
     const top4 = mostUsed(ctx);
     const rest = allApps(ctx);
     if (top4.length) {
       out.push({ t: 'sec', text: 'most used' });
-      chunk(top4.map(a => cellOfApp(a, { key: 'u' + a.packageName })), 4).forEach(c => out.push({ t: 'cells', cells: c }));
+      chunk(top4.map(a => cellOfApp(a, { key: 'u' + a.packageName })), per).forEach(c => out.push({ t: 'cells', cells: c }));
     }
     out.push({ t: 'sec', text: 'all' });
-    chunk(rest.map(a => cellOfApp(a)), 4).forEach(c => out.push({ t: 'cells', cells: c, all: true }));
+    chunk(rest.map(a => cellOfApp(a)), per).forEach(c => out.push({ t: 'cells', cells: c, all: true }));
     if (hid.size) {
       out.push({ t: 'btn', text: showHid ? 'hide them again' : 'hidden · ' + hid.size, onPress: () => setShowHid(v => !v) });
       if (showHid) {
         const hv = p.apps.filter(a => hid.has(a.packageName)).map((a): Cell => ({ key: 'h' + a.packageName, label: nameOf(a, p.names), app: a, dim: true, onPress: () => p.onUnhide(a.packageName) }));
-        chunk(hv, 4).forEach(c => out.push({ t: 'cells', cells: c }));
+        chunk(hv, per).forEach(c => out.push({ t: 'cells', cells: c }));
       }
     }
     return out;
-  }, [p, query, hits, ctx, hid, showHid, cellOfApp]);
+  }, [p, query, hits, ctx, hid, showHid, cellOfApp, per]);
 
   const letters = useMemo(() => {
     if (query.trim() || p.rename) {
@@ -230,7 +233,7 @@ export function Drawer(p: DrawerProps) {
   const title = p.rename ? 'Rename' : p.pick ? 'Pick an app' : query.trim() ? 'Search' : 'All apps';
   const sub = warn || (p.rename ? q.trim() || 'type a new name' : query.trim() ? hits[0]?.label ?? 'nothing found' : p.pick ? 'for this spot' : `${allApps(ctx).length} installed`);
   const barBottom = p.kb > 0 ? p.kb + 10 * s : Math.max(30 * s, bottom + 14 * s);
-  const cw = (360 * s - 36 * s) / 4;
+  const cw = (360 * s - 36 * s) / per;
   const searching = !!query.trim() || !!p.rename;
   const showPeopleHint = p.open && !p.people && query.trim().length > 0 && !p.rename;
 
@@ -253,6 +256,15 @@ export function Drawer(p: DrawerProps) {
         transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
       }}>
       <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: 2 * s }} />
+      {p.rename || p.pick ? null : (
+        <Pressable
+          onPress={p.onLook}
+          accessibilityRole="button"
+          accessibilityLabel="change how apps look"
+          style={{ position: 'absolute', right: 18 * s, top: Math.max(dy + 62 * s, top + 24 * s), height: 36 * s, paddingHorizontal: 14 * s, borderRadius: 18 * s, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab, letterSpacing: 1.2 }}>look</Text>
+        </Pressable>
+      )}
       <FlatList
         ref={list}
         data={items}
@@ -269,7 +281,7 @@ export function Drawer(p: DrawerProps) {
           if (item.t === 'sec') {
             return (
               <View style={{ height: ROW, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
-                <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>{item.text}</Text>
+                <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab, letterSpacing: 1.4 }}>{item.text}</Text>
               </View>
             );
           }
@@ -283,24 +295,42 @@ export function Drawer(p: DrawerProps) {
             );
           }
           return (
-            <View style={{ height: ROW, flexDirection: 'row' }}>
-              {item.cells.map(c => (
-                <Pressable
-                  key={c.key}
-                  onPress={c.onPress}
-                  onLongPress={c.onLong}
-                  delayLongPress={420}
-                  accessibilityRole="button"
-                  accessibilityLabel={c.label}
-                  style={{ width: cw, alignItems: 'center', gap: 7 * s, opacity: c.dim ? 0.45 : 1 }}>
-                  <AppButton app={c.app} label={c.label} invert={c.top} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420}>
+            <View style={{ height: ROW, flexDirection: 'row', alignItems: view === 'grid' ? 'flex-start' : 'center' }}>
+              {item.cells.map(c => {
+                const icon = (
+                  <AppButton app={c.app} size={view === 'list' ? 44 : view === 'icons' ? 56 : 60} label={c.label} invert={c.top} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420}>
                     {c.glyph ? <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: 24 * s, color: t.ink }}>{c.glyph}</Text> : undefined}
                   </AppButton>
-                  <Text numberOfLines={1} style={{ fontSize: 12, color: t.lab, maxWidth: cw - 4 }}>
-                    {c.label}
-                  </Text>
-                </Pressable>
-              ))}
+                );
+                const row = view === 'list' || view === 'text';
+                return (
+                  <Pressable
+                    key={c.key}
+                    onPress={c.onPress}
+                    onLongPress={c.onLong}
+                    delayLongPress={420}
+                    accessibilityRole="button"
+                    accessibilityLabel={c.label}
+                    style={
+                      row
+                        ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16 * s, paddingHorizontal: 8 * s, height: ROW, opacity: c.dim ? 0.45 : 1 }
+                        : { width: cw, alignItems: 'center', gap: 7 * s, opacity: c.dim ? 0.45 : 1 }
+                    }>
+                    {view === 'text' ? (c.badge ? <View style={{ width: 8 * s, height: 8 * s, borderRadius: 4 * s, backgroundColor: t.acc }} /> : null) : icon}
+                    {view === 'icons' ? null : (
+                      <Text numberOfLines={1} style={
+                          row
+                            ? view === 'text'
+                              ? { flex: 1, fontSize: 28, lineHeight: 34, color: t.ink, fontWeight: '300', letterSpacing: -0.6, includeFontPadding: false }
+                              : { flex: 1, fontSize: 18, color: t.ink, fontWeight: '400', letterSpacing: 0.15, includeFontPadding: false }
+                            : { fontSize: 12, color: t.lab, letterSpacing: 0.2, maxWidth: cw - 4, includeFontPadding: false }
+                        }>
+                        {c.label}
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
             </View>
           );
         }}

@@ -242,20 +242,23 @@ const SAMPLE: AppInfo[] = [
 ].map(([packageName, name]) => ({ packageName, name, className: '', updated: 0, system: false }));
 
 /** change how the dot-matrix icon pack looks, with a live preview of six apps */
-export function IconPack({ value, onChange }: { value: IconStyle; onChange: (patch: Partial<IconStyle>) => void }) {
+export function IconPack({ value, view, onView, onChange }: { value: IconStyle; view: string; onView: (v: 'list' | 'text' | 'grid' | 'icons') => void; onChange: (patch: Partial<IconStyle>) => void }) {
   const t = useTheme();
   const { h } = useLayout();
   const lv = (names: string[]): [string, string][] => names.map((n, i) => [String(i), n]);
   return (
     <View>
-      <Head a="Icon pack" b="make the dots yours" size={28} />
+      <Head a="How apps look" b="list, icons and colour" size={28} />
       <View style={{ height: 14 }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
         {SAMPLE.map(a => (
-          <AppButton key={a.packageName} app={a} size={50} />
+          <AppButton key={a.packageName} app={a} size={48} />
         ))}
       </View>
-      <ScrollView style={{ maxHeight: h * 0.42 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ maxHeight: h * 0.46 }} showsVerticalScrollIndicator={false}>
+        <Row label="app list">
+          <Seg items={[['list', 'icon + text'], ['text', 'text'], ['grid', 'grid'], ['icons', 'icons']]} value={view} onChange={k => onView(k as 'list' | 'text' | 'grid' | 'icons')} />
+        </Row>
         <Row label="shape">
           <Seg items={SHAPES.map(k => [k, k])} value={value.shape} onChange={k => onChange({ shape: k as IconStyle['shape'] })} />
         </Row>

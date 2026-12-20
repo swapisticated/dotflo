@@ -5,8 +5,8 @@ const t = makeTheme(true, '#ff5a1f');
 
 test('a bad saved style falls back field by field', () => {
   expect(sanitizeStyle(null)).toEqual(ICON_DEFAULTS);
-  const s = sanitizeStyle({ shape: 'star', tone: 'app', hue: 999, fill: 'solid', dots: 7, glow: 2, ghost: false });
-  expect(s).toMatchObject({ shape: 'circle', tone: 'app', hue: ICON_DEFAULTS.hue, fill: 'solid', dots: 1, glow: 2, ghost: false });
+  const s = sanitizeStyle({ shape: 'star', tone: 'ink', hue: 999, fill: 'dim', dots: 7, glow: 2, ghost: true });
+  expect(s).toMatchObject({ shape: ICON_DEFAULTS.shape, tone: 'ink', hue: ICON_DEFAULTS.hue, fill: 'dim', dots: 1, glow: 2, ghost: true });
 });
 
 test('shapes round the tile by different amounts', () => {
@@ -21,15 +21,20 @@ test('colour: known brands are fixed, others are steady per package', () => {
   expect(brandColor('com.example.a', 'A')).toMatch(/^#[0-9a-f]{6}$/);
   expect(hsl(0, 100, 50)).toBe('#ff0000');
   expect(contrast('#ffffff')).toBe('#111110');
-  expect(contrast('#000000')).toBe('#f4f2ed');
+  expect(contrast('#000000')).toBe('#f7f5f0');
 });
 
-test('look: default keeps the original ink on surface; solid inverts', () => {
-  const a = lookFor(ICON_DEFAULTS, t, 'p', 'n', 60);
-  expect(a).toMatchObject({ bg: t.sf, fg: t.ink, ghost: t.dot, radius: 30 });
-  const b = lookFor({ ...ICON_DEFAULTS, fill: 'solid' }, t, 'p', 'n', 60);
-  expect(b).toMatchObject({ bg: t.ink, fg: t.bg });
-  const c = lookFor({ ...ICON_DEFAULTS, fill: 'tint', tone: 'accent', ghost: false }, t, 'p', 'n', 60);
-  expect(c.bg).toBe('#ff5a1f29');
-  expect(c.ghost).toBe('transparent');
+test('look: solid tile is the colour with a contrasting glyph; dim keeps the glyph in colour', () => {
+  const a = lookFor({ ...ICON_DEFAULTS, tone: 'accent' }, t, 'p', 'n', 60);
+  expect(a).toMatchObject({ tile: '#ff5a1f', glyph: contrast('#ff5a1f'), ghost: 'transparent' });
+  const b = lookFor({ ...ICON_DEFAULTS, tone: 'ink', fill: 'solid' }, t, 'p', 'n', 60);
+  expect(b).toMatchObject({ tile: t.ink, glyph: t.bg });
+  const c = lookFor({ ...ICON_DEFAULTS, tone: 'accent', fill: 'dim', ghost: true }, t, 'p', 'n', 60);
+  expect(c).toMatchObject({ tile: '#ff5a1f3d', glyph: '#ff5a1f', ghost: t.dot });
+  expect(lookFor({ ...ICON_DEFAULTS, fill: 'none' }, t, 'p', 'n', 60).tile).toBe('transparent');
+});
+
+test('a style saved by the first round-icon pack starts fresh', () => {
+  expect(sanitizeStyle({ fill: 'surface', tone: 'ink', shape: 'circle' })).toEqual(ICON_DEFAULTS);
+  expect(sanitizeStyle({ fill: 'tint' })).toEqual(ICON_DEFAULTS);
 });

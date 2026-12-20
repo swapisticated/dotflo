@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONO, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
-import { GRID, dotArt, dotPaths } from '../lib/dotIcons';
+import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import { lookFor } from '../lib/iconStyle';
 import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
@@ -116,9 +116,11 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const d = size * s;
   const inv = invert || held;
   const ip = useStore(st => st.ip);
-  const look = lookFor(flat ? { ...ip, fill: 'none' } : ip, t, app?.packageName ?? '', app?.name ?? '', d);
-  const bg = dotted || plus ? 'transparent' : look.bg;
-  const fg = plus ? t.mut : look.fg;
+  const pack = useStore(st => st.icons);
+  const look = lookFor(ip, t, app?.packageName ?? '', app?.name ?? '', d);
+  // with the dot pack the icon is its own tile; with plain icons it sits on a surface in the chosen shape
+  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : t.sf;
+  const fg = plus ? t.mut : t.ink;
   const radius = plus || dotted ? d / 2 : look.radius;
   return (
     <Pressable
@@ -140,7 +142,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={look} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : t.ink }} />}
       {badge ? (
         <View
           style={{
@@ -164,12 +166,12 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number; look: Look }) {
   const style = useStore(st => st.icons);
   const uri = useIcon(app?.packageName);
-  const color = look.fg;
+  const color = look.glyph;
   if (!app) {
     return null;
   }
   if (style === 'dots') {
-    return <DotIcon app={app} size={size * 0.68} look={look} />;
+    return <DotIcon app={app} size={size} look={look} />;
   }
   if (uri) {
     return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
@@ -182,24 +184,23 @@ export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number;
 }
 
 const PITCH = 10;
-const pathCache = new Map<string, { on: string; off: string; halo: string }>();
+const pathCache = new Map<string, ReturnType<typeof iconPaths>>();
 
-/** one app icon on a 9 by 9 grid of dots: lit dots in the tone, the rest faint, with an optional glow */
+/** one app icon: a tile of dots on a 15 by 15 grid with the app's glyph lit on it, like a real app icon */
 export const DotIcon = React.memo(function DotIcon({ app, size, look }: { app: AppInfo; size: number; look: Look }) {
-  const key = `${app.packageName}|${app.name}|${look.dotR}|${look.glow}`;
+  const key = `${app.packageName}|${app.name}|${look.shape}|${look.dotR}|${look.glow}`;
   let p = pathCache.get(key);
   if (!p) {
-    const rows = dotArt(app.packageName, app.name).rows;
-    const lit = dotPaths(rows, PITCH, look.dotR, 1.3);
-    p = { ...lit, halo: look.glow ? dotPaths(rows, PITCH, look.dotR + (look.glow === 2 ? 3.4 : 2), 0).on : '' };
+    p = iconPaths(dotArt(app.packageName, app.name).rows, look.shape, PITCH, PITCH * look.dotR, 1.2, look.glow ? PITCH * look.dotR + (look.glow === 2 ? 3.2 : 1.8) : 0);
     pathCache.set(key, p);
   }
   const box = GRID * PITCH;
   return (
-    <Svg width={(size * (box + 12)) / box} height={(size * (box + 12)) / box} viewBox={`-6 -6 ${box + 12} ${box + 12}`}>
-      <Path d={p.off} fill={look.ghost} />
-      {p.halo ? <Path d={p.halo} fill={look.fg} fillOpacity={look.glow === 2 ? 0.3 : 0.22} /> : null}
-      <Path d={p.on} fill={look.fg} />
+    <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`}>
+      <Path d={p.ghost} fill={look.ghost} />
+      <Path d={p.tile} fill={look.tile} />
+      {p.halo ? <Path d={p.halo} fill={look.glyph} fillOpacity={look.glow === 2 ? 0.3 : 0.22} /> : null}
+      <Path d={p.glyph} fill={look.glyph} />
     </Svg>
   );
 });

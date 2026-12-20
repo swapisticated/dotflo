@@ -257,6 +257,7 @@ function Launcher() {
             whatsAppPkg={a => !!msg && a.packageName === msg.pkg}
           />
           <Drawer
+            onLook={() => setSheet('icons')}
             open={drawer.open}
             typing={drawer.typing}
             pick={!!drawer.pick}
@@ -333,8 +334,8 @@ function Launcher() {
               }}
             />
           </Sheet>
-          <Sheet open={sheet === 'icons'} onClose={() => setSheet('settings')} kb={kb}>
-            <IconPack value={st.ip} onChange={patch => store.set(s => ({ ip: { ...s.ip, ...patch } }))} />
+          <Sheet open={sheet === 'icons'} onClose={() => setSheet(null)} kb={kb}>
+            <IconPack value={st.ip} view={st.view} onView={v => store.set({ view: v })} onChange={patch => store.set(s => ({ ip: { ...s.ip, ...patch } }))} />
           </Sheet>
           <Sheet open={sheet === 'message' && !!msg} onClose={() => setSheet(null)} kb={kb}>
             {msg ? (
