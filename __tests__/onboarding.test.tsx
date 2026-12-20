@@ -15,7 +15,7 @@ const apps = [
 ];
 
 const texts = (r: ReactTestRenderer.ReactTestRenderer) =>
-  r.root.findAll(n => typeof n.type === 'string' && n.type === 'Text').map(n => [n.props.children].flat().join(''));
+  r.root.findAll(n => (n.type as unknown) === 'Text').map(n => [n.props.children].flat().join(''));
 
 test('first run draws its first step and a start button', async () => {
   let r!: ReactTestRenderer.ReactTestRenderer;
