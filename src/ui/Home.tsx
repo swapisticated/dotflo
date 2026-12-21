@@ -41,6 +41,7 @@ type Props = {
   mv: number | null; // the widget being moved by tap
   onCell: (c: number, r: number) => void;
   onDrop: (i: number, dc: number, dr: number) => void;
+  onCarry: (i: number) => void;
   onDone: () => void;
   onEditSettings: () => void;
   onAddWidget: () => void;
@@ -111,6 +112,7 @@ export function Home(p: Props) {
               sel={p.sel === i}
               moving={p.mv === i}
               onDrop={p.onDrop}
+              onCarry={p.onCarry}
             />
           ))}
           {p.edit ? freeCells(p.wid).filter(([, r]) => r < rowsFor(shown, p.cols)).map(([c, r]) => <FreeCell key={`${c}${r}`} c={c} r={r} moving={p.mv != null} onPress={() => p.onCell(c, r)} />) : null}

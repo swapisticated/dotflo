@@ -538,18 +538,30 @@ function Launcher() {
   const onDragWidget = useCallback((i: number, g: Drag, done: boolean) => latest.current.dragWidget(i, g, done), []);
   const onHoldWidget = useCallback((i: number) => latest.current.holdWidget(i), []);
   const onSwipeWidget = useCallback((i: number, d: 1 | -1) => latest.current.swipeWidget(i, d), []);
+  const onCarryWidget = useCallback(() => setWpop(null), []);
   const onDropWidget = useCallback((i: number, dc: number, dr: number) => latest.current.dropWidget(i, dc, dr), []);
 
   const openDrawer = (typing: boolean, pick: Slot | null = null) => setDrawer({ open: true, typing, pick, rename: null });
 
   // swipe up anywhere on home opens the app list
-  const swipe = useRef({ open: (_t: boolean) => {}, can: true });
+  const swipe = useRef({ open: (_t: boolean) => {}, menu: () => {}, can: true });
   swipe.current.open = t => openDrawer(t);
+  swipe.current.menu = () => setMenu(true);
   swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit && !pillOpen && !menu;
+  const two = useRef(false);
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => swipe.current.can && !gesture.busy && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-      onPanResponderRelease: (_, g) => g.dy < -60 && swipe.current.open(false),
+      // two fingers on the home open its menu: on a full home there is no empty place left to hold
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        swipe.current.can && !gesture.busy && (g.numberActiveTouches === 2 ? ((two.current = true), true) : g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5),
+      onPanResponderRelease: (_, g) => {
+        if (two.current) {
+          two.current = false;
+          return swipe.current.menu();
+        }
+        return g.dy < -60 && swipe.current.open(false);
+      },
+      onPanResponderTerminate: () => (two.current = false),
     }),
   ).current;
 
@@ -653,6 +665,7 @@ function Launcher() {
             mv={mv}
             onCell={tapCell}
             onDrop={onDropWidget}
+            onCarry={onCarryWidget}
             onDone={doneEditing}
             onEditSettings={() => setSheet('settings')}
             onAddWidget={() => (setPickFor({}), setSheet('picker'))}

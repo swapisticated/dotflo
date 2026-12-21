@@ -308,8 +308,8 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun getIcon(pkg: String, updated: Double, cls: String, pack: String, promise: Promise) {
         io.execute {
             try {
-                // icons3: icons2 still drew adaptive icons with their filled background
-                val dir = File(ctx.cacheDir, "icons3").apply { mkdirs() }
+                // icons4: a logo of one flat tone is saved as a mask (icons3 kept it grey, and a black one vanished on a dark tile)
+                val dir = File(ctx.cacheDir, "icons4").apply { mkdirs() }
                 if (pack.isNotEmpty()) {
                     packIcon(dir, pkg, updated.toLong(), cls, pack)?.let { return@execute promise.resolve("file://${it.absolutePath}") }
                 }
@@ -326,8 +326,24 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
                     Canvas(grey).drawBitmap(bmp, 0f, 0f, android.graphics.Paint().apply {
                         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
                     })
-                    FileOutputStream(g).use { grey.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    return@execute promise.resolve("file://${g.absolutePath}")
+                    // one flat tone (a black or white silhouette): js tints it like a themed icon. a picture with shades stays as it is
+                    val px = IntArray(grey.width * grey.height)
+                    grey.getPixels(px, 0, grey.width, 0, 0, grey.width, grey.height)
+                    var n = 0
+                    var sum = 0.0
+                    var sq = 0.0
+                    for (p in px) {
+                        if (p ushr 24 > 128) {
+                            val l = (p and 0xff).toDouble()
+                            n++
+                            sum += l
+                            sq += l * l
+                        }
+                    }
+                    val flat = n > 0 && Math.sqrt(Math.max(0.0, sq / n - (sum / n) * (sum / n))) < 20.0
+                    val out = if (flat) f else g
+                    FileOutputStream(out).use { grey.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    return@execute promise.resolve("file://${out.absolutePath}")
                 }
                 // the adaptive layer is 108dp and only the middle 72dp is shown
                 val full = 324
