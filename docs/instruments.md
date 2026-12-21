@@ -261,3 +261,12 @@ Checked: `npm run check` (type-check, lint with no errors, 81 tests). The tests 
 - Events on the band need calendar permission. What it shows without it is drawn (the bare scale) but not decided.
 - How this meets edit mode (add, move, resize), which exists in the app for the older widgets.
 - Light theme. The mock is dark only.
+
+## changes of 2026-12-22 (the app is ahead of the mock here)
+
+- the clock is a widget (`clock`, sizes 2x1, 4x1, 4x2). the fixed hero above the grid is gone.
+- the grid is 4 by 6. on the home a cell is 66 with gaps of 16; each instrument is drawn for 76 and 8 and scaled to fit.
+- clocks: dots and flip (two panels). cut and hands were dropped after the clock research (`docs/research/clocks.md`).
+- apps are tiles above the dock; widgets get the rows the apps leave.
+- the hold card, the wallpaper chooser, the widgets list opening at once: see `CLAUDE.md` section 1a.
+- `design/instruments.html` does not have these yet.

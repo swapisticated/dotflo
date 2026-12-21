@@ -605,6 +605,7 @@ function Launcher() {
             d={d}
             tray={trayApps}
             cols={st.cols}
+            hint={editLine}
             dock={dockApps}
             unread={unread}
             heldSlot={pop ? slotName(pop.slot) : null}

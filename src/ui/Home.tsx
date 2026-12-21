@@ -33,6 +33,7 @@ type Props = {
   whatsAppPkg: (a: AppInfo) => boolean;
   pill: React.ReactNode; // the live pill, drawn over the middle of the dock
   small: boolean; // the style is being chosen: the home shrinks and stays in view above the sheet
+  hint: string; // what to do while the home is rearranged. the clock carries it; without a clock it is one plain line at the top
   tip: boolean; // nobody has held the home yet: one line says how
   // editing the home
   edit: boolean;
@@ -127,6 +128,11 @@ export function Home(p: Props) {
           )}
         </View>
       </View>
+      {p.edit && !p.wid.some(x => x.k === 'clock') ? (
+        <Text pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 14 * s, textAlign: 'center', fontFamily: SANS, fontSize: 13 * s, color: t.lab }}>
+          {p.hint}
+        </Text>
+      ) : null}
       {p.edit ? <EditBar onSettings={p.onEditSettings} onDone={p.onDone} onAdd={p.onAddWidget} /> : null}
       <View
         pointerEvents="box-none"

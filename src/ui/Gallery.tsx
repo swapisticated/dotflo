@@ -53,6 +53,16 @@ export function Gallery({ open, wid, d, onPick, onClose }: { open: boolean; wid:
   const small = React.useMemo(() => ({ ...layout, s: s * PREVIEW }), [layout, s]);
   const v = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = React.useState(open);
+  // the sheet comes up at once and empty; the drawings go in after it has started to move. drawing every widget first
+  // held the whole home still for over a second
+  const [filled, setFilled] = React.useState(false);
+  useEffect(() => {
+    const id = open ? setTimeout(() => setFilled(true), 120) : undefined;
+    if (!open) {
+      setFilled(false);
+    }
+    return () => clearTimeout(id);
+  }, [open]);
   useEffect(() => {
     if (open) {
       setMounted(true);
@@ -80,10 +90,10 @@ export function Gallery({ open, wid, d, onPick, onClose }: { open: boolean; wid:
           </Pressable>
         </View>
         <FlatList
-          data={KINDS}
+          data={filled ? KINDS : []}
           keyExtractor={k => k}
-          initialNumToRender={5}
-          maxToRenderPerBatch={4}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
           windowSize={7}
           contentContainerStyle={{ paddingHorizontal: 14 * s, paddingBottom: bottom + 30 * s }}
           renderItem={({ item: k }) => (

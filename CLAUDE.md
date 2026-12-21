@@ -26,13 +26,28 @@ It is a normal launcher in how you use it: apps, a dock, search, an app list, lo
 
 **Home structure (owner's decision, 2026-12-20):** a proper grid home like Nothing OS and Minimaa: a headline, a widget area, eight apps, a dock. The earlier single large dot field was dropped as the home. The widget area is a 4 by 4 grid with four sizes and an edit mode (built 2026-12-20, not yet confirmed by the owner; see `docs/PROTOTYPE.md`).
 
+## 1a. Direction since 2026-12-22 (this overrides older lines below where they differ)
+
+The owner's correction, in his words: "we are not a widget launcher". The launcher itself comes first: a minimal home, apps, search, the app list, speed, the wallpaper, hold menus, settings. Widgets are a second layer on top.
+
+- **Nothing on the home is fixed.** The clock is a widget like any other: hold it to change, resize, move or remove it.
+- **The home is one grid, 4 wide and 6 high** (`ROWS` in `src/lib/widgets.ts`), cells of 66 with gaps of 16 and margins of 24. Instruments are still drawn for 76 and 8 and scaled to their place (`src/ui/Widget.tsx`).
+- **Apps are tiles stacked up from the dock**, 4 or 3 in a row, up to 16. More rows of apps leave fewer rows for widgets (`rowsFor`).
+- **A new home starts with** the clock, weather and music under it, empty space, the apps, the dock. Onboarding will later let a user change that.
+- **Breathing space is a requirement**, not a nicety. Do not fill empty space.
+- **No italic text anywhere.** The line under the clock is in dots.
+- **Plain ordinary words in the UI.** No invented names ("instruments", "look", "the pill" are words for the code, not the screen).
+- **A hold opens a small card beside the finger**: the thing's own actions as lines, the shared actions on a band at the foot (`src/ui/Pop.tsx`, research in `docs/research/long-press.md`).
+- **Check every change on the owner's phone** (adb screenshot, only while dotflo is in front) before calling it done. Screenshots can show private things: do not copy them into files.
+- Notes of that day, with the reasoning: `docs/notes-2026-12-22.md`. Research: `docs/research/`.
+
 ## 2. Where the project is right now
 
 | Part | State |
 |---|---|
 | Design | Settled in direction, not final. Lives in `design/braun.html` |
 | Prototype | A single HTML file, runs in a browser, all data is fake |
-| Android app | React Native 0.88 with Expo SDK 58 (bare workflow) and Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. Since 2026-12-21 its home is the instruments home of `design/instruments.html` (clock, instruments on the grid, sets, live pill, options sheet): written from the mock, type-checked and tested, not yet run on a phone. See `docs/instruments.md`, "in the app" |
+| Android app | React Native 0.88 with Expo SDK 58 (bare workflow) and Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. Since 2026-12-21 its home is the instruments home of `design/instruments.html` (clock, instruments on the grid, sets, live pill, options sheet): run on the owner's phone since 2026-12-21. Since 2026-12-22 the app is ahead of the mock: see section 1a |
 | Play Store | Not published |
 | Users | None |
 

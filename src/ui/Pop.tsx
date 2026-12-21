@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { SANS } from '../lib/theme';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, PermissionsAndroid, Pressable, Text, Vibration, View } from 'react-native';
 import { Ic, touch, useLayout, useTheme, type IconName } from './kit';
 
 export type PopItem = { label: string; onPress: () => void; outline?: boolean };
@@ -18,6 +18,10 @@ const ICONS: [RegExp, IconName][] = [
   [/^change/, 'swap'],
   [/settings$/, 'settings'],
 ];
+// one short tick when a card opens. only when the build has the permission: without it android refuses the call
+let canBuzz = false;
+PermissionsAndroid.check('android.permission.VIBRATE' as never).then(ok => (canBuzz = ok), () => {});
+
 const iconFor = (label: string): IconName => ICONS.find(([r]) => r.test(label))?.[1] ?? 'open';
 /** these take something away. they stand apart at the end, quieter */
 const away = (label: string) => /^(remove|uninstall|hide)/.test(label);
@@ -41,12 +45,18 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
   const v = useRef(new Animated.Value(0)).current;
   const at = useRef({ x: touch.x, y: touch.y }).current; // the place stays where the hold was, whatever is touched next
   useEffect(() => {
+    if (canBuzz) {
+      Vibration.vibrate(8);
+    }
     Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
   }, [v]);
-  const lines = items.filter(it => !keyName(it.label));
+  // a widget's other sizes are one row of small shapes, as ios shows them, not a line of words each
+  const sizeOf = (label: string) => /^change size to (\d) × (\d)$/.exec(label);
+  const sizes = items.filter(it => sizeOf(it.label));
+  const lines = items.filter(it => !keyName(it.label) && !sizeOf(it.label));
   const keys = items.filter(it => keyName(it.label));
   const WIDTH = keys.length > 4 ? 248 : 232;
-  const tall = (lines.length * ROW + (title ? 30 : 0) + (lines.length || title ? 12 : 0) + (keys.length ? KEY : 0)) * s;
+  const tall = (lines.length * ROW + (title ? 30 : 0) + (sizes.length ? 62 : 0) + (lines.length || title || sizes.length ? 12 : 0) + (keys.length ? KEY : 0)) * s;
   const left = Math.max(12 * s, Math.min(w - (WIDTH + 12) * s, at.x - (WIDTH / 2) * s));
   // above the finger when there is room, so the hand does not cover it. otherwise under it
   const above = at.y - 40 * s - tall > top + 8 * s;
@@ -68,7 +78,7 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
           transformOrigin: above ? 'bottom' : 'top',
           transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
         }}>
-        <View style={{ padding: lines.length || title ? 6 * s : 0 }}>
+        <View style={{ padding: lines.length || title || sizes.length ? 6 * s : 0 }}>
         {title ? (
           <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, letterSpacing: 0.6, color: t.lab, height: 30 * s, paddingHorizontal: 12 * s, paddingTop: 9 * s }}>
             {title}
@@ -87,9 +97,22 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
             </Text>
           </Pressable>
         ))}
+        {sizes.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 62 * s, paddingHorizontal: 8 * s, gap: 4 * s }}>
+            {sizes.map((it, i) => {
+              const [, cw, ch] = sizeOf(it.label)!;
+              return (
+                <Pressable key={i} accessibilityRole="button" accessibilityLabel={it.label} onPress={it.onPress} style={({ pressed }) => ({ minWidth: 52 * s, height: 62 * s, paddingHorizontal: 6 * s, alignItems: 'center', justifyContent: 'flex-end', gap: 6 * s, paddingBottom: 8 * s, opacity: pressed ? 0.5 : 1 })}>
+                  <View style={{ width: (+cw * 11 + (+cw - 1) * 2) * s, height: (+ch * 11 + (+ch - 1) * 2) * s, borderRadius: 4 * s, borderWidth: 1.5, borderColor: t.ink }} />
+                  <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: t.lab }}>{`${cw} × ${ch}`}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         </View>
         {keys.length ? (
-          <View style={{ flexDirection: 'row', height: KEY * s, paddingHorizontal: 4 * s, backgroundColor: lines.length || title ? t.bg + '8c' : 'transparent' }}>
+          <View style={{ flexDirection: 'row', height: KEY * s, paddingHorizontal: 4 * s, backgroundColor: lines.length || title || sizes.length ? t.bg + '8c' : 'transparent' }}>
             {keys.map((it, i) => (
               <Pressable
                 key={i}
