@@ -138,7 +138,7 @@ const VAL = PC - 7; // columns left for the value beside a picture
 function battery(level: number, now: number, low: boolean): Frame {
   const f = frame();
   const n = Math.max(low ? 1 : 0, Math.min(10, Math.round(level / 10)));
-  const run = n + 1 + (Math.floor(now / 350) % Math.max(1, 10 - n));
+  const run = n + 1; // the next cell, in the accent. it used to run along the battery, which meant a redraw three times a second for as long as the phone charged
   for (let c = 0; c < 12; c++) {
     f.on.add(c);
     f.on.add(6 * PC + c);
@@ -185,7 +185,7 @@ export function show(x: Item, i: PillIn, mode: MsgStyle, open: boolean): Frame {
       return battery(i.level, i.now, false);
     case 'timer': {
       const t = Math.max(0, Math.ceil((i.timerEnd - i.now) / 1000));
-      return centre(lead('timer', t >= 600 ? Math.ceil(t / 60) + 'M' : Math.floor(t / 60) + (Math.floor(i.now / 500) % 2 ? ';' : ':') + two(t % 60)), frame(), PC);
+      return centre(lead('timer', t >= 600 ? Math.ceil(t / 60) + 'M' : Math.floor(t / 60) + ':' + two(t % 60)), frame(), PC);
     }
     case 'alarm':
       return centre(lead('bell', mins(i.alarm - i.now) + 'M'), frame(), PC);
@@ -207,9 +207,6 @@ export function show(x: Item, i: PillIn, mode: MsgStyle, open: boolean): Frame {
     case 'clock': {
       // a recording or a stopwatch: the dot blinks, the time counts
       const f = centre(withPic('rec', l && l.base ? strip([[clock(ran(l, i.now)), false]]) : fit(l?.short || 'ON', VAL)), frame(), PC);
-      if (Math.floor(i.now / 600) % 2) {
-        f.hot.clear();
-      }
       return f;
     }
     case 'nav':
@@ -287,13 +284,8 @@ export function minimal(x: Item, i: PillIn): Frame {
       const m = mins(i.timerEnd - i.now);
       return m < 10 ? digit(m) : picture('timer');
     }
-    case 'clock': {
-      const f = picture('rec');
-      if (Math.floor(i.now / 600) % 2) {
-        f.hot.clear();
-      }
-      return f;
-    }
+    case 'clock':
+      return picture('rec');
     case 'music': {
       const f = frame();
       [1, 3, 5].forEach((c, n) => {
@@ -372,22 +364,51 @@ export function keys(x: Item, i: PillIn): PillKey[] {
   }
 }
 
-/** how often the pill has to be drawn again for the thing in front, in ms. 0: only when something changes */
-export function rate(x: Item | undefined, mode: MsgStyle): number {
-  switch (x?.kind) {
-    case 'ticker':
-      return mode === 'words' ? 90 : mode === 'wide' ? 70 : 85;
-    case 'music':
-      return 320;
-    case 'timer':
-    case 'clock':
+/** the columns of a message as one long line, for the running ways of showing it */
+export const lineOf = (t: Tick) => line(t);
+/** ms per column of a running line */
+export const perCol = (mode: MsgStyle) => (mode === 'wide' ? 70 : 85);
+
+/**
+ * In how many ms what the pill shows next changes, 0 for never. The pill is drawn again once, then asks again.
+ * Nothing is polled: a running line and the music bars move on the ui thread, a message in words changes only
+ * when the next word comes, a clock once a second, a timer once a second in its last ten minutes and once a
+ * minute before that.
+ */
+export function wait(x: Item | undefined, i: PillIn, mode: MsgStyle, open: boolean): number {
+  if (!x) {
+    return 0;
+  }
+  const sec = 1000 - (i.now % 1000) + 5;
+  switch (x.kind) {
+    case 'ticker': {
+      if (!i.tick) {
+        return 0;
+      }
+      const e = i.now - i.tick.t0;
+      const left = span(i.tick, mode) - e;
+      if (mode !== 'words' && !open) {
+        return Math.max(20, left + 20); // only its end
+      }
+      const pg = pages(i.tick);
+      let lt = open ? e % span(i.tick, 'words') : e;
+      let n = 0;
+      while (n < pg.length - 1 && lt >= pg[n].ms) {
+        lt -= pg[n++].ms;
+      }
+      return pg[n].over ? 90 : Math.max(20, pg[n].ms - lt + 5); // a word too long for the pill slides: only then is it drawn often
+    }
     case 'call':
-      return 500;
-    case 'charge':
-      return 350;
+    case 'clock':
+      return x.live?.base ? sec : 0;
+    case 'timer': {
+      const leftMs = i.timerEnd - i.now;
+      return leftMs > 600000 ? (leftMs % 60000) + 5 : sec;
+    }
     case 'otp':
+      return i.otp ? (open ? sec : Math.max(20, i.otp.until - i.now + 20)) : 0;
     case 'low':
-      return 1000;
+      return Math.max(20, LOW_MS - (i.now - i.low) + 20);
     default:
       return 0;
   }

@@ -60,6 +60,7 @@ export type Persisted = {
   words: string;
   fav: (Fav | null)[]; // the four people on keys
   cal: boolean; // the calendar may be read
+  tip: boolean; // the line "touch and hold to customise" still shows: nobody has held the home yet
   pill: PillOpt;
 };
 
@@ -93,6 +94,7 @@ export const DEFAULTS: Persisted = {
   words: '',
   fav: [null, null, null, null],
   cal: false,
+  tip: true,
   pill: PILL_DEFAULTS,
 };
 
@@ -184,6 +186,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.words = typeof raw.words === 'string' ? raw.words.slice(0, 80) : '';
   o.fav = Array.isArray(raw.fav) && raw.fav.length === 4 ? raw.fav.map(okFav) : [null, null, null, null];
   o.cal = raw.cal === true;
+  o.tip = raw.tip !== false;
   o.pill = sanitizePill(raw.pill);
   if (Number.isInteger(raw.tmin) && [5, 10, 25].includes(raw.tmin as number)) {
     o.tmin = raw.tmin as number;

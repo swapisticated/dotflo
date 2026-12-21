@@ -1,5 +1,6 @@
-import React from 'react';
-import { Pressable, View, type GestureResponderEvent } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import { SANS } from '../lib/theme';
 import type { Data } from '../lib/instr';
 import type { AppInfo } from '../lib/search';
 import type { Clock } from '../lib/store';
@@ -38,6 +39,8 @@ type Props = {
   onEmptyHold: () => void;
   whatsAppPkg: (a: AppInfo) => boolean;
   pill: React.ReactNode; // the live pill, drawn over the middle of the dock
+  small: boolean; // the style is being chosen: the home shrinks and stays in view above the sheet
+  tip: boolean; // nobody has held the home yet: one line says how
   // editing the home
   edit: boolean;
   sel: number | null; // the widget whose sheet is open
@@ -72,6 +75,7 @@ export function Home(p: Props) {
         size={size}
         dotted={dotted}
         flat={dotted}
+        round
         held={p.heldSlot === slot.kind + slot.i}
         badge={p.unread > 0 && p.whatsAppPkg(a)}
         badgeRing={t.bg}
@@ -81,8 +85,12 @@ export function Home(p: Props) {
     ) : (
       <AppButton key={slot.kind + slot.i} size={size} plus onPress={() => p.onAdd(slot)} />
     );
+  const z = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.timing(z, { toValue: p.small ? 0.48 : 1, duration: 340, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
+  }, [p.small, z]);
   return (
-    <View style={{ flex: 1 }}>
+    <Animated.View style={{ flex: 1, transformOrigin: 'top', transform: [{ scale: z }] }}>
       {/* a picture gets one flat layer over it, so the clock and the serif line stay readable */}
       {t.pic ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: t.dark ? '#000' : '#fff', opacity: t.dim }} /> : null}
       {/* empty space: hold for the options of the home */}
@@ -115,9 +123,9 @@ export function Home(p: Props) {
         {/* the apps: the same round keys */}
         <View
           pointerEvents={p.edit ? 'none' : 'box-none'}
-          style={{ position: 'absolute', left: 16 * s, top: gridTop + (rows ? rows * 84 + 8 : 0) * s, width: 328 * s, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 * s, rowGap: 16 * s, opacity: p.edit ? 0.2 : 1 }}>
+          style={{ position: 'absolute', left: 16 * s, top: gridTop + (rows ? rows * 84 + 8 : 0) * s, width: 328 * s, flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 * s, opacity: p.edit ? 0.2 : 1 }}>
           {p.tray.slice(0, trayRows * 4).map((a, i) => (
-            <View key={i} style={{ width: 76 * s, alignItems: 'center' }}>
+            <View key={i} style={{ width: '25%', alignItems: 'center' }}>
               {slotBtn(a, { kind: 't', i }, 58, false)}
             </View>
           ))}
@@ -130,7 +138,12 @@ export function Home(p: Props) {
         {slotBtn(p.dock[0], { kind: 'd', i: 0 }, 54, true)}
         {slotBtn(p.dock[1], { kind: 'd', i: 1 }, 54, true)}
       </View>
+      {p.tip && !p.edit ? (
+        <Text pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: dockBottom + 64 * s, textAlign: 'center', fontFamily: SANS, fontSize: 12 * s, color: t.mut }}>
+          touch and hold to customise
+        </Text>
+      ) : null}
       {p.edit ? null : p.pill}
-    </View>
+    </Animated.View>
   );
 }

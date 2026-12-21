@@ -16,8 +16,8 @@ describe('the grid', () => {
         expect(NAME[`${k} ${size}`]).toBeTruthy();
       }
     }
-    expect(nameOf({ k: 'day', c: 0, r: 0, w: 4, h: 2 })).toBe('bands');
-    expect(nameOf({ k: 'weather', c: 0, r: 0, w: 2, h: 2 })).toBe('meter');
+    expect(nameOf({ k: 'day', c: 0, r: 0, w: 4, h: 2 })).toBe('day, week, month');
+    expect(nameOf({ k: 'weather', c: 0, r: 0, w: 2, h: 2 })).toBe('weather, large');
   });
 
   test('a saved layout loses only what is wrong', () => {

@@ -98,6 +98,8 @@ const P = {
   next: 'M18 5v14M5 5l10 7-10 7z',
   reply: 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1',
   read: 'M2 13l4 4 8-9M10 16l1 1 9-10',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  palette: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 2-2s-.6-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.5h.01',
 };
 export type IconName = keyof typeof P;
 
@@ -128,11 +130,12 @@ type BtnProps = {
   plus?: boolean;
   flat?: boolean;
   held?: boolean;
+  round?: boolean; // a round key, whatever shape the icon style gives buttons elsewhere
   children?: React.ReactNode;
   preview?: { ip: IconStyle; pack: 'dots' | 'plain' }; // the look sheet's draft, not yet saved
 };
 
-export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, children, preview }: BtnProps) {
+export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, round, children, preview }: BtnProps) {
   const t = useTheme();
   const { s } = useLayout();
   const d = size * s;
@@ -151,7 +154,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
     ip.fill === 'solid' ? look.tile : ip.fill === 'dim' ? mix(look.glyph, t.dark ? '#ffffff' : '#000000', t.dark ? 0.55 : 0.45) : look.glyph;
   const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
   const fg = plus ? t.mut : t.ink;
-  const radius = plus || dotted ? d / 2 : look.radius;
+  const radius = plus || dotted || round ? d / 2 : look.radius;
   return (
     <Pressable
       accessibilityRole="button"

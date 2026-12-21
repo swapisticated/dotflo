@@ -356,7 +356,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sw.on{background:var(--acc)}
 .sw.on::after{transform:translateX(18px);background:var(--on)}
 .seg3{display:flex;gap:8px;height:40px;align-items:center}
-.seg3 button{height:32px;padding:0 16px;border-radius:16px;background:var(--key);font-size:13px;color:var(--mut)}
+.seg3 button{white-space:nowrap;height:32px;padding:0 16px;border-radius:16px;background:var(--key);font-size:13px;color:var(--mut)}
 .seg3 button.on{background:var(--ink);color:var(--wall);font-weight:700}
 .seg3 button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 /* the sets, as small drawings of each one. the chosen one is ringed in the ink, not the accent */
@@ -378,13 +378,42 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm circle{r:3px;fill:color-mix(in srgb,var(--mut) 15%,transparent);transition:fill .1s,r .1s}
 .dm circle.on{fill:var(--ink);r:3.8px}
 .dm circle.hot{fill:var(--acc);r:3.8px}
+/* fifth batch (2026-12-21): how the choices are reached, after looking at how other launchers do it.
+   a hold on the wallpaper gives a small menu of three. instruments: a gallery where each one is shown as it is,
+   a tap puts it on the home. look: the home shrinks and stays in view while the set, clock and colours are chosen.
+   a hold on a widget gives that widget's own choices. the home is one grid now, so things can be added and removed */
+#face{position:absolute;inset:0;transform-origin:50% 0;transition:transform .38s cubic-bezier(.2,.9,.2,1)}
+.phone.looking #face{transform:scale(.48)}
+.phone.looking .scrim.on{opacity:0}
+.grid{display:grid;grid-template-columns:repeat(4,76px);grid-auto-rows:76px;gap:8px;grid-auto-flow:dense}
+.cell{display:flex;align-items:center;justify-content:center;min-width:0}
+.menu{position:absolute;left:12px;right:12px;bottom:22px;border-radius:30px;background:var(--sf);z-index:6;padding:8px;opacity:0;pointer-events:none;transform:translateY(24px);transition:opacity .18s,transform .28s cubic-bezier(.2,.9,.2,1);color:var(--ink)}
+.menu.on{opacity:1;pointer-events:auto;transform:none}
+#menu{display:flex;gap:6px}
+#menu button{flex:1;height:84px;flex-direction:column;justify-content:center;gap:9px;padding:0;font-size:13px}
+.menu h4{font-size:11px;font-weight:400;color:var(--lab);padding:8px 16px 4px}
+.menu button{display:flex;width:100%;height:50px;align-items:center;justify-content:space-between;padding:0 16px;border-radius:20px;font-size:15px;color:var(--ink);text-align:left}
+.menu button:active{background:var(--key);transform:none}
+.menu small{font-size:11px;color:var(--lab)}
+.gal{position:absolute;inset:0;z-index:7;background:var(--wall);transform:translateY(102%);transition:transform .38s cubic-bezier(.2,.9,.2,1);overflow-y:auto;padding:40px 16px 40px;color:var(--ink)}
+.gal.up{transform:none}
+.gal h2{font-size:22px;letter-spacing:-.4px;display:flex;justify-content:space-between;align-items:center}
+.gal h2 button{width:44px;height:44px;border-radius:50%;border:1px dotted var(--mut);display:grid;place-items:center}
+.gal p{font-size:12px;color:var(--mut);margin-top:2px}
+.gi{margin-top:26px;cursor:pointer;transition:transform .1s,opacity .2s}
+.gi:active{transform:scale(.98)}
+.gi .st{display:flex;pointer-events:none}
+.gi .cap{margin-top:9px;font-size:13px;font-weight:700}
+.gi .cap span{font-weight:400;color:var(--mut)}
+.gi.has{opacity:.38}
+.hint{position:absolute;left:0;right:0;bottom:98px;text-align:center;font-size:12px;color:var(--mut);transition:opacity .4s;pointer-events:none}
 .homebar{position:absolute;bottom:8px;left:50%;width:110px;height:4px;margin-left:-55px;border-radius:2px;background:var(--mut);opacity:.6}
 </style></head>
 <body>
 
 <div class="phone" id="ph">
   <div class="wall" id="wall"></div>
-  <div class="bar"><span>21:42</span><span data-p="barlvl"></span></div>
+  <div id="face"><div class="bar"><span>21:42</span><span data-p="barlvl"></span></div>
   <div class="hero" id="hero">
     <div id="time"></div>
     <div class="side"><div class="live" id="live" spellcheck="false"></div><div class="stat" data-p="stat"></div></div>
@@ -398,7 +427,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <div class="isl" id="isl"><button class="mini" data-act="isl" data-drag="pill" aria-label="search"><svg class="fld" viewBox="0 0 249.6 67.2"></svg><svg class="fldw" viewBox="0 0 595.2 67.2"></svg><i class="lv"></i></button>
     <div class="pan"><svg class="fld" viewBox="0 0 249.6 67.2"></svg><div class="il"></div><div class="ik"></div></div></div>
   <button class="isl2" id="isl2" data-act="isl2" aria-label="next live thing"><svg viewBox="0 0 67.2 67.2"></svg></button>
+  <div class="hint" id="hint">touch and hold to customise</div></div>
   <div class="scrim" id="scrim" data-act="sheetx"></div>
+  <div class="menu" id="menu"></div>
+  <div class="menu" id="wmenu"></div>
+  <div class="gal" id="gal"></div>
   <div class="sheet" id="sheet"></div>
   <div class="homebar"></div>
 </div>
@@ -413,7 +446,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div>clock<div class="row" id="clocks"><button data-k="dots">dots</button><button data-k="cut">cut</button><button data-k="hands">hands</button><button data-k="flap">flap</button></div></div>
     <div>a message in the pill<div class="row" id="tmodes"><button data-t="words">words</button><button data-t="scroll">scroll</button><button data-t="wide">wide</button><button data-t="again">play again</button></div></div>
     <div>make something live (the pill shows it)<div class="row" id="others"><button data-o="otp">a code</button><button data-o="call">a call</button><button data-o="nav">navigation</button><button data-o="order">food order</button><button data-o="dl">a download</button><button data-o="soon">alarm soon</button><button data-o="rec">a recording</button><button data-o="score">a score</button><button data-o="low">battery low</button></div></div>
-    <div>options on the phone<div class="row"><button id="openhome">the home (or hold the wallpaper)</button><button id="openopts">the pill (or hold the pill)</button></div></div>
+    <div>options on the phone<div class="row"><button id="openhome">the menu (or hold the wallpaper)</button><button id="openopts">the pill (or hold the pill)</button></div></div>
   </div>
   <div id="note"></div>
   <div class="cat" id="cat"></div>
@@ -431,7 +464,7 @@ const TRACKS=[["night drive","lowfi radio"],["paper boats","the quiet hours"],["
 const EVENTS=[[7*60,"gym"],[10*60+30,"standup"],[13*60,"lunch with arjun"],[18*60,"groceries"],[22*60+30,"call mom"]];
 const WX=[{t:21,lo:12,hi:25,s:"partly cloudy",k:"cloud"},{t:17,lo:11,hi:23,s:"rain",k:"rain"}];
 const ALARM=7*60, DAYS=["sun","mon","tue","wed","thu","fri","sat"], APPS=["chat","browser","mail","maps"];
-const S={wall:"dusk",scheme:"tonal",clock:"dots",tmode:"words",set:"radio",pi:0,iopen:false,ik:null,ikd:null,tick:null,order:null,otp:null,call:null,nav:null,dl:null,soon:null,fx:null,
+const S={wid:[],setFor:"",wsel:-1,wall:"dusk",scheme:"tonal",clock:"dots",tmode:"words",set:"radio",pi:0,iopen:false,ik:null,ikd:null,tick:null,order:null,otp:null,call:null,nav:null,dl:null,soon:null,fx:null,
   opt:{show:{messages:true,codes:true,calls:true,apps:true,timer:true,alarm:true,torch:true,charging:true,music:true},split:true,ring:true},spage:"pill",bskip:0,mday:null,score:null,rec:null,low:null,tasks:[["water the plants",false],["pay rent",true],["book the train",false]],now:21*60+42,tune:null,slide:0,playing:true,prog:.38,track:0,read:false,torch:false,timerEnd:0,timerSet:0,charging:false,level:84,vol:62,day:20,alarm:true,wx:0,words:"slow is smooth,<br>smooth is fast."};
 // what makes a status mark show under the date
 const LIVE={alarm:()=>S.alarm,timer:()=>!!S.timerEnd,torch:()=>S.torch,charging:()=>S.charging};
@@ -529,17 +562,20 @@ const I={
   people:()=>`<div class="rw" style="width:328px">${PEOPLE.map(I.person).join("")}</div>`,
 };
 
-// ---------- the three sets on the phone ----------
+// ---------- the home: one grid of four columns. a set is a list of instruments; the grid places them ----------
 const apps=()=>`<div class="rw" style="margin-top:16px">${APPS.map(I.app).join("")}</div>`;
-const dialRow=()=>`<div class="rw" style="margin-top:14px"><div>${I.dial()}</div>
-      <div style="width:160px">${I.range()}<div class="rw" style="margin-top:8px">${I.key("torch",1)}${I.key("timer",1)}</div></div></div>`;
-const SETS={
-  radio:()=>`${I.band()}${dialRow()}<div class="rw" style="margin-top:12px">${I.counter()}${I.pager()}</div>${apps()}`,
-  tuner:()=>`${I.bands()}${dialRow()}${apps()}`,
-  desk:()=>`<div class="rw">${I.flap()}${I.alarm()}${I.cells()}</div><div class="rw" style="margin-top:12px">${I.meter()}${I.dial()}</div>${apps()}`,
-  board:()=>`${I.board()}<div class="rw" style="margin-top:12px">${I.month()}${I.tasks()}</div>${apps()}`,
-  pocket:()=>`<div class="top" style="margin-bottom:14px"><span class="ro" data-p="readout"></span></div>${I.people()}<div class="rw" style="margin-top:12px">${I.sky()}${I.alarm()}${I.key("torch")}${I.key("timer")}</div>${apps()}`,
-};
+const SIZE={band:[4,1],bands:[4,2],board:[4,2],dial:[2,2],wind:[2,2],meter:[2,2],month:[2,2],tasks:[2,2],range:[2,1],cells:[2,1],pager:[3,1],people:[4,1],words:[4,1],fader:[1,2],
+  sky:[1,1],torch:[1,1],timer:[1,1],counter:[1,1],selector:[1,1],flap:[1,1],alarm:[1,1]};
+const DRAW=n=>n==="torch"||n==="timer"?I.key(n,1):I[n]();
+const SETS={radio:["band","dial","range","torch","timer","counter","pager"],tuner:["bands","dial","range","torch","timer"],desk:["flap","alarm","cells","meter","dial"],
+  board:["board","month","tasks"],pocket:["people","sky","alarm","torch","timer"]};
+// the same thing at another size is another instrument. a hold on a widget offers these
+const ALT=[["sky","range","meter"],["timer","wind"],["counter","pager"],["flap","month"],["band","bands"]];
+const TITLE={band:"day",bands:"day, week, month",board:"upcoming",dial:"music",wind:"timer dial",meter:"weather, large",month:"calendar",tasks:"tasks",range:"weather",cells:"battery",pager:"last message",
+  people:"contacts",words:"your text",fader:"volume",sky:"weather, small",torch:"torch",timer:"timer",counter:"unread count",selector:"switch layout",flap:"date",alarm:"alarm"};
+const SAYS={band:"the whole day on one scale",bands:"hours, days and months under one needle",board:"the next things, one line each",dial:"the song as a ring of dots",wind:"turn it to set a timer",
+  meter:"where now sits between low and high",month:"the month as a field of dots",tasks:"things to do, as latching keys",range:"weather in a pill",cells:"battery, ten cells",pager:"the last message",
+  people:"the people you reach most",words:"a line of your own",fader:"media volume",sky:"weather on a key",torch:"torch",timer:"a five minute timer",counter:"how many are unread",selector:"turns to the next set",flap:"the date on two flaps",alarm:"the next alarm"};
 
 // ---------- the list on the right ----------
 const CAT=[
@@ -784,7 +820,7 @@ function pill(){const isl=$("isl");if(S.iopen&&!valid(S.ik))S.iopen=false;isl.cl
     isl.querySelector(".il").textContent=l;if(ikh!==h){ikh=h;isl.querySelector(".ik").innerHTML=h}}}
 // the options, inside the phone: one sheet, two pages. a hold on the wallpaper opens the home's page, a hold on the pill the pill's.
 // the owner: every variant in this mock becomes a choice for the user later. so each variant is a control here
-const ROWS=[["messages","messages"],["codes","codes from messages"],["calls","calls"],["apps","live updates from other apps"],["timer","timer"],["alarm","an alarm about to ring"],["torch","torch on"],["charging","battery: charging, low"],["music","music"]];
+const ROWS=[["messages","messages"],["codes","one-time codes"],["calls","calls"],["apps","activity from other apps"],["timer","timer"],["alarm","upcoming alarm"],["torch","torch"],["charging","battery"],["music","music"]];
 // a small drawing of each set: [x, y, width, height, corner] of its parts, measured from the top left of the home area
 const k4=y=>[9,93,177,261].map(x=>[x,y,58,58,29]);
 const TH={radio:[[0,27,328,3,1],[0,72,160,160,80],[168,72,160,76,38],[177,165,58,58,29],[261,165,58,58,29],[0,244,76,76,38],[84,244,244,76,38],...k4(336)],
@@ -795,17 +831,29 @@ const TH={radio:[[0,27,328,3,1],[0,72,160,160,80],[168,72,160,76,38],[177,165,58
 const thumb=s=>`<svg viewBox="0 0 360 800"><rect class="tb" width="360" height="800"/><rect class="tc" x="22" y="64" width="156" height="62" rx="8"/><rect class="tl" x="22" y="150" width="200" height="16" rx="8"/>${TH[s].map(([x,y,w,h,r])=>`<rect x="${16+x}" y="${236+y}" width="${w}" height="${h}" rx="${r}"/>`).join("")}<circle class="tr" cx="49" cy="739" r="25"/><rect x="112" y="712" width="136" height="54" rx="27"/><circle class="tr" cx="311" cy="739" r="25"/></svg>`;
 function sheetHtml(){const sw=(on,act,v)=>`<button class="sw${on?" on":""}" data-act="${act}" data-v="${v}" role="switch" aria-checked="${!!on}" aria-label="${v}"></button>`;
   const seg=(act,cur,opts)=>`<div class="seg3">${opts.map(([k,l,dot])=>`<button class="${cur===k?"on":""}" data-act="${act}" data-v="${k}">${dot?`<i style="background:${dot}"></i>`:""}${l}</button>`).join("")}</div>`;
-  const tabs=`<div class="grab"></div><div class="tabs">${[["home","the home"],["pill","the pill"]].map(([k,l])=>`<button class="${S.spage===k?"on":""}" data-act="optpage" data-v="${k}">${l}</button>`).join("")}</div>`;
-  if(S.spage==="home")return tabs+`<div class="sh2">which set, which clock, which colours. hold the wallpaper to come back here.</div>
-    <div class="osec">set</div><div class="ths">${SETNAMES.map(k=>`<button class="thb${S.set===k?" on":""}" data-act="optset" data-v="${k}">${thumb(k)}${k}</button>`).join("")}</div>
+  const tabs=`<div class="grab"></div><div class="tabs">${[["home","style"],["pill","settings"]].map(([k,l])=>`<button class="${S.spage===k?"on":""}" data-act="optpage" data-v="${k}">${l}</button>`).join("")}</div>`;
+  if(S.spage==="home")return tabs+`<div class="osec" style="margin-top:8px">layout</div><div class="ths">${SETNAMES.map(k=>`<button class="thb${S.set===k?" on":""}" data-act="optset" data-v="${k}">${thumb(k)}${k}</button>`).join("")}</div>
     <div class="osec">clock</div>${seg("optclock",S.clock,[["dots","dots"],["cut","cut"],["hands","hands"],["flap","flap"]])}
-    <div class="osec">colours</div>${seg("optscheme",S.scheme,[["tonal","wallpaper",palOf("tonal").pri],["neutral","quiet",palOf("neutral").pri],["orange","orange",palOf("orange").pri]])}`;
-  return tabs+`<div class="sh2">what it may show, and how. hold the pill to come back here.</div>
-    <div class="osec">show in the pill</div>${ROWS.map(([k,l])=>`<div class="orow"><span>${l}</span>${sw(S.opt.show[k],"optshow",k)}</div>`).join("")}
-    <div class="osec">a message</div>${seg("optmsg",S.tmode,[["words","words"],["scroll","scroll"],["wide","wide"]])}
-    <div class="osec">two live things</div><div class="orow"><span>split the pill</span>${sw(S.opt.split,"optflag","split")}</div>
-    <div class="osec">when something finishes</div><div class="orow"><span>a ring of dots</span>${sw(S.opt.ring,"optflag","ring")}</div>`}
-const sheet=(up,page)=>{if(page)S.spage=page;if(up)$("sheet").innerHTML=sheetHtml();$("sheet").classList.toggle("up",up);$("scrim").classList.toggle("on",up)};
+    <div class="osec">colours</div>${seg("optscheme",S.scheme,[["tonal","wallpaper",palOf("tonal").pri],["neutral","muted",palOf("neutral").pri],["orange","orange",palOf("orange").pri]])}`;
+  return tabs+`<div class="osec" style="margin-top:8px">show in the dock</div>${ROWS.map(([k,l])=>`<div class="orow"><span>${l}</span>${sw(S.opt.show[k],"optshow",k)}</div>`).join("")}
+    <div class="osec">message style</div>${seg("optmsg",S.tmode,[["words","words"],["scroll","scroll"],["wide","wide"]])}
+    <div class="osec">two things at once</div><div class="orow"><span>show the second beside it</span>${sw(S.opt.split,"optflag","split")}</div>
+    <div class="osec">when something finishes</div><div class="orow"><span>play an animation</span>${sw(S.opt.ring,"optflag","ring")}</div>`}
+const sheet=(up,page)=>{if(page)S.spage=page;if(up)$("sheet").innerHTML=sheetHtml();$("sheet").classList.toggle("up",up);$("scrim").classList.toggle("on",up);
+  $("ph").classList.toggle("looking",up&&S.spage==="home")};                   // while the look is chosen the home shrinks and stays in view
+// a hold on the wallpaper: a small menu of three, as other launchers have it
+const MENU=[["mInst","widgets","M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],["mLook","style","M12 3a9 9 0 1 0 0 18c1.6 0 2-1 2-2s-.6-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.5h.01"],["mSet","settings","M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"]];
+const menu=up=>{if(up)$("menu").innerHTML=MENU.map(([a,l,d])=>`<button data-act="${a}"><svg class="ic" width="24" height="24" viewBox="0 0 24 24"><path d="${d}"/></svg>${l}</button>`).join("");$("menu").classList.toggle("on",up);$("scrim").classList.toggle("on",up);if(up)$("hint").style.opacity=0};
+// a hold on a widget: that widget's own choices. the same thing at another size, or off the home
+const wmenu=i=>{S.wsel=i;const k=S.wid[i],up=k!=null;if(up){const alt=(ALT.find(a=>a.includes(k))||[]).filter(x=>x!==k);
+    $("wmenu").innerHTML=`<h4>${TITLE[k]}</h4>${alt.map(x=>`<button data-act="wAlt" data-v="${x}">change size<small>${SIZE[x].join(" × ")}</small></button>`).join("")}<button data-act="wDel">remove</button>`}
+  $("wmenu").classList.toggle("on",up);$("scrim").classList.toggle("on",up)};
+// the gallery: every instrument as it is, at its real size and working. a tap puts it on the home
+const gallery=up=>{if(up){$("gal").innerHTML=`<h2>widgets<button data-act="galx" aria-label="close">${ic("close",20)}</button></h2><p>tap a widget to add it to the home screen.</p>`+
+    Object.keys(SIZE).map(k=>`<div class="gi${S.wid.includes(k)?" has":""}" data-act="add" data-v="${k}"><div class="st">${DRAW(k)}</div><div class="cap">${TITLE[k]} <span>· ${S.wid.includes(k)?"already added":SIZE[k].join(" × ")}</span></div></div>`).join("");paint()}
+  else setTimeout(()=>{if(!$("gal").classList.contains("up"))$("gal").innerHTML=""},420);      // once it has slid away it holds nothing
+  $("gal").classList.toggle("up",up)};
+const fits=()=>$("home").getBoundingClientRect().bottom<=document.querySelector(".dock").getBoundingClientRect().top-8;
 // the pill runs faster than the clock: the ticker moves one column every 60 ms, about three letters a second
 setInterval(()=>{fc++;if(S.tick&&Date.now()-S.tick.t0>=span(S.tick))S.tick=null;
   for(const k of ["order","nav","dl","soon"]){const o=S[k];if(!o)continue;                       // the timed things finish, show a ring, and go
@@ -833,7 +881,9 @@ function build(){
   live.innerHTML=own?S.words:cutm?"sunday,<br>december 20":"sunday, december 20";live.classList.toggle("own",own);live.contentEditable=own;
   $("hero").classList.toggle("cutmode",cutm);
   $("time").innerHTML=S.clock==="cut"?cut("21","42",118):S.clock==="hands"?hands(21,42,150):S.clock==="flap"?flaps("21","42"):dots("21:42",12,3.6);
-  $("home").style.top=(own&&!cutm?276:236)+"px";$("home").innerHTML=SETS[S.set]();
+  if(S.setFor!==S.set){S.setFor=S.set;S.wid=SETS[S.set].slice()}          // choosing a set lays its instruments out again
+  $("home").style.top=(own&&!cutm?276:236)+"px";
+  $("home").innerHTML=`<div class="grid">${S.wid.map((k,i)=>`<div class="cell" data-w="${i}" style="grid-column:span ${SIZE[k][0]};grid-row:span ${SIZE[k][1]}">${DRAW(k)}</div>`).join("")}</div>${apps()}`;
   $("note").textContent=NOTES[S.set];
   for(const [id,k,v] of [["sets","s",S.set],["walls","w",S.wall],["schemes","c",S.scheme],["clocks","k",S.clock],["tmodes","t",S.tmode]])[...$(id).children].forEach(b=>b.classList.toggle("on",b.dataset[k]===v));
   history.replaceState(null,"","#"+[S.set,S.wall,S.scheme,S.clock,S.tmode].join("-"));
@@ -858,11 +908,18 @@ document.addEventListener("click",e=>{if(S.iopen&&!e.target.closest("#isl")){S.i
   else if(a==="isl2"){const L=kinds();if(L.length>1)S.pi=(S.pi+1)%L.length}
   else if(a==="copy")S.otp=null;
   else if(a==="hang")S.call=null;
-  else if(a==="sheetx")sheet(false);
+  else if(a==="sheetx"){sheet(false);menu(false);wmenu(-1)}
+  else if(a==="mInst"){menu(false);gallery(true)}
+  else if(a==="mLook"){menu(false);sheet(true,"home")}
+  else if(a==="mSet"){menu(false);sheet(true,"pill")}
+  else if(a==="galx")gallery(false);
+  else if(a==="add"){const k=b.dataset.v;if(S.wid.includes(k))return;S.wid.push(k);gallery(false);build();
+    if(!fits()){S.wid.pop();build();$("note").textContent="no room for the "+k+": take something off the home first (hold a widget)."}return}
+  else if(a==="wAlt"||a==="wDel"){const i=S.wsel;if(a==="wDel")S.wid.splice(i,1);else{const old=S.wid[i];S.wid[i]=b.dataset.v;build();if(!fits())S.wid[i]=old}wmenu(-1);return build()}
   else if(a.startsWith("opt")){const v=b.dataset.v;
     if(a==="optshow")S.opt.show[v]=!S.opt.show[v];else if(a==="optflag")S.opt[v]=!S.opt[v];else if(a==="optpage")S.spage=v;
     else S[{optmsg:"tmode",optset:"set",optclock:"clock",optscheme:"scheme"}[a]]=v;
-    S.pi=0;if(a!=="optshow"&&a!=="optflag"&&a!=="optpage")build();$("sheet").innerHTML=sheetHtml();return}
+    S.pi=0;if(a!=="optshow"&&a!=="optflag"&&a!=="optpage")build();$("sheet").innerHTML=sheetHtml();$("ph").classList.toggle("looking",S.spage==="home");return}
   else if(a==="rechalt")S.rec=null;
   else if(a==="board"){S.bskip=(S.bskip+1)%4;document.querySelectorAll(".bo").forEach(el=>{el.classList.remove("go");void el.offsetWidth;el.classList.add("go")})}
   else if(a==="day"){S.mday=+b.dataset.v;clearTimeout(mdayT);mdayT=setTimeout(()=>{S.mday=null;paint()},3000)}
@@ -889,7 +946,7 @@ $("others").onclick=e=>{const k=e.target.dataset.o;if(!k)return;
   else S[k]=S[k]?null:START[k]();
   S.pi=0;paint()};
 $("openopts").onclick=()=>sheet(true,"pill");
-$("openhome").onclick=()=>sheet(true,"home");
+$("openhome").onclick=()=>menu(true);
 window.T={S};                      // for the check script
 // choosing a way to show a message plays the message again, so the difference can be seen
 $("tmodes").onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t!=="again")S.tmode=t;S.read=false;S.iopen=false;newMsg();build()};
@@ -911,11 +968,15 @@ const MOVE={
   swipe:()=>{},
   pill:()=>{},
 };
-document.addEventListener("pointerdown",e=>{held=false;const el=e.target.closest("[data-drag]");
-  if(!el){                                                          // a hold on the wallpaper opens the home's options, as a hold on an empty part of a launcher does
-    if(e.target.closest("#ph")&&!e.target.closest("[data-act],.key,.sheet,.isl,.isl2,.ring,[contenteditable=true]")){const x=e.clientX,y=e.clientY;
-      const off=m=>{if(m.type==="pointermove"&&Math.hypot(m.clientX-x,m.clientY-y)<8)return;clearTimeout(wh);document.removeEventListener("pointermove",off);document.removeEventListener("pointerup",off)};
-      clearTimeout(wh);wh=setTimeout(()=>{held=true;sheet(true,"home")},520);document.addEventListener("pointermove",off);document.addEventListener("pointerup",off)}
+// a hold: the finger stays down half a second without moving
+const holdFor=(e,fn)=>{const x=e.clientX,y=e.clientY,rm=()=>{document.removeEventListener("pointermove",off);document.removeEventListener("pointerup",off)};
+  const off=m=>{if(m.type==="pointermove"&&Math.hypot(m.clientX-x,m.clientY-y)<8)return;clearTimeout(wh);rm()};
+  clearTimeout(wh);wh=setTimeout(()=>{rm();held=true;fn()},520);document.addEventListener("pointermove",off);document.addEventListener("pointerup",off)};
+document.addEventListener("pointerdown",e=>{held=false;const el=e.target.closest("[data-drag]"),cell=e.target.closest("#home .cell");
+  // a hold on a widget gives that widget's choices; a hold on the wallpaper gives the menu
+  if(cell)holdFor(e,()=>{if(drag){drag.el.classList.remove("tuning");S.tune=null;S.slide=0;drag=null;paint()}wmenu(+cell.dataset.w)});
+  if(!el){
+    if(!cell&&e.target.closest("#face")&&!e.target.closest("[data-act],.key,.isl,.isl2,.ring,[contenteditable=true]"))holdFor(e,()=>menu(true));
     return}
   const r=el.getBoundingClientRect();let k=el.dataset.drag;
   if(k==="dial"){k=polar(e,r).d>52?"seek":"swipe"}                 // the rim seeks, the middle swipes to the next song

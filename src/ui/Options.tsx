@@ -40,13 +40,13 @@ type Props = {
 
 const SHOW: Record<PillShow, string> = {
   messages: 'messages',
-  codes: 'codes from messages',
+  codes: 'one-time codes',
   calls: 'calls',
-  apps: 'live updates from other apps',
+  apps: 'activity from other apps',
   timer: 'timer',
-  alarm: 'an alarm about to ring',
-  torch: 'torch on',
-  battery: 'battery: charging, low',
+  alarm: 'upcoming alarm',
+  torch: 'torch',
+  battery: 'battery',
   music: 'music',
 };
 
@@ -107,15 +107,14 @@ export function Options(p: Props) {
       <View style={{ flexDirection: 'row', gap: 18 * s, alignItems: 'baseline' }}>
         {(['home', 'pill'] as Page[]).map(k => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: p.page === k }} onPress={() => p.onPage(k)}>
-            <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 22 * s, letterSpacing: -0.4, color: p.page === k ? t.ink : t.mut }}>the {k}</Text>
+            <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 22 * s, letterSpacing: -0.4, color: p.page === k ? t.ink : t.mut }}>{k === 'home' ? 'style' : 'settings'}</Text>
           </Pressable>
         ))}
       </View>
-      <ScrollView style={{ maxHeight: Math.max(200, h - p.kb - 150 * s) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ maxHeight: p.page === 'home' ? h * 0.42 : Math.max(200, h - p.kb - 150 * s) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {p.page === 'home' ? (
           <>
-            <Text style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab, marginTop: 2 * s }}>which set, which clock, which colours. hold the wallpaper to come back here.</Text>
-            <Sec>set</Sec>
+            <Sec>layout</Sec>
             <View style={{ flexDirection: 'row', gap: 9 * s, marginTop: 4 * s }}>
               {sets.map(k => (
                 <Pressable key={k} accessibilityRole="button" accessibilityLabel={`set ${k}`} accessibilityState={{ selected: p.set === k }} onPress={() => p.onSet(k)} style={{ flex: 1, alignItems: 'center', gap: 6 * s }}>
@@ -130,7 +129,7 @@ export function Options(p: Props) {
             <Seg items={CLOCKS.map(c => [c, c] as [Clock, string])} value={p.clock} onChange={p.onClock} />
             <Sec>colours</Sec>
             <Seg
-              items={[...(p.wallColours ? ([['wall', 'wallpaper', p.wallColours.wall], ['quiet', 'quiet', p.wallColours.quiet]] as [Scheme, string, string][]) : []), ['fixed', 'one colour', p.acc] as [Scheme, string, string]]}
+              items={[...(p.wallColours ? ([['wall', 'wallpaper', p.wallColours.wall], ['quiet', 'muted', p.wallColours.quiet]] as [Scheme, string, string][]) : []), ['fixed', 'one colour', p.acc] as [Scheme, string, string]]}
               value={p.wallColours ? p.scheme : 'fixed'}
               onChange={p.onScheme}
             />
@@ -141,14 +140,27 @@ export function Options(p: Props) {
                 ))}
               </View>
             ) : null}
-            <Switch name="the wallpaper behind the home" on={p.picture} onChange={p.onPicture} />
-            <Sec>the line under the clock</Sec>
-            <Seg items={[['date', 'the date'], ['own', 'your own words']]} value={p.line} onChange={p.onLine} />
+            <Switch name="show wallpaper" on={p.picture} onChange={p.onPicture} />
+          </>
+        ) : (
+          <>
+            <Sec>show in the dock</Sec>
+            {PILL_SHOW.map(k => (
+              <Switch key={k} name={SHOW[k]} on={p.pill.show[k]} onChange={v => pill({ show: { ...p.pill.show, [k]: v } })} />
+            ))}
+            <Sec>message style</Sec>
+            <Seg items={MSG_STYLES.map(m => [m, m] as [MsgStyle, string])} value={p.pill.msg} onChange={m => pill({ msg: m })} />
+            <Sec>two things at once</Sec>
+            <Switch name="show the second beside it" on={p.pill.split} onChange={v => pill({ split: v })} />
+            <Sec>when something finishes</Sec>
+            <Switch name="play an animation" on={p.pill.ring} onChange={v => pill({ ring: v })} />
+            <Sec>under the clock</Sec>
+            <Seg items={[['date', 'date'], ['own', 'your text']]} value={p.line} onChange={p.onLine} />
             {p.line === 'own' ? (
               <TextInput
                 value={p.words}
                 onChangeText={p.onWords}
-                placeholder="a line of your own"
+                placeholder="your text"
                 placeholderTextColor={t.mut}
                 maxLength={80}
                 multiline
@@ -157,23 +169,9 @@ export function Options(p: Props) {
               />
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 * s, marginTop: 18 * s }}>
-              <Button name="edit the home" onPress={p.onEdit} />
+              <Button name="rearrange" onPress={p.onEdit} />
               <Button name="more settings" onPress={p.onMore} />
             </View>
-          </>
-        ) : (
-          <>
-            <Text style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab, marginTop: 2 * s }}>what it may show, and how. hold the pill to come back here.</Text>
-            <Sec>show in the pill</Sec>
-            {PILL_SHOW.map(k => (
-              <Switch key={k} name={SHOW[k]} on={p.pill.show[k]} onChange={v => pill({ show: { ...p.pill.show, [k]: v } })} />
-            ))}
-            <Sec>a message</Sec>
-            <Seg items={MSG_STYLES.map(m => [m, m] as [MsgStyle, string])} value={p.pill.msg} onChange={m => pill({ msg: m })} />
-            <Sec>two live things</Sec>
-            <Switch name="split the pill" on={p.pill.split} onChange={v => pill({ split: v })} />
-            <Sec>when something finishes</Sec>
-            <Switch name="a ring of dots" on={p.pill.ring} onChange={v => pill({ ring: v })} />
           </>
         )}
       </ScrollView>

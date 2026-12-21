@@ -8,6 +8,7 @@ import {
 } from '../lib/instr';
 import { SANS, SERIF, type Theme } from '../lib/theme';
 import { SETNAMES, sz, type SetName, type Wid } from '../lib/widgets';
+import { Bar, Stepper } from './Bars';
 import { Ic, useLayout, useTheme, type IconName } from './kit';
 
 // the instruments: what is drawn inside a widget. every one is a control taken from a real machine (docs/instruments.md).
@@ -89,7 +90,7 @@ function Band({ d, drag }: P) {
         ))}
         <Rect x={bx(at) - 1} y={27} width={2} height={30} rx={1} fill={t.acc} />
         {[0, 6, 12, 18, 24].map(h => (
-          <SvgText key={h} x={bx(h * 60)} y={64} fontSize={9} fontFamily={SANS} fill={t.mut} textAnchor="middle">
+          <SvgText key={h} x={h === 0 ? 0 : h === 24 ? 328 : bx(h * 60)} y={64} fontSize={9} fontFamily={SANS} fill={t.mut} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>
             {two(h)}
           </SvgText>
         ))}
@@ -269,31 +270,15 @@ const RING = Array.from({ length: 60 }, (_, i) => {
   const a = -Math.PI / 2 + (i / 60) * 2 * Math.PI;
   return [80 + 71 * Math.cos(a), 80 + 71 * Math.sin(a)] as [number, number];
 });
-/** the small dots that move only while music plays */
+/** the small dots that move only while music plays. they move on the ui thread: nothing here is drawn again */
+const VIZ = [1, 2, 3, 3, 3, 2, 1];
 const Viz = React.memo(function Viz({ on }: { on: boolean }) {
   const t = useTheme();
   const { s } = useLayout();
-  const [h, setH] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
-  useEffect(() => {
-    if (!on) {
-      setH([0, 0, 0, 0, 0, 0, 0]);
-      return;
-    }
-    let n = 0;
-    const id = setInterval(() => {
-      n++;
-      setH([0, 1, 2, 3, 2, 1, 0].map((b, c) => Math.max(1, Math.round(3 * (0.35 + b / 4.2) * (0.5 + 0.5 * Math.abs(Math.sin(n * 0.37 * (4 - b) + c)))))));
-    }, 260);
-    return () => clearInterval(id);
-  }, [on]);
   return (
-    <View style={{ flexDirection: 'row', gap: 3 * s, alignItems: 'flex-end', height: 18 * s }}>
-      {h.map((k, c) => (
-        <View key={c} style={{ flexDirection: 'column-reverse', gap: 3 * s }}>
-          {[0, 1, 2].map(r => (
-            <View key={r} style={{ width: 4 * s, height: 4 * s, borderRadius: 2 * s, backgroundColor: t.acc, opacity: r < k ? 1 : 0 }} />
-          ))}
-        </View>
+    <View style={{ flexDirection: 'row', height: 21 * s }}>
+      {VIZ.map((max, c) => (
+        <Bar key={c} rows={3} max={max} pitch={7 * s} r={2 * s} color={t.acc} on={on} seed={c + 1} />
       ))}
     </View>
   );
@@ -308,7 +293,7 @@ function Dial({ d, drag }: P) {
     if (!m?.playing) {
       return;
     }
-    const id = setInterval(() => tick(n => n + 1), Math.max(1000, Math.min(4000, (m.duration || 180000) / 120)));
+    const id = setInterval(() => tick(n => n + 1), Math.max(2000, Math.min(10000, (m.duration || 180000) / 60)));
     return () => clearInterval(id);
   }, [m?.playing, m?.duration, m?.at]);
   // a drag that starts on the rim seeks
@@ -374,27 +359,40 @@ const useDay = (d: Data, tap: Tap | null): { w: (Day & { temp: number }) | null;
 };
 const why = (d: Data) => (d.loc ? 'no forecast yet' : 'location is off');
 
+const rowsPath = (rows: string[]) => {
+  let p = '';
+  rows.forEach((row, j) => [...row].forEach((ch, i) => (p += ch === '#' ? dot(i * 4.4 + 1.5, j * 4.4 + 1.5, 1.5) : '')));
+  return p;
+};
 function Sky({ d, tap }: P) {
   const t = useTheme();
   const { s } = useLayout();
   const { w } = useDay(d, tap);
-  const [step, setStep] = useState(0);
-  const moving = !!w && w.sky !== 'clear';
-  useEffect(() => {
-    if (!moving) {
-      return;
-    }
-    const id = setInterval(() => setStep(n => n + 1), 650);
-    return () => clearInterval(id);
-  }, [moving]);
-  const rows = skyRows(w?.sky ?? 'cloud', step);
-  let p = '';
-  rows.forEach((row, j) => [...row].forEach((ch, i) => (p += ch === '#' ? dot(i * 4.4 + 1.5, j * 4.4 + 1.5, 1.5) : '')));
+  const sky = w?.sky ?? 'cloud';
+  const fill = { fill: t.ink, opacity: w ? 1 : 0.3 };
+  const size = { width: 47 * s, height: 29.4 * s };
+  const falls = sky === 'rain' || sky === 'snow';
+  // the picture is drawn once. the cloud drifts one dot and the rain falls one row at a time, moved on the ui thread
+  const top = useMemo(() => rowsPath(falls ? skyRows(sky, 0).slice(0, 4) : skyRows(sky, 0)), [sky, falls]);
+  const drops = useMemo(() => (falls ? rowsPath([0, 1, 2, 3, 4, 5].map(j => skyRows(sky, 3 - (j % 3))[4])) : ''), [sky, falls]);
   return (
     <Key label="weather" legend={w ? `${w.temp}°` : '--°'}>
-      <Svg width={47 * s} height={29.4 * s} viewBox="0 0 47 29.4">
-        <Path d={p} fill={t.ink} opacity={w ? 1 : 0.3} />
-      </Svg>
+      <View style={size}>
+        <Stepper dx={sky === 'cloud' ? 4.4 * s : 0} steps={2} ms={3250} on={!!w && sky === 'cloud'} style={{ position: 'absolute' }}>
+          <Svg {...size} viewBox="0 0 47 29.4">
+            <Path d={top} {...fill} />
+          </Svg>
+        </Stepper>
+        {falls ? (
+          <View style={{ position: 'absolute', left: 0, top: 4 * 4.4 * s, width: size.width, height: 3 * 4.4 * s, overflow: 'hidden' }}>
+            <Stepper dy={4.4 * s} steps={3} ms={sky === 'rain' ? 650 : 1300} on={!!w} style={{ position: 'absolute', top: -3 * 4.4 * s }}>
+              <Svg width={size.width} height={6 * 4.4 * s} viewBox="0 0 47 26.4">
+                <Path d={drops} {...fill} />
+              </Svg>
+            </Stepper>
+          </View>
+        ) : null}
+      </View>
     </Key>
   );
 }

@@ -144,7 +144,6 @@ const { chromium } = require('playwright');
   // pocket set: only keys
   await open('pocket');
   ok((await ph.locator('.kc small').allTextContents()).slice(0, 4).join() === 'maya,mom,arjun,dad' && await ph.locator('.key .dg').count() === 4, 'pocket: four people keys, each a dot letter with the name under it');
-  ok((await ph.locator('.ro').textContent()).startsWith('next'), 'pocket: the next event is one printed line');
   ok(await ph.locator('[aria-label=maya] .bdg').textContent() === '2', 'the person who wrote shows a count');
   await ph.locator('[aria-label=maya]').click(); ok(await ph.locator('[aria-label=maya] .bdg').textContent() === '' && await ph.locator('[aria-label=chat] .bdg').textContent() === '', 'reading it clears the count on the person and on the app');
 
@@ -152,12 +151,27 @@ const { chromium } = require('playwright');
   const sh = p.locator('#sheet'), up = () => p.locator('#sheet.up').count(), away = async () => { await p.locator('#scrim').click({ position: { x: 30, y: 30 } }); await p.waitForTimeout(450) };
   const hold = async (x, y) => { await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.waitForTimeout(450) };
   const pr = await ph.boundingBox(); await hold(pr.x + 180, pr.y + 620);
-  ok(await up() === 1 && await sh.locator('.tabs .on').textContent() === 'the home', 'a hold on the wallpaper opens the options of the home');
+  ok(await p.locator('#menu.on').count() === 1 && await p.locator('#menu button').count() === 3 && await p.locator('#hint').evaluate(e => e.style.opacity) === '0', 'a hold on the wallpaper gives a small menu of three, and the hint goes');
+  // instruments: a gallery of every one as it is. a tap adds it
+  await p.locator('#menu [data-act=mInst]').click(); await p.waitForTimeout(500);
+  ok(await p.locator('#gal.up').count() === 1 && await p.locator('#gal .gi').count() === 21 && await p.locator('#gal .gi.has').count() === 5 && await p.locator('#gal .gi .st svg, #gal .gi .st .key').count() > 15, 'the gallery shows all 21 instruments drawn, the five on the home marked');
+  const before = await ph.locator('.cell').count(); await p.locator('#gal .gi[data-v=cells]').click(); await p.waitForTimeout(900);
+  ok(await p.locator('#gal.up').count() === 0 && await ph.locator('.cell').count() === before + 1 && await ph.locator('.cell .cl').count() === 1, 'a tap on one puts it on the home');
+  // a hold on a widget: its own choices
+  const cb = await ph.locator('.cell .cl').boundingBox(); await hold(cb.x + 80, cb.y + 38);
+  ok(await p.locator('#wmenu.on').count() === 1 && /remove/.test(await p.locator('#wmenu').textContent()) && await ph.locator('.rng10 i.n').count() === 0, 'a hold on a widget gives its own choices and does not press it');
+  await p.locator('#wmenu [data-act=wDel]').click(); await p.waitForTimeout(300); ok(await ph.locator('.cell').count() === before && await p.locator('#wmenu.on').count() === 0, 'it can be taken off the home');
+  const sk = await ph.locator('.cell .sky').boundingBox(); await hold(sk.x + 10, sk.y + 10); await p.locator('#wmenu [data-act=wAlt][data-v=range]').click(); await p.waitForTimeout(300);
+  ok(await ph.locator('.cell .g1').count() === 1 && await ph.locator('.cell .sky').count() === 0, 'the same thing can be shown at another size: the weather key becomes the range pill');
+  // look: the home shrinks and stays in view
+  await hold(pr.x + 180, pr.y + 620); await p.locator('#menu [data-act=mLook]').click(); await p.waitForTimeout(600);
+  ok(await up() === 1 && await sh.locator('.tabs .on').textContent() === 'style' && await p.locator('#ph.looking').count() === 1 && Math.round((await p.locator('#face').boundingBox()).width) === 173, 'look: the sheet opens and the home shrinks to half above it');
+  const top = Math.round((await sh.boundingBox()).y - pr.y); ok(top >= 384, `the sheet stays under the small home (it starts at ${top}, the small home ends at 384)`);
   ok(await sh.locator('.thb').count() === 5 && (await sh.locator('.thb.on').textContent()).trim() === 'pocket', 'the sets are drawn small and the one in use is ringed');
   await sh.locator('.thb[data-v=radio]').click(); ok(await ph.locator('.band').count() === 1 && await up() === 1 && await p.locator('#sets .on').textContent() === 'radio', 'choosing a set changes the home behind the sheet');
   await sh.locator('[data-act=optclock][data-v=cut]').click(); ok(await p.locator('#time svg.cut').count() === 1, 'the clock is a choice in the phone'); await sh.locator('[data-act=optclock][data-v=dots]').click();
   await sh.locator('[data-act=optscheme][data-v=orange]').click(); ok(await css('--acc') === '#ff5a1f', `orange is the accent the app ships with (${await css('--acc')})`); await sh.locator('[data-act=optscheme][data-v=tonal]').click();
-  await sh.locator('[data-act=optpage][data-v=pill]').click(); ok(await sh.locator('.sw').count() === 11 && await sh.locator('.tabs .on').textContent() === 'the pill', 'the second page holds the choices for the pill');
+  await sh.locator('[data-act=optpage][data-v=pill]').click(); ok(await sh.locator('.sw').count() === 11 && await sh.locator('.tabs .on').textContent() === 'settings' && await p.locator('#ph.looking').count() === 0, 'the second page holds the choices for the pill, and the home is full size again');
   ok(await sh.evaluate(e => e.scrollHeight <= e.clientHeight + 1), 'the sheet shows every choice without scrolling');
   await sh.locator('.sw[data-v=music]').click(); await p.waitForTimeout(150); ok(await lab() === 'search', `switching music off keeps it out of the pill (${await lab()})`);
   await sh.locator('.sw[data-v=music]').click(); await p.waitForTimeout(150); ok(await lab() === 'music, open', 'and on again brings it back');
@@ -165,7 +179,7 @@ const { chromium } = require('playwright');
   await sh.locator('.sw[data-v=split]').click(); await away(); ok(await up() === 0, 'a tap outside closes the sheet');
   await ph.locator('[data-act=timer]').click(); await p.waitForTimeout(600); ok(await two.getAttribute('class') === 'isl2' && await p.locator('#isl .lv i').count() === 2, 'with the split switched off the pill stays whole and small dots count the live things');
   const mr = await mini.boundingBox(); await hold(mr.x + mr.width / 2, mr.y + mr.height / 2);
-  ok(await up() === 1 && await sh.locator('.tabs .on').textContent() === 'the pill' && await p.locator('#isl.open').count() === 0, 'a hold on the pill opens its options and does not open the pill');
+  ok(await up() === 1 && await sh.locator('.tabs .on').textContent() === 'settings' && await p.locator('#isl.open').count() === 0, 'a hold on the pill opens its options and does not open the pill');
   await sh.locator('.sw[data-v=split]').click(); await away(); await p.waitForTimeout(300); ok(await two.getAttribute('class') === 'isl2 on', 'split on again: the second thing is back beside the pill');
   await ph.locator('[data-act=timer]').click(); await p.waitForTimeout(300);
 

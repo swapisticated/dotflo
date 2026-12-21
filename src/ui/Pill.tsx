@@ -1,13 +1,16 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { framePaths, type Frame } from '../lib/dots';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { dot, framePaths, type Frame } from '../lib/dots';
 import { songFrac, type Song } from '../lib/instr';
-import { PC, PW, calm, keys, kinds, label, minimal, rate, show, tickFrame, type Item, type PillIn, type PillKey } from '../lib/pill';
+import { PC, PW, calm, keys, kinds, label, lineOf, minimal, perCol, show, wait, type Item, type PillIn, type PillKey, type Tick } from '../lib/pill';
+import type { MsgStyle } from '../lib/store';
 import type { PillOpt } from '../lib/store';
 import { SANS } from '../lib/theme';
 import { clr } from '../lib/timer';
+import { log } from '../lib/perf';
+import { Bar } from './Bars';
 import { Ic, gesture, useLayout, useTheme } from './kit';
 
 // the live pill in the dock. small: a 26 by 7 dot display, 136 by 54. a tap opens it into a panel with keys,
@@ -46,13 +49,79 @@ function Dots({ f, cols, width, big, quiet }: { f: Frame; cols: number; width: n
   );
 }
 
+const NONE: Frame = { on: new Set(), mid: new Set(), hot: new Set() };
+/** music in the small pill: the unlit grille, and over it 26 bars that move by themselves. up to where the song is they are bright */
+const MusicDots = React.memo(function MusicDots({ frac, width }: { frac: number; width: number }) {
+  const t = useTheme();
+  const pitch = width / PC;
+  const at = Math.floor(frac * PC);
+  return (
+    <View style={{ width, height: pitch * 7 }}>
+      <View style={{ position: 'absolute' }}>
+        <Dots f={NONE} cols={PC} width={width} />
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {Array.from({ length: PC }, (_, c) => (
+          <Bar key={c} rows={7} max={6} pitch={pitch} r={(3.8 * pitch) / PITCH} color={c <= at ? t.ink : t.lab} on seed={c + 3} />
+        ))}
+      </View>
+    </View>
+  );
+});
+
+/** a message as a running line: the line is drawn once and moved one column at a time on the ui thread */
+const Running = React.memo(function Running({ tick, cols, width, mode }: { tick: Tick; cols: number; width: number; mode: MsgStyle }) {
+  const t = useTheme();
+  const pitch = width / cols;
+  const c = lineOf(tick);
+  const paths = React.useMemo(() => {
+    let hot = '';
+    let on = '';
+    c.forEach(([bits, h], x) => {
+      for (let j = 0; j < 7; j++) {
+        if ((bits >> j) & 1) {
+          const d = dot(x * pitch + pitch / 2, j * pitch + pitch / 2, (3.8 * pitch) / PITCH);
+          if (h) {
+            hot += d;
+          } else {
+            on += d;
+          }
+        }
+      }
+    });
+    return { hot, on };
+  }, [c, pitch]);
+  const v = useSharedValue(0);
+  useEffect(() => {
+    const total = c.length + cols;
+    const from = Math.min(total, Math.max(0, (Date.now() - tick.t0) / perCol(mode)));
+    v.value = from;
+    v.value = withTiming(total, { duration: (total - from) * perCol(mode), easing: Easing.linear });
+    return () => cancelAnimation(v);
+  }, [tick, c, cols, mode, v]);
+  const move = useAnimatedStyle(() => ({ transform: [{ translateX: (cols - Math.round(v.value)) * pitch }] }));
+  return (
+    <View style={{ width, height: pitch * 7, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute' }}>
+        <Dots quiet f={NONE} cols={cols} width={width} />
+      </View>
+      <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, move]}>
+        <Svg width={c.length * pitch} height={pitch * 7}>
+          {paths.hot ? <Path d={paths.hot} fill={t.acc} /> : null}
+          {paths.on ? <Path d={paths.on} fill={t.ink} /> : null}
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+});
+
 export function LivePill(p: Props) {
   const t = useTheme();
   const { s } = useLayout();
   const [pi, setPi] = useState(0);
   const [what, setWhat] = useState(''); // the thing the panel was opened for
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const eq = useRef(Array.from({ length: PC }, () => 1 + Math.floor(Math.random() * 6)));
+  const eq = useRef(Array.from({ length: PC }, (_, c) => 1 + ((c * 5) % 6)));
 
   const now = Date.now();
   const m = p.media;
@@ -72,21 +141,20 @@ export function LivePill(p: Props) {
   const next = p.opt.split && list.length > 1 && !p.open && !wide ? list[(pi + 1) % list.length] : undefined;
   const ring = p.opt.ring && p.fx > 0 && now - p.fx < 700 ? (now - p.fx) / 700 : -1;
 
-  // the display is drawn again only as often as the thing in front needs: a running message often, a torch never
-  const ms = !p.active ? 0 : ring >= 0 ? 60 : rate(opened ?? front, p.opt.msg) || rate(next, p.opt.msg);
-  const music = (opened ?? front)?.kind === 'music' || next?.kind === 'music';
+  // nothing is polled. after each draw the pill asks when what it shows next changes, and is drawn once more then.
+  // moving things (a running line, music bars) are on the ui thread and need no draw at all
+  const ms = !p.active ? 0 : ring >= 0 ? 60 : wait(opened ?? front, input, p.opt.msg, !!opened) || wait(next, input, p.opt.msg, false);
+  const why = ms ? (opened ?? front)?.kind ?? next?.kind ?? '' : '';
+  useEffect(() => {
+    log(why ? `pill draws again for ${why}` : 'pill is still');
+  }, [why]);
   useEffect(() => {
     if (!ms) {
       return;
     }
-    const h = setInterval(() => {
-      if (music) {
-        eq.current = eq.current.map(v => Math.max(1, Math.min(7, v + Math.floor(Math.random() * 5) - 2)));
-      }
-      redraw();
-    }, ms);
-    return () => clearInterval(h);
-  }, [ms, music]);
+    const h = setTimeout(redraw, ms);
+    return () => clearTimeout(h);
+  });
   useEffect(() => {
     if (p.fx) {
       redraw();
@@ -218,7 +286,7 @@ export function LivePill(p: Props) {
             accessibilityLabel={front ? `${front.kind}, open` : 'search'}
             style={{ position: 'absolute', left: 0, bottom: 0, width: (wide ? 324 : 136) * s, height: 54 * s, alignItems: 'center', justifyContent: 'center' }}>
             <View pointerEvents="none">
-              {wide && input.tick ? <Dots quiet f={tickFrame(input.tick, now, 'wide', PW)} cols={PW} width={272 * s} /> : <Dots quiet={txt} f={f} cols={PC} width={114 * s} />}
+              {wide && input.tick ? <Running tick={input.tick} cols={PW} width={272 * s} mode="wide" /> : txt && input.tick && p.opt.msg === 'scroll' ? <Running tick={input.tick} cols={PC} width={114 * s} mode="scroll" /> : front?.kind === 'music' && ring < 0 ? <MusicDots frac={input.song?.frac ?? 0} width={114 * s} /> : <Dots quiet={txt} f={f} cols={PC} width={114 * s} />}
             </View>
             {/* from three live things on (or with the split switched off) small dots count them */}
             {count ? (

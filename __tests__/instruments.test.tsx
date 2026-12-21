@@ -11,6 +11,7 @@ import { KIND, KINDS, SETNAMES, SETS, dims, type Wid } from '../src/lib/widgets'
 import { Hero } from '../src/ui/Clock';
 import { Instrument, Thumb, faderAt } from '../src/ui/Instruments';
 import { LayoutCtx, ThemeCtx } from '../src/ui/kit';
+import { Gallery, HomeMenu } from '../src/ui/Gallery';
 import { Options } from '../src/ui/Options';
 import { LivePill } from '../src/ui/Pill';
 
@@ -27,6 +28,7 @@ jest.mock('react-native-reanimated', () => {
     withRepeat: same,
     withSequence: same,
     withTiming: same,
+    withDelay: (_ms: number, v: unknown) => v,
     withSpring: same,
     cancelAnimation: () => {},
     Easing: { linear: same, ease: same, inOut: () => same, bezier: () => same },
@@ -311,10 +313,16 @@ describe('what is drawn', () => {
     const props = { kb: 0, onPage: jest.fn(), set: 'radio' as const, own: null, onSet: jest.fn(), clock: 'dots' as const, onClock: jest.fn(), scheme: 'wall' as const, onScheme: jest.fn(), wallColours: { wall: '#c7bfff', quiet: '#c9c4d6' }, acc: '#ff5a1f', onAcc: jest.fn(), picture: true, onPicture: jest.fn(), line: 'own' as const, onLine: jest.fn(), words: 'a line', onWords: jest.fn(), onEdit: jest.fn(), onMore: jest.fn(), pill: PILL_DEFAULTS, onPill: jest.fn() };
     const home = await draw(<Options {...props} page="home" />);
     const t = texts(home);
-    expect(t).toEqual(expect.arrayContaining([...SETNAMES, 'dots', 'cut', 'hands', 'flap', 'wallpaper', 'quiet', 'one colour', 'the date', 'your own words', 'edit the home']));
+    expect(t).toEqual(expect.arrayContaining(['style', 'settings', 'layout', ...SETNAMES, 'dots', 'cut', 'hands', 'flap', 'wallpaper', 'muted', 'one colour', 'show wallpaper']));
     expect(home.root.findAll(n => n.props.accessibilityLabel === 'set board' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
     const pill = texts(await draw(<Options {...props} page="pill" />));
-    expect(pill).toEqual(expect.arrayContaining(['messages', 'codes from messages', 'live updates from other apps', 'words', 'scroll', 'wide', 'split the pill', 'a ring of dots']));
+    expect(pill).toEqual(expect.arrayContaining(['messages', 'one-time codes', 'activity from other apps', 'words', 'scroll', 'wide', 'show the second beside it', 'play an animation', 'date', 'your text', 'rearrange', 'more settings']));
+    // the bar a hold brings up, and the gallery where every widget is drawn
+    const menu = await draw(<HomeMenu open onPick={jest.fn()} onClose={jest.fn()} />);
+    expect(texts(menu)).toEqual(['widgets', 'style', 'settings']);
+    const gal = await draw(<Gallery open wid={SETS.radio} d={data()} onPick={jest.fn()} onClose={jest.fn()} />);
+    expect(texts(gal).join(' ')).toContain('tap one to add it');
+    expect(gal.root.findAll(n => n.props.accessibilityLabel === 'add day' && n.props.disabled === true).length).toBeGreaterThan(0);
     const drawn = await draw(<Thumb wid={SETS.pocket} on t={theme} />);
     expect(drawn.toJSON()).not.toBeNull();
   });

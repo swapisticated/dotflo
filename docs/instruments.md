@@ -187,6 +187,28 @@ The instruments on the same 4-column grid, five ways. A set is a whole face; the
 
 `design/test/instruments.check.js` drives the current version in Chrome: every tap and every drag in all five sets, the live pill (every kind it can show, its three message modes, the split, the small display), the options sheet opened by a hold on the wallpaper and on the pill, the four clocks and the three ways to colour, 128 checks, all pass (2026-12-21). It also checks that nothing sticks out of the phone or sits under the dock, that no lamp, legend or glow is left anywhere on the page, and that the console has no errors. `design/test/instruments-material.check.js` does the same for the material version, 44 checks, all pass. How to run them is written at the top of each file. The first version passed its own 38 checks before it was frozen.
 
+## how the choices are reached (mock, 2026-12-21, not yet seen by the owner)
+
+The owner ran the app and found that the options (a hold, then one sheet holding everything, then a list of widget names) hid what had been built and were bad to use. Other launchers were looked at:
+
+- Pixel, OnePlus and the first Nothing Launcher: a hold on empty space gives a small menu of about three entries (widgets, wallpaper and style, home settings), each with its own screen.
+- Everywhere, a widget is chosen from a list where it is shown as it will look, then placed. Its size is changed afterwards on the widget itself.
+- iOS: a hold starts editing, a plus opens a gallery of widgets drawn as they are.
+- Nothing OS 5: a hold on a widget opens that widget's own settings.
+- A hold is a hidden gesture. Without something visible that points to it, people do not find it.
+
+What the mock does now (`design/instruments.html`; the state before is `design/instruments-v4.html`):
+
+- **A hold on the wallpaper gives a menu of three:** instruments, look, the pill. A line above the dock says "hold anywhere to change the home" until the first hold.
+- **Instruments is a gallery.** Every instrument is drawn at its real size and working. A tap puts it on the home. One that is already there is dimmed.
+- **Look keeps the home in view.** The home shrinks to half and stays above the sheet while the set, the clock and the colours are chosen, so each choice is seen at once.
+- **A hold on a widget gives that widget's choices:** the same thing at another size (the weather key, the range pill, the meter), or off the home.
+- The home is one grid of four columns. A set is a list of instruments that the grid lays out.
+
+Not in the mock: moving a widget by dragging. In the app this exists in edit mode.
+
+Checked by `design/test/instruments.check.js`, 134 checks.
+
 ## in the app (2026-12-21, not yet run on a phone)
 
 The owner asked for all of it to be built. What was written, and where:

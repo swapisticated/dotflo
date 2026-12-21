@@ -18,6 +18,8 @@ import { Home, type Slot } from './src/ui/Home';
 import { TASK_ROW, TASK_TOP, faderAt, type Drag } from './src/ui/Instruments';
 import { LayoutCtx, ThemeCtx, gesture, useMakeLayout } from './src/ui/kit';
 import { Options, type Page } from './src/ui/Options';
+import { Gallery, HomeMenu } from './src/ui/Gallery';
+import { KIND, sz } from './src/lib/widgets';
 import { LivePill } from './src/ui/Pill';
 import type { Mark } from './src/ui/Clock';
 import { Onboarding } from './src/ui/Onboarding';
@@ -26,7 +28,7 @@ import { type Choices } from './src/lib/setup';
 import { IconPack, MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
 import { Picker, WidgetSheet } from './src/ui/Edit';
 
-type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks' | 'widget' | 'picker' | 'options';
+type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks' | 'widget' | 'picker' | 'options' | 'gallery';
 // the picker adds at a free cell {c, r}, replaces widget {i}, or adds at the first free place {}
 type PickFor = { c?: number; r?: number; i?: number };
 type Drawn = { open: boolean; typing: boolean; pick: Slot | null; rename: AppInfo | null };
@@ -82,6 +84,7 @@ function Launcher() {
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState<Page>('home'); // the page of the options sheet
   const [pillOpen, setPillOpen] = useState(false);
+  const [menu, setMenu] = useState(false); // the bar of three that a hold on the wallpaper brings up
   const [tickMsg, setTickMsg] = useState<Tick | null>(null); // a message that just came, for the pill
   const [otp, setOtp] = useState<{ code: string; from: string; until: number } | null>(null);
   const [low, setLow] = useState(0); // when the battery ran low
@@ -233,6 +236,7 @@ function Launcher() {
     setMv(null);
     setSelW(null);
     setPillOpen(false);
+    setMenu(false);
     Keyboard.dismiss();
   }, []);
 
@@ -378,23 +382,46 @@ function Launcher() {
     setSheet('options');
   };
 
+  const wTitle = useRef('');
   // a hold gives the widget's own actions
   const holdWidget = (i: number) => {
     const x = st.wid[i];
+    wTitle.current = widName(x);
     if (x.k === 'timer') {
       setWpop([
         ...[5, 10, 25].map(m => ({ label: `${m} min`, onPress: () => (setWpop(null), startTimer(m)) })),
         { label: 'open clock', outline: true, onPress: () => (setWpop(null), Sys.openClock(true)) },
+        ...own_(i),
       ]);
     } else if (x.k === 'music' && access) {
-      setWpop([{ label: playing ? 'pause' : 'play', onPress: () => (setWpop(null), Notifs.togglePlay()) }, editItem(i)]);
+      setWpop([{ label: playing ? 'pause' : 'play', onPress: () => (setWpop(null), Notifs.togglePlay()) }, ...own_(i)]);
     } else if (x.k === 'person') {
-      setWpop([{ label: 'choose again', onPress: () => (setWpop(null), fillPeople()) }, editItem(i)]);
+      setWpop([{ label: 'choose again', onPress: () => (setWpop(null), fillPeople()) }, ...own_(i)]);
     } else {
-      setWpop([editItem(i)]);
+      setWpop(own_(i));
     }
   };
-  const editItem = (i: number): PopItem => ({ label: 'edit home', outline: true, onPress: () => (setWpop(null), enterEdit(i)) });
+  // a hold on a widget: its other sizes, move, remove. the same as other launchers
+  const own_ = (i: number): PopItem[] => {
+    const x = st.wid[i];
+    const go = (label: string, f: () => void): PopItem => ({ label, onPress: () => (setWpop(null), f()) });
+    // what this widget leads to comes first, then its sizes, then moving and removing it
+    const first: PopItem[] =
+      x.k === 'tasks' ? [go('edit tasks', () => setSheet('tasks'))]
+      : x.k === 'day' || x.k === 'board' || x.k === 'month' ? [go('open calendar', () => Sys.openCalendar())]
+      : x.k === 'alarm' ? [go('open alarms', () => Sys.openClock(false))]
+      : x.k === 'battery' ? [go('battery settings', () => Sys.openBattery?.())]
+      : x.k === 'message' && unread ? [go('read and reply', () => setSheet('message'))]
+      : x.k === 'words' ? [go('edit text', () => openOptions('pill'))]
+      : x.k === 'sets' ? [go('choose a layout', () => openOptions('home'))]
+      : [];
+    return [
+      ...first,
+      ...KIND[x.k].filter(size => size !== sz(x)).map(size => ({ label: `change size to ${size.replace('x', ' × ')}`, onPress: () => (setWpop(null), void save(resize(st.wid, i, size), 'for that size')) })),
+      { label: 'move', outline: true, onPress: () => (setWpop(null), enterEdit(), setMv(i)) },
+      { label: 'remove', outline: true, onPress: () => (setWpop(null), store.set({ wid: removeWidget(st.wid, i), own: removeWidget(st.wid, i) })) },
+    ];
+  };
 
   // ----- editing the home -----
   const enterEdit = (i?: number) => {
@@ -501,7 +528,7 @@ function Launcher() {
   // swipe up anywhere on home opens the app list
   const swipe = useRef({ open: (_t: boolean) => {}, can: true });
   swipe.current.open = t => openDrawer(t);
-  swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit && !pillOpen;
+  swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit && !pillOpen && !menu;
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => swipe.current.can && !gesture.busy && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
@@ -539,8 +566,10 @@ function Launcher() {
     return [
       ...pop.shortcuts.map(x => ({ label: x.label, onPress: () => (Sys.startShortcut(a.packageName, x.id), setPop(null)) })),
       { label: 'change app', outline: true, onPress: () => (setPop(null), openDrawer(false, pop.slot)) },
-      { label: 'remove', outline: true, onPress: () => (setSlot(pop.slot, null), setPop(null)) },
+      { label: 'rename', outline: true, onPress: () => (setPop(null), setDrawer({ open: true, typing: true, pick: null, rename: a })) },
       { label: 'app info', outline: true, onPress: () => (Sys.openAppInfo(a.packageName), setPop(null)) },
+      ...(a.system ? [] : [{ label: 'uninstall', outline: true, onPress: () => (Sys.uninstall(a.packageName), setPop(null)) }]),
+      { label: 'remove', outline: true, onPress: () => (setSlot(pop.slot, null), setPop(null)) },
     ];
   };
 
@@ -566,7 +595,7 @@ function Launcher() {
             dock={dockApps}
             unread={unread}
             heldSlot={pop ? slotName(pop.slot) : null}
-            dimmed={!!pop || !!wpop}
+            dimmed={false}
             onWidget={onWidget}
             onHoldWidget={onHoldWidget}
             onSwipeWidget={onSwipeWidget}
@@ -574,7 +603,9 @@ function Launcher() {
             onApp={launch}
             onHoldApp={(a, slot) => holdApp(a, slot)}
             onAdd={slot => openDrawer(false, slot)}
-            onEmptyHold={() => openOptions('home')}
+            onEmptyHold={() => (setMenu(true), st.tip && store.set({ tip: false }))}
+            small={sheet === 'options' && page === 'home'}
+            tip={st.tip}
             whatsAppPkg={a => !!msg && a.packageName === msg.pkg}
             pill={
               <LivePill
@@ -625,7 +656,7 @@ function Launcher() {
             names={st.names}
             use={st.use}
             people={st.people}
-            kb={kb}
+            kb={drawer.open ? kb : 0}
             unreadPkg={unreadPkg}
             onClose={closeAll}
             onOpenApp={launch}
@@ -657,11 +688,11 @@ function Launcher() {
           />
           </Profiler>
           {wpop ? (
-            <Pop side="center" bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s) + 68 * layout.s} onClose={() => setWpop(null)} items={wpop} />
+            <Pop title={wTitle.current} bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s) + 68 * layout.s} onClose={() => setWpop(null)} items={wpop} />
           ) : null}
           {pop ? (
             <Pop
-              side={pop.slot.kind === 'd' ? (pop.slot.i === 0 ? 'left' : 'right') : 'center'}
+              title={nameOf(pop.app, st.names).toLowerCase()}
               bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s) + 68 * layout.s}
               onClose={() => setPop(null)}
               items={popItems()}
@@ -697,6 +728,8 @@ function Launcher() {
               }}
             />
           </Sheet>
+          <HomeMenu open={menu} onClose={() => setMenu(false)} onPick={k => (setMenu(false), k === 'widgets' ? (setPickFor({}), setSheet('gallery')) : openOptions(k === 'style' ? 'home' : 'pill'))} />
+          <Gallery open={sheet === 'gallery'} wid={st.wid} d={d} onClose={() => setSheet(null)} onPick={pickWidget} />
           <Sheet open={sheet === 'options'} onClose={() => setSheet(null)} kb={kb}>
             <Options
               page={page}
