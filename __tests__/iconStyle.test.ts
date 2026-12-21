@@ -1,4 +1,4 @@
-import { ICON_DEFAULTS, brandColor, contrast, hsl, lookFor, radiusFor, sanitizeStyle } from '../src/lib/iconStyle';
+import { ICON_DEFAULTS, brandColor, contrast, hsl, lookFor, mix, radiusFor, sanitizeStyle } from '../src/lib/iconStyle';
 import { makeTheme } from '../src/lib/theme';
 
 const t = makeTheme(true, '#ff5a1f');
@@ -42,4 +42,10 @@ test('a style saved by the first round-icon pack starts fresh', () => {
 test('the pack is mono by default: dotflo is two tones and one accent; brand colours are a choice', () => {
   expect(ICON_DEFAULTS.tone).toBe('ink');
   expect(ICON_DEFAULTS.glow).toBe(0);
+});
+
+test('mix moves a colour towards another: pastel towards white, deep towards black', () => {
+  expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
+  expect(mix('#40a040', '#ffffff', 0)).toBe('#40a040');
+  expect(mix('#40a040', '#000000', 1)).toBe('#000000');
 });

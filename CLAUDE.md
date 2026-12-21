@@ -32,7 +32,7 @@ It is a normal launcher in how you use it: apps, a dock, search, an app list, lo
 |---|---|
 | Design | Settled in direction, not final. Lives in `design/braun.html` |
 | Prototype | A single HTML file, runs in a browser, all data is fake |
-| Android app | React Native 0.88 with Expo SDK 58 (bare workflow) and Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. It does not yet have the newer design in `design/braun.html` (widget grid, edit mode, live pill) |
+| Android app | React Native 0.88 with Expo SDK 58 (bare workflow) and Kotlin native modules (apps and icons, notifications, home role, shortcuts). Ported by Deepesh from `design/braun-app.html` (pull request #1, merged 2026-12-20), with the first-run flow from `design/setup.html`. Since 2026-12-21 its home is the instruments home of `design/instruments.html` (clock, instruments on the grid, sets, live pill, options sheet): written from the mock, type-checked and tested, not yet run on a phone. See `docs/instruments.md`, "in the app" |
 | Play Store | Not published |
 | Users | None |
 

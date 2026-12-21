@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
 import { AppButton, Head, Ic, useLayout, useTheme } from './kit';
-import { MONO } from '../lib/theme';
+import { SANS } from '../lib/theme';
 import { allApps, mostUsed, nameOf, search, type AppInfo, type Hit } from '../lib/search';
 import { Sys, askContacts } from '../lib/native';
 import { okName, useStore } from '../lib/store';
@@ -251,7 +251,7 @@ function DrawerView(p: DrawerProps) {
           if (item.t === 'sec') {
             return (
               <View style={{ height: ROW, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
-                <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab, letterSpacing: 1.4 }}>{item.text}</Text>
+                <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.4 }}>{item.text}</Text>
               </View>
             );
           }
@@ -259,7 +259,7 @@ function DrawerView(p: DrawerProps) {
             return (
               <View style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}>
                 <Pressable onPress={item.onPress} accessibilityRole="button" style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
-                  <Text style={{ color: t.ink, fontSize: 13 }}>{item.text}</Text>
+                  <Text style={{ fontFamily: SANS, color: t.ink, fontSize: 13 }}>{item.text}</Text>
                 </Pressable>
               </View>
             );
@@ -269,7 +269,7 @@ function DrawerView(p: DrawerProps) {
               {item.cells.map(c => {
                 const icon = (
                   <AppButton app={c.app} size={view === 'list' ? 44 : view === 'icons' ? 56 : 60} label={c.label} invert={c.top} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420}>
-                    {c.glyph ? <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: 24 * s, color: t.ink }}>{c.glyph}</Text> : undefined}
+                    {c.glyph ? <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 24 * s, color: t.ink }}>{c.glyph}</Text> : undefined}
                   </AppButton>
                 );
                 const row = view === 'list' || view === 'text';
@@ -291,9 +291,9 @@ function DrawerView(p: DrawerProps) {
                       <Text numberOfLines={1} style={
                           row
                             ? view === 'text'
-                              ? { flex: 1, fontSize: 28, lineHeight: 34, color: t.ink, fontWeight: '300', letterSpacing: -0.6, includeFontPadding: false }
-                              : { flex: 1, fontSize: 18, color: t.ink, fontWeight: '400', letterSpacing: 0.15, includeFontPadding: false }
-                            : { fontSize: 12, color: t.lab, letterSpacing: 0.2, maxWidth: cw - 4, includeFontPadding: false }
+                              ? { fontFamily: SANS, flex: 1, fontSize: 28, lineHeight: 34, color: t.ink, fontWeight: '300', letterSpacing: -0.6, includeFontPadding: false }
+                              : { fontFamily: SANS, flex: 1, fontSize: 18, color: t.ink, fontWeight: '400', letterSpacing: 0.15, includeFontPadding: false }
+                            : { fontFamily: SANS, fontSize: 12, color: t.lab, letterSpacing: 0.2, maxWidth: cw - 4, includeFontPadding: false }
                         }>
                         {c.label}
                       </Text>
@@ -330,7 +330,7 @@ function DrawerView(p: DrawerProps) {
           accessibilityRole="button"
           accessibilityLabel="change how apps look"
           style={{ position: 'absolute', right: 18 * s, top: Math.max(dy + 62 * s, top + 24 * s), height: 36 * s, paddingHorizontal: 14 * s, borderRadius: 18 * s, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab, letterSpacing: 1.2 }}>look</Text>
+          <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.2 }}>look</Text>
         </Pressable>
       )}
       <FlatList
@@ -342,12 +342,12 @@ function DrawerView(p: DrawerProps) {
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        // about one screen of rows at a time: seven screens of rows meant ~200 dot icons drawn at once.
-        // 12 rows fill a screen in the list view, whose rows are shorter
+        // rows ahead of the scroll, so fast scrolling does not show empty space. with dot icons this was 3:
+        // a row was hundreds of svg dots. one-colour icons are images, so a row is cheap
         initialNumToRender={12}
-        maxToRenderPerBatch={4}
-        updateCellsBatchingPeriod={50}
-        windowSize={3}
+        maxToRenderPerBatch={8}
+        updateCellsBatchingPeriod={30}
+        windowSize={9}
         removeClippedSubviews
         contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
         renderItem={renderItem}
@@ -360,7 +360,7 @@ function DrawerView(p: DrawerProps) {
                 }
               }}
               style={{ alignSelf: 'center', marginTop: 8 }}>
-              <Text style={{ fontFamily: MONO, fontSize: 11, color: t.lab }}>allow contacts to find people</Text>
+              <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab }}>allow contacts to find people</Text>
             </Pressable>
           ) : undefined
         }
@@ -371,7 +371,7 @@ function DrawerView(p: DrawerProps) {
           accessibilityLabel="jump to letter"
           style={{ position: 'absolute', right: 2, top: dy + 150 * s, bottom: 104 * s, width: 22 * s, justifyContent: 'space-between', alignItems: 'center' }}>
           {letters.map(l => (
-            <Text key={l.l} pointerEvents="none" style={{ fontFamily: MONO, fontSize: 10, color: t.lab }}>
+            <Text key={l.l} pointerEvents="none" style={{ fontFamily: SANS, fontSize: 10, color: t.lab }}>
               {l.l}
             </Text>
           ))}
@@ -379,7 +379,7 @@ function DrawerView(p: DrawerProps) {
       ) : null}
       {jump ? (
         <View pointerEvents="none" style={{ position: 'absolute', right: 40 * s, top: '40%', width: 64 * s, height: 64 * s, borderRadius: 32 * s, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: t.bg, fontWeight: '700', fontSize: 28 * s }}>{jump}</Text>
+          <Text style={{ fontFamily: SANS, color: t.bg, fontWeight: '700', fontSize: 28 * s }}>{jump}</Text>
         </View>
       ) : null}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 18 * s, right: 18 * s, bottom: barBottom, flexDirection: 'row', gap: 10 * s }}>
@@ -414,7 +414,7 @@ function DrawerView(p: DrawerProps) {
             spellCheck={false}
             returnKeyType={p.rename ? 'done' : 'go'}
             selectionColor={t.acc}
-            style={{ flex: 1, minWidth: 0, fontSize: 17, color: t.ink, padding: 0 }}
+            style={{ fontFamily: SANS, flex: 1, minWidth: 0, fontSize: 17, color: t.ink, padding: 0 }}
           />
         </View>
         <AppButton size={54} label="close" flat onPress={p.onClose}>

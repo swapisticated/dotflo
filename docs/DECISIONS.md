@@ -17,6 +17,18 @@ Read `CLAUDE.md` first. Dates are 2026 unless noted. The project itself started 
 | No row of switches or pills on the home screen | 12-13 |
 | The edge-panel idea (after Nudge-Edge) will be part of the launcher, written from scratch because that project is GPL-3.0 | 12-13 |
 | Features are tried in the HTML prototype before any app code | 12-13 |
+| The colour comes from the wallpaper: tonal surfaces and one accent taken from it. The fixed orange is no longer the default. Only the colour is taken from the earlier "wallpaper and Material colours" draft, not its Material look. Not built in the app yet | 12-20 |
+| Type: Inter Tight for all text, Instrument Serif italic for one line (the second headline line). Both ship in the app | 12-20 |
+| Every variant in the mocks becomes a choice for the user, not something the owner picks one of: "all these choices will later be made for users", "whichever layout they like" (translated). This covers the set, the clock, the colours, how a message shows in the pill and what the pill may show. Which choices are worth building is still open (see "open") | 12-21 |
+| What is wrong with the grid home in the app, confirmed by the owner: it has no typeface of its own, three things fight to be the hero (headline, dot clock, music disc), and empty placeholders show on screen ("+" slots, "location is off", "nothing new") | 12-20 |
+
+## liked, not locked
+
+- (12-20) Of four layout mocks in `design/rack.html`, two: **device face** (every widget a different control, as on the front of a radio) and **mixed grid** (one wide piece, two squares, a strip, round keys). `design/instruments.html` joins the two; see `docs/instruments.md`.
+- (12-20) The first instruments mock (`design/instruments-v1.html`): "good direction". He asked for it without glow or shine, without the labels above the widgets and without glowing dots, on his own wallpapers.
+- (12-20) A message shown in the dock pill: "this idea of rendering messages is good", with a wish for it to be more readable. Three ways are in the mock. On 12-21 he asked for all three to be shown and kept as a choice for the user.
+- (12-21) The pill with its split, in `design/instruments-v3.html`: "yeah its good only", followed by: lots more things still have to be made.
+- (12-20) The dot instruments themselves: "I like these types of widgets too", about the needle meter for weather, the dotted ring for music and the battery dots. `design/instruments.html` is now the first drawing with only the glow, the labels above the widgets and the lamps taken out. He has since seen it (the remarks about the pill are about this file). He has not said which instruments or which set he likes.
 
 ## leaning, not locked
 
@@ -33,7 +45,13 @@ Read `CLAUDE.md` first. Dates are 2026 unless noted. The project itself started 
 - (same) Editing: tap a widget for sizes, move, change, remove; tap a free cell to add; drag to move or swap. No automatic reflow.
 - (same) Inside a widget only sideways swipes count; up and down stay with the home.
 - (same) The time widget no longer turns into the timer; the timer has its own widget and the headline.
-- (same, after "make the pill actually dynamic") The pill keeps its size and shape; only its dots change. It shows codes, a message ticker, timer, charging or music, and opens into a panel with keys. Cost: while something is live, search takes two taps (pill, then search) or a swipe up.
+- (2026-12-20, an agent's reading of the three problems he confirmed) The home has one hero, the dot clock. No empty placeholders outside edit mode; a widget with nothing new shows the last real thing in grey.
+- (same, after "make the pill actually dynamic") The pill keeps its size and shape; only its dots change. **Relaxed by the owner on 12-20:** "we can also split the pill if required". In `design/instruments.html` it splits into the pill and a small round display when two things are live, and can grow wide for a message (one of three ways on a switch). It shows codes, a message ticker, timer, charging or music, and opens into a panel with keys. Cost: while something is live, search takes two taps (pill, then search) or a swipe up.
+
+- (2026-12-21, not yet seen by the owner, in `design/instruments.html`) Two more sets (board, pocket). Four more instruments: a board of the next three things, the month as dots, three tasks as latching keys, people as keys. Two more clocks (hands, flap). Orange as a third way to colour. Three more kinds in the pill (a recording, a match score, low battery said once). The small round display shows a value where one fits.
+- (same) The choices sit in one sheet inside the phone with two pages. A hold on the wallpaper opens the home's page, a hold on the pill the pill's. This clashes with the older default above, where a hold on empty space starts edit mode.
+
+- (2026-12-21, in the app, not yet run on a phone) The instruments home replaces the grid of dot widgets and the two-line live headline. Sets are starting layouts on the same 4 by 4 grid; a changed layout is kept as "yours". Apps are one row of four keys under the instruments, two rows when a row is spare. A hold on the wallpaper opens the options, which hold "edit the home". Weather from open-meteo.com with the place rounded to about 11 km. A new calendar permission, asked on first tap. The four people are the contacts used most. See `docs/instruments.md`, "in the app".
 
 ## open
 
@@ -44,8 +62,12 @@ Read `CLAUDE.md` first. Dates are 2026 unless noted. The project itself started 
 - Whether apps should also live on the widget grid (as on Nothing and Pixel) or stay in their own rows below it.
 - Several notifications from several apps.
 - Design of the edge panel.
-- The first-run flow.
+- The first-run flow. The earlier answer (the real home with empty "+" slots) now conflicts with "no empty placeholders".
 - When the prototype is "enough" to start the app.
+- Which choices from `design/instruments.html` are worth building and keeping (sets, clocks, colours, the pill's switches), and what the defaults are. `docs/DESIGN.md` keeps Nothing's lesson: "few options that are each finished".
+- Whether sets chosen by the user are the answer to home pages, and whether a user can change single instruments inside a set.
+- What a hold on empty space does: start edit mode (the app today) or open the options (the instruments mock).
+- Whether the two-line headline stays. In the new mocks the dot clock is the hero and one serif line sits under it.
 
 ## parked for after version 1
 
@@ -71,6 +93,9 @@ The order matters: it shows how the direction was found. The owner's words are q
 | timeline | the home as one vertical line of the day, with black tabs on the screen edge | "delete. eww". He had liked one detail of a reference (the edge notch); the whole home was rebuilt around it |
 | growing pill dock | one pill; the segment that is live grows and shows a name | "that dock I did not like, the earlier one was very sleek with the dots" |
 | quick switches | a row of five round toggles above the dock | removed from the home at his request |
+| grid home in the app | a headline, a 4 by 4 grid of dot widgets in one grey, eight apps with empty slots, the dock | "no different from a simple home screen in monochrome with Nothing-vibed widgets" (translated). A new font alone does not fix it: "I am not liking the layout, the structure, the vibe" (translated). Minimaa "has its own vibe: the layout, the widgets, the placement" |
+| stacked rows | full-width units one under another, like hi-fi components | "good ideation, but I don't want stacked rows for widgets" |
+| all-material instruments | every instrument redrawn with plain Material parts: a cut-out clock, tonal keys, arcs and tracks, Material icons, a search-pill dock (`design/instruments-material.html`) | "now it has become completely Material UI, like a Pixel" (translated). An agent had read his "no glowing dots or any dots" as "no dots anywhere" |
 
 ## what the rejections teach
 

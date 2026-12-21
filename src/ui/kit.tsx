@@ -2,11 +2,11 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MONO, type Theme } from '../lib/theme';
+import { SANS, SERIF, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import type { IconPaths } from '../lib/dotIcons';
-import { lookFor } from '../lib/iconStyle';
+import { lookFor, mix, type IconStyle } from '../lib/iconStyle';
 import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
@@ -35,30 +35,34 @@ export function useMakeLayout(measured: { width: number; height: number } | null
 export const Ink = ({ children, style, ...p }: React.ComponentProps<typeof Text>) => {
   const t = useTheme();
   return (
-    <Text {...p} style={[{ color: t.ink }, style]}>
+    <Text {...p} style={[{ fontFamily: SANS, color: t.ink }, style]}>
       {children}
     </Text>
   );
 };
 
-/** the two-line headline: first line ink, second line grey */
+/** the two-line headline: first line bold sans in ink, second line serif italic in grey */
 export function Head({ a, b, size = 34, style }: { a: string; b: string; size?: number; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const { s } = useLayout();
   const f = size * Math.min(1, s * 1.02);
-  const base: TextStyle = {
+  const first: TextStyle = {
+    fontFamily: SANS,
     fontSize: f,
     lineHeight: f * 1.02,
     fontWeight: '700',
     letterSpacing: -1.2 * (f / 34),
     includeFontPadding: false,
+    color: t.ink,
   };
+  // the serif is drawn smaller than it looks, so it gets 12% more size to sit level with the sans
+  const second: TextStyle = { fontFamily: SERIF, fontStyle: 'italic', fontWeight: '400', fontSize: f * 1.12, lineHeight: f * 1.1, includeFontPadding: false, color: t.mut };
   return (
     <View style={style} accessible accessibilityRole="header" accessibilityLabel={`${a}, ${b}`}>
-      <Text numberOfLines={1} style={[base, { color: t.ink }]}>
+      <Text numberOfLines={1} style={first}>
         {a}
       </Text>
-      <Text numberOfLines={1} style={[base, { color: t.mut }]}>
+      <Text numberOfLines={1} style={second}>
         {b}
       </Text>
     </View>
@@ -68,7 +72,7 @@ export function Head({ a, b, size = 34, style }: { a: string; b: string; size?: 
 export const Mono = ({ children, style, ...p }: React.ComponentProps<typeof Text>) => {
   const t = useTheme();
   return (
-    <Text {...p} style={[{ fontFamily: MONO, fontSize: 11, color: t.lab }, style]}>
+    <Text {...p} style={[{ fontFamily: SANS, fontSize: 11, color: t.lab }, style]}>
       {children}
     </Text>
   );
@@ -88,12 +92,24 @@ const P = {
   pause: 'M8 5v14M16 5v14',
   musicOff: 'M9 18V6l10-2v9M3 3l18 18M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
+  alarm: 'M12 8v4l2.5 2M5 3L2.5 5.5M19 3l2.5 2.5M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14',
+  bolt: 'M13 3L6 13h5l-1 8 7-10h-5z',
+  prev: 'M6 5v14M19 5l-10 7 10 7z',
+  next: 'M18 5v14M5 5l10 7-10 7z',
+  reply: 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1',
+  read: 'M2 13l4 4 8-9M10 16l1 1 9-10',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  palette: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 2-2s-.6-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.5h.01',
 };
+export type IconName = keyof typeof P;
 
-export function Ic({ name, size = 24, color }: { name: keyof typeof P; size?: number; color?: string }) {
+/** set while a widget is being dragged (a fader, a dial): the home then does not take the drag for its swipe up */
+export const gesture = { busy: false };
+
+export function Ic({ name, size = 24, color, w = 2 }: { name: keyof typeof P; size?: number; color?: string; w?: number }) {
   const t = useTheme();
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? t.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? t.ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
       <Path d={P[name]} />
     </Svg>
   );
@@ -114,21 +130,31 @@ type BtnProps = {
   plus?: boolean;
   flat?: boolean;
   held?: boolean;
+  round?: boolean; // a round key, whatever shape the icon style gives buttons elsewhere
   children?: React.ReactNode;
+  preview?: { ip: IconStyle; pack: 'dots' | 'plain' }; // the look sheet's draft, not yet saved
 };
 
-export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, children }: BtnProps) {
+export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, round, children, preview }: BtnProps) {
   const t = useTheme();
   const { s } = useLayout();
   const d = size * s;
   const inv = invert || held;
-  const ip = useStore(st => st.ip);
-  const pack = useStore(st => st.icons);
+  const savedIp = useStore(st => st.ip);
+  const savedPack = useStore(st => st.icons);
+  const ip = preview?.ip ?? savedIp;
+  const pack = preview?.pack ?? savedPack;
   const look = lookFor(ip, t, app?.packageName ?? '', app?.name ?? '', d);
-  // with the dot pack the icon is its own tile; with plain icons it sits on a surface in the chosen shape
-  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : t.sf;
+  // with the dot pack the icon is its own tile. with one-colour icons the look's colour and tile apply to the
+  // button: solid = the usual surface with the glyph in the colour, dim = a light wash of the colour behind it
+  // (the material you look of themed icons), none = the glyph alone
+  // tinted: like themed icons on material you, a pastel glyph on a dark wash (dark theme), a deep glyph on a light one
+  const plainBg = ip.fill === 'solid' ? t.sf : look.tile;
+  const plainGlyph =
+    ip.fill === 'solid' ? look.tile : ip.fill === 'dim' ? mix(look.glyph, t.dark ? '#ffffff' : '#000000', t.dark ? 0.55 : 0.45) : look.glyph;
+  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
   const fg = plus ? t.mut : t.ink;
-  const radius = plus || dotted ? d / 2 : look.radius;
+  const radius = plus || dotted || round ? d / 2 : look.radius;
   return (
     <Pressable
       accessibilityRole="button"
@@ -149,7 +175,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : t.ink }} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : plainGlyph }} pack={pack} />}
       {badge ? (
         <View
           style={{
@@ -170,8 +196,9 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 }
 
 /** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
-export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number; look: Look }) {
-  const style = useStore(st => st.icons);
+export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: number; look: Look; pack?: 'dots' | 'plain' }) {
+  const saved = useStore(st => st.icons);
+  const style = pack ?? saved;
   const uri = useIcon(app, style === 'plain');
   const color = look.glyph;
   if (!app) {
@@ -180,11 +207,19 @@ export function Glyph({ app, size, look }: { app?: AppInfo | null; size: number;
   if (style === 'dots') {
     return <DotIcon app={app} size={size} look={look} />;
   }
+  if (uri === undefined) {
+    // not known yet: an empty button for a moment, not a letter that turns into an icon
+    return null;
+  }
+  if (uri && (uri.endsWith('_g.png') || uri.endsWith('_c.png'))) {
+    // its own logo in grey (no themed icon), or a coloured icon from an icon pack: shown as it is, not tinted
+    return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.66, height: size * 0.66 }} fadeDuration={0} />;
+  }
   if (uri) {
-    return <Image source={{ uri }} style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
+    return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.62, height: size * 0.62, tintColor: color }} fadeDuration={0} />;
   }
   return (
-    <Text style={{ fontFamily: MONO, fontWeight: '700', fontSize: size * 0.4, color, includeFontPadding: false }}>
+    <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: size * 0.4, color, includeFontPadding: false }}>
       {app.name.trim().charAt(0).toLowerCase() || '?'}
     </Text>
   );
@@ -247,7 +282,7 @@ export function Pill({ label, onPress, ghost, disabled }: { label: string; onPre
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={{ color: ghost ? t.lab : t.ink, fontWeight: '600', fontSize: 17 * s, letterSpacing: 0.2, includeFontPadding: false, textAlignVertical: 'center' }}>
+        style={{ fontFamily: SANS, color: ghost ? t.lab : t.ink, fontWeight: '600', fontSize: 17 * s, letterSpacing: 0.2, includeFontPadding: false, textAlignVertical: 'center' }}>
         {label}
       </Text>
       {ghost ? null : <Ic name="arrow" size={20 * s} />}

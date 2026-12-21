@@ -2,11 +2,16 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { AppInfo } from './search';
 import { count, log, timed } from './perf';
+import { useStore } from './store';
+import { okWall, type WallColors } from './theme';
+import type { Ev, Wx } from './instr';
+import { fetchWeather } from './weather';
 
 type Apps = {
   getApps(): Promise<AppInfo[]>;
   getAppsOf(pkg: string): Promise<AppInfo[]>;
-  getIcon(pkg: string, updated: number): Promise<string | null>;
+  getIcon(pkg: string, updated: number, cls: string, pack: string): Promise<string | null>;
+  getIconPacks(): Promise<{ pkg: string; name: string }[]>;
   launchApp(pkg: string, cls: string): Promise<boolean>;
   openAppInfo(pkg: string): void;
   uninstall(pkg: string): void;
@@ -24,6 +29,34 @@ type Apps = {
   startTimer(seconds: number): Promise<boolean>;
   openClock(timers: boolean): void;
   openCalendar(): void;
+  // added with the instruments home. a build made before it does not have them, so each call checks first
+  getWallColors?(): Promise<unknown>;
+  getStatus?(): Promise<Status | null>;
+  setVolume?(v: number): void;
+  getEvents?(from: number, to: number): Promise<Ev[] | null>;
+  getLocation?(): Promise<{ lat: number; lon: number } | null>;
+  openBattery?(): void;
+};
+
+/** battery, the next alarm and the media volume */
+export type Status = { level: number; charging: boolean; alarm: number; volume: number };
+
+/**
+ * something another app is doing right now, read from its ongoing notification: a call, a route, a download,
+ * a stopwatch or recording, or an android 16 live update (an order, a ride).
+ * progress: 0 to 1, or -1. base: when its clock started or ends, in ms, or 0. actions: the notification's own buttons
+ */
+export type Live = {
+  key: string;
+  pkg: string;
+  kind: 'call' | 'nav' | 'progress' | 'clock' | 'live';
+  title: string;
+  text: string;
+  short: string;
+  progress: number;
+  base: number;
+  down: boolean;
+  actions: string[];
 };
 
 export type Msg = {
@@ -46,13 +79,16 @@ export type Media = {
   at: number; // when this state reached js
 };
 
-type NotifState = { access: boolean; messages: Msg[]; media: (Omit<Media, 'at'> & { at?: number }) | null };
+type NotifState = { access: boolean; messages: Msg[]; media: (Omit<Media, 'at'> & { at?: number }) | null; live?: Live[] };
 
 type Notif = {
   getState(): Promise<NotifState>;
   reply(key: string, text: string): Promise<boolean>;
   markSeen(key: string): void;
   togglePlay(): void;
+  media?(cmd: 'next' | 'prev' | 'seek', position: number): void;
+  act?(key: string, i: number): Promise<boolean>;
+  open?(key: string): Promise<boolean>;
 };
 
 const none = new Proxy({}, { get: () => () => Promise.resolve(null) });
@@ -96,7 +132,7 @@ export async function refreshApps(): Promise<void> {
 async function patchApp(pkg: string, kind: string) {
   const fresh = kind === 'removed' ? [] : ((await Sys.getAppsOf(pkg)) ?? []);
   appList = [...appList.filter(a => a.packageName !== pkg), ...fresh];
-  iconMap.delete(pkg);
+  [...iconMap.keys()].filter(k => k.startsWith(pkg + '|')).forEach(k => iconMap.delete(k));
   log(`app ${kind}: ${pkg}`);
   listChanged();
 }
@@ -121,7 +157,7 @@ export const useApps = (): AppInfo[] => {
 
 // ---------- icons: only for the plain icon style, only when an app is on screen, four at a time ----------
 // the dot icons are drawn from the app's name and need no file. kvaesitso also loads an icon only when it is shown.
-const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package, with the app's update time
+const iconMap = new Map<string, { u: number; uri: string | null }>(); // by package and icon pack, with the app's update time
 const iconSubs = new Set<() => void>();
 const subIcons = (f: () => void) => {
   iconSubs.add(f);
@@ -129,7 +165,7 @@ const subIcons = (f: () => void) => {
     iconSubs.delete(f);
   };
 };
-const queue: AppInfo[] = [];
+const queue: [AppInfo, string][] = []; // app, icon pack
 const pending = new Set<string>();
 let running = 0;
 let notify: ReturnType<typeof setTimeout> | undefined;
@@ -143,43 +179,62 @@ const iconsChanged = () => {
 };
 function pump() {
   while (running < 4 && queue.length) {
-    const a = queue.shift()!;
+    const [a, pack] = queue.shift()!;
+    const key = a.packageName + '|' + pack;
     running++;
-    Sys.getIcon(a.packageName, a.updated)
-      .then(uri => iconMap.set(a.packageName, { u: a.updated, uri: uri ?? null }))
-      .catch(() => iconMap.set(a.packageName, { u: a.updated, uri: null }))
+    Sys.getIcon(a.packageName, a.updated, a.className, pack)
+      .then(uri => iconMap.set(key, { u: a.updated, uri: uri ?? null }))
+      .catch(() => iconMap.set(key, { u: a.updated, uri: null }))
       .finally(() => {
         running--;
-        pending.delete(a.packageName);
+        pending.delete(key);
         iconsChanged();
         pump();
       });
   }
 }
-function wantIcon(a: AppInfo) {
-  if (iconMap.get(a.packageName)?.u === a.updated || pending.has(a.packageName)) {
+function wantIcon(a: AppInfo, pack: string, urgent = true) {
+  const key = a.packageName + '|' + pack;
+  if (iconMap.get(key)?.u === a.updated) {
     return;
   }
-  pending.add(a.packageName);
-  queue.push(a);
+  if (pending.has(key)) {
+    // already waiting: an app that came on screen jumps the queue
+    const i = urgent ? queue.findIndex(([q, p]) => q.packageName === a.packageName && p === pack) : -1;
+    if (i > 0) {
+      queue.unshift(...queue.splice(i, 1));
+    }
+    return;
+  }
+  pending.add(key);
+  urgent ? queue.unshift([a, pack]) : queue.push([a, pack]);
   pump();
 }
 
-/** the app's one-colour icon file, once loaded. a component redraws only when its own icon arrives */
-export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null => {
+/** load every app's icon in the background, so scrolling finds them ready. apps on screen still go first */
+export function preloadIcons(apps: AppInfo[], pack: string) {
+  apps.forEach(a => wantIcon(a, pack, false));
+}
+
+/**
+ * The app's one-colour icon file. undefined while it is not known yet, null when the app has none.
+ * A component redraws only when its own icon arrives.
+ */
+export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null | undefined => {
   const pkg = app?.packageName;
-  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg)?.uri ?? null : null));
+  const pack = useStore(st => st.pack);
+  const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg + '|' + pack)?.uri : undefined));
   useEffect(() => {
     if (enabled && app) {
-      wantIcon(app);
+      wantIcon(app, pack);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, pkg, app?.updated]);
+  }, [enabled, pkg, app?.updated, pack]);
   return enabled ? uri : null;
 };
 
 // ---------- notification access: messages and music ----------
-const EMPTY: NotifState = { access: false, messages: [], media: null };
+const EMPTY: NotifState = { access: false, messages: [], media: null, live: [] };
 
 export function useNotif() {
   const [st, setSt] = useState<NotifState>(EMPTY);
@@ -191,7 +246,7 @@ export function useNotif() {
     let lastShown = '';
     let t: ReturnType<typeof setTimeout> | undefined;
     const shown = (s: NotifState) =>
-      JSON.stringify([s.access, s.messages, s.media ? [s.media.title, s.media.artist, s.media.playing] : null]);
+      JSON.stringify([s.access, s.messages, s.media ? [s.media.title, s.media.artist, s.media.playing] : null, (s.live ?? []).map(l => [l.key, l.title, l.text, l.short, Math.round(l.progress * 50), l.base, l.actions])]);
     const take = (s: NotifState) => {
       latest = s ?? EMPTY;
       if (!t) {
@@ -220,7 +275,119 @@ export function useNotif() {
     };
   }, []);
   const media: Media | null = st.media ? { ...st.media, at } : null;
-  return { access: st.access, messages: st.messages, media };
+  return { access: st.access, messages: st.messages, media, live: st.live ?? [] };
+}
+
+// ---------- battery, the next alarm, the volume ----------
+const NO_STATUS: Status = { level: -1, charging: false, alarm: 0, volume: -1 };
+export function useStatus(): Status {
+  const [st, setSt] = useState<Status>(NO_STATUS);
+  useEffect(() => {
+    const take = (v: Status | null | undefined) => v && setSt(o => (o.level === v.level && o.charging === v.charging && o.alarm === v.alarm && o.volume === v.volume ? o : v));
+    const pull = () => Sys.getStatus?.().then(take).catch(() => {});
+    pull();
+    const e = DeviceEventEmitter.addListener('status', (v: Status) => (count('status'), take(v)));
+    const a = AppState.addEventListener('change', s => s === 'active' && pull());
+    return () => {
+      e.remove();
+      a.remove();
+    };
+  }, []);
+  return st;
+}
+
+// ---------- the wallpaper's colours ----------
+export function useWall(): WallColors | null {
+  const [w, setW] = useState<WallColors | null>(null);
+  useEffect(() => {
+    const pull = () =>
+      Sys.getWallColors?.()
+        .then(v => setW(o => (okWall(v) ? (JSON.stringify(o) === JSON.stringify(v) ? o : v) : null)))
+        .catch(() => {});
+    pull();
+    const e = DeviceEventEmitter.addListener('wallChanged', () => pull());
+    const a = AppState.addEventListener('change', s => s === 'active' && pull());
+    return () => {
+      e.remove();
+      a.remove();
+    };
+  }, []);
+  return w;
+}
+
+// ---------- the calendar: read only, from the first of this month to a week ahead ----------
+export async function askCalendar(): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+  const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CALENDAR);
+  return r === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** events are read again when the app comes to the front and when `stamp` changes (the home passes a ten-minute count) */
+export function useEvents(enabled: boolean, stamp: number): { events: Ev[]; ok: boolean } {
+  const [st, setSt] = useState<{ events: Ev[]; ok: boolean }>({ events: [], ok: false });
+  useEffect(() => {
+    if (!enabled) {
+      setSt(o => (o.ok || o.events.length ? { events: [], ok: false } : o));
+      return;
+    }
+    let live = true;
+    const pull = async () => {
+      const ok = Platform.OS === 'android' && (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CALENDAR));
+      const now = new Date();
+      const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const list = ok ? ((await Sys.getEvents?.(from, now.getTime() + 8 * 86400000)) ?? []) : [];
+      const events = list.filter(e => e && typeof e.t === 'number' && typeof e.name === 'string').sort((a, b) => a.t - b.t);
+      if (live) {
+        setSt(o => (o.ok === ok && JSON.stringify(o.events) === JSON.stringify(events) ? o : { events, ok }));
+      }
+    };
+    pull().catch(e => console.warn('dotflo: calendar', e));
+    const a = AppState.addEventListener('change', s => s === 'active' && pull().catch(() => {}));
+    return () => {
+      live = false;
+      a.remove();
+    };
+  }, [enabled, stamp]);
+  return st;
+}
+
+// ---------- weather: only with the location switch on. the place is rounded before it leaves the phone ----------
+let wxCache: { at: number; wx: Wx | null } = { at: 0, wx: null };
+export function useWeather(enabled: boolean, stamp: number): Wx | null {
+  const [wx, setWx] = useState<Wx | null>(enabled ? wxCache.wx : null);
+  useEffect(() => {
+    if (!enabled) {
+      setWx(null);
+      return;
+    }
+    let live = true;
+    const pull = async () => {
+      if (Date.now() - wxCache.at < 30 * 60000) {
+        return live && setWx(wxCache.wx);
+      }
+      const ok = Platform.OS === 'android' && (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION));
+      const at = ok ? await Sys.getLocation?.() : null;
+      if (!at) {
+        return;
+      }
+      const fresh = await fetchWeather(at.lat, at.lon);
+      if (fresh) {
+        wxCache = { at: Date.now(), wx: fresh };
+      }
+      if (live) {
+        setWx(fresh ?? wxCache.wx);
+      }
+    };
+    pull().catch(e => console.warn('dotflo: weather', e));
+    const a = AppState.addEventListener('change', s => s === 'active' && pull().catch(() => {}));
+    return () => {
+      live = false;
+      a.remove();
+    };
+  }, [enabled, stamp]);
+  return wx;
 }
 
 /** where the song is now, 0..1 */
@@ -250,4 +417,15 @@ export async function askLocation(): Promise<boolean> {
   }
   const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
   return r === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** the icon packs installed on the phone */
+export function useIconPacks(): { pkg: string; name: string }[] {
+  const [packs, setPacks] = useState<{ pkg: string; name: string }[]>([]);
+  useEffect(() => {
+    Sys.getIconPacks()
+      .then(p => setPacks(p ?? []))
+      .catch(() => setPacks([]));
+  }, []);
+  return packs;
 }

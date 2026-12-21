@@ -1,139 +1,112 @@
-import { DEFAULT_WID, addWidget, drop, free, freeCells, glyphs, moveTo, removeWidget, render, replaceWidget, resize, sanitizeWid, spot, type WInput, type Wid } from '../src/lib/widgets';
-
-const base: WInput = {
-  now: new Date(2026, 11, 20, 17, 2),
-  h24: true,
-  unit: 'C',
-  weather: null,
-  loc: false,
-  tasks: [],
-  access: true,
-  unread: 0,
-  senders: 0,
-  sender: '',
-  playing: false,
-  torch: false,
-  timerLeft: 0,
-  tmin: 5,
-};
-const find = (k: string) => DEFAULT_WID.find(x => x.k === k)!;
+import { DEFAULT_WID, KIND, KINDS, NAME, SETNAMES, SETS, addWidget, copySet, drop, free, freeCells, moveTo, nameOf, removeWidget, replaceWidget, resize, sameLayout, sanitizeWid, setOf, spot, sz, usedRows, type Wid } from '../src/lib/widgets';
 
 describe('the grid', () => {
-  test('the default home fills all 16 cells without overlap', () => {
-    const cells = DEFAULT_WID.reduce((n, x) => n + x.w * x.h, 0);
-    expect(cells).toBe(16);
-    expect(sanitizeWid(DEFAULT_WID)).toEqual(DEFAULT_WID);
+  test('every set fits the grid without overlap and is read back unchanged', () => {
+    for (const s of SETNAMES) {
+      expect(sanitizeWid(SETS[s])).toEqual(SETS[s]);
+      expect(SETS[s].every(x => KIND[x.k].includes(sz(x)))).toBe(true);
+    }
+    expect(DEFAULT_WID).toBe(SETS.radio);
+    expect(SETS.radio.reduce((n, x) => n + x.w * x.h, 0)).toBe(16);
+  });
+
+  test('every kind has a name at every size it can take', () => {
+    for (const k of KINDS) {
+      for (const size of KIND[k]) {
+        expect(NAME[`${k} ${size}`]).toBeTruthy();
+      }
+    }
+    expect(nameOf({ k: 'day', c: 0, r: 0, w: 4, h: 2 })).toBe('day, week, month');
+    expect(nameOf({ k: 'weather', c: 0, r: 0, w: 2, h: 2 })).toBe('weather, large');
   });
 
   test('a saved layout loses only what is wrong', () => {
     const bad = [
-      { k: 'time', c: 0, r: 0, w: 2, h: 2 },
-      { k: 'time', c: 1, r: 1, w: 2, h: 2 }, // overlaps the first
-      { k: 'radio', c: 2, r: 0, w: 1, h: 1 }, // unknown kind
-      { k: 'month', c: 2, r: 2, w: 1, h: 1 }, // a size month cannot take
+      { k: 'music', c: 0, r: 0, w: 2, h: 2 },
+      { k: 'music', c: 1, r: 1, w: 2, h: 2 }, // overlaps the first
+      { k: 'time', c: 2, r: 0, w: 1, h: 1 }, // a kind from before the instruments
+      { k: 'tasks', c: 2, r: 2, w: 1, h: 1 }, // a size tasks cannot take
       { k: 'torch', c: 3, r: 3, w: 1, h: 1, l: 9 }, // level out of range is dropped, widget kept
+      { k: 'person', c: 3, r: 0, w: 1, h: 1, l: 2 },
     ];
     expect(sanitizeWid(bad)).toEqual([
-      { k: 'time', c: 0, r: 0, w: 2, h: 2 },
+      { k: 'music', c: 0, r: 0, w: 2, h: 2 },
       { k: 'torch', c: 3, r: 3, w: 1, h: 1 },
+      { k: 'person', c: 3, r: 0, w: 1, h: 1, l: 2 },
     ]);
     expect(sanitizeWid('nope')).toBeNull();
   });
 
-  test('a place is found near where it was asked for, or not at all', () => {
-    const two: Wid[] = [{ k: 'time', c: 0, r: 0, w: 4, h: 2 }];
-    expect(spot(two, 2, 2, -1, 2, 3)).toEqual([2, 2]);
-    expect(spot(DEFAULT_WID, 1, 1)).toBeNull();
-    expect(free(DEFAULT_WID, 2, 3, 1, 1, 4)).toBe(true); // the torch's own cell, ignoring the torch
+  test('free places and the nearest spot', () => {
+    expect(spot(SETS.radio, 1, 1)).toBeNull(); // the radio set is full
+    expect(free(SETS.radio, 2, 2, 1, 1, 3)).toBe(true); // the torch's own cell, ignoring the torch
+    expect(spot(SETS.desk, 4, 1)).toEqual([0, 3]); // the desk set leaves its last row free
+    expect(freeCells(SETS.desk)).toHaveLength(4);
+    expect(usedRows(SETS.desk)).toBe(3);
+    expect(usedRows(SETS.pocket)).toBe(2);
+    expect(usedRows([])).toBe(0);
   });
 });
 
-describe('what widgets show', () => {
-  test('a readout is centred in its field', () => {
-    const o = glyphs('22:10', 27, 9);
-    const cols = [...o].map(k => k % 27);
-    expect(Math.min(...cols)).toBe(1);
-    expect(Math.max(...cols)).toBe(25);
+describe('sets', () => {
+  test('a layout knows which set it is, in any order, and when it is the user\'s own', () => {
+    for (const s of SETNAMES) {
+      expect(setOf(copySet(s))).toBe(s);
+      expect(setOf([...copySet(s)].reverse())).toBe(s);
+    }
+    expect(setOf(removeWidget(copySet('radio'), 0))).toBe('own');
+    expect(sameLayout(SETS.radio, SETS.tuner)).toBe(false);
   });
 
-  test('the time is drawn in dots', () => {
-    expect(render(find('time'), base).on.size).toBeGreaterThan(20);
-    expect(render({ k: 'time', c: 0, r: 0, w: 4, h: 2 }, base).on.size).toBeGreaterThan(30);
-  });
-
-  test('weather without a location says so instead of inventing a number', () => {
-    const o = render(find('weather'), base);
-    expect(o.on.size).toBe(0);
-    expect(o.label).toBe('location is off');
-    expect(render(find('weather'), { ...base, loc: true, weather: { temp: 27, text: 'Clear' } }).label).toBe('27° clear');
-  });
-
-  test('the wide day widget has four rows and one accent dot', () => {
-    const o = render({ k: 'day', c: 0, r: 0, w: 4, h: 2 }, base);
-    expect(o.t).toHaveLength(8);
-    expect(o.t![0]).toBe('2026');
-    expect(o.hot.size).toBe(1);
-  });
-
-  test('unread messages are accent dots in the pill', () => {
-    const none = render(find('message'), base);
-    expect(none.label).toBe('nothing new');
-    const two = render(find('message'), { ...base, unread: 3, senders: 2, sender: 'Maya' });
-    expect(two.hot.size).toBeGreaterThan(5);
-    expect(two.label).toBe('maya +1');
-    expect(render(find('message'), { ...base, access: false }).label).toBe('access is off');
-  });
-
-  test('the timer: an icon when idle, accent digits while it runs', () => {
-    expect(render(find('timer'), base).icon).toBe('timer');
-    const run = render(find('timer'), { ...base, timerLeft: 272 });
-    expect(run.icon).toBeUndefined();
-    expect(run.hot.size).toBeGreaterThan(5);
-  });
-
-  test('the torch fills its shape while on', () => {
-    expect(render(find('torch'), base).lit).toBe(false);
-    expect(render(find('torch'), { ...base, torch: true }).lit).toBe(true);
+  test('a copy of a set can be changed without touching the set', () => {
+    const w = copySet('desk');
+    w[0].c = 3;
+    expect(SETS.desk[0].c).toBe(0);
   });
 });
 
+describe('editing', () => {
+  const D: Wid[] = SETS.desk;
 
-describe('editing the home', () => {
-  const D = DEFAULT_WID;
-  const torch = D.findIndex(x => x.k === 'torch');
-  const time = D.findIndex(x => x.k === 'time');
-  const weather = D.findIndex(x => x.k === 'weather');
-
-  test('removing frees its cells', () => {
-    expect(freeCells(D)).toEqual([]);
-    expect(freeCells(removeWidget(D, torch))).toEqual([[2, 3]]);
+  test('resize keeps the corner when it fits, otherwise finds the nearest room, otherwise says no', () => {
+    const month = D.findIndex(x => x.k === 'month');
+    expect(resize(D, month, '2x2')).toBeNull(); // no 2x2 room left beside the two squares
+    const lone: Wid[] = [{ k: 'month', c: 3, r: 0, w: 1, h: 1 }];
+    expect(resize(lone, 0, '2x2')![0]).toEqual({ k: 'month', c: 2, r: 0, w: 2, h: 2 });
   });
 
-  test('a size with no room anywhere is refused; with room it keeps its corner', () => {
-    expect(resize(D, time, '4x2')).toBeNull();
-    const w = resize(removeWidget(D, weather), time, '4x2')!;
-    expect(w.find(x => x.k === 'time')).toEqual({ k: 'time', c: 0, r: 0, w: 4, h: 2 });
+  test('move by tap goes to a free cell and refuses a taken one', () => {
+    const alarm = D.findIndex(x => x.k === 'alarm');
+    expect(moveTo(D, alarm, 0, 3)![alarm]).toMatchObject({ c: 0, r: 3 });
+    expect(moveTo(D, alarm, 0, 1)).toBeNull();
   });
 
-  test('move by tap pulls in from the edge and refuses a full place', () => {
-    const w = removeWidget(D, torch); // (2,3) is free
-    const timer = w.findIndex(x => x.k === 'timer');
-    expect(moveTo(w, timer, 2, 3)!.find(x => x.k === 'timer')).toMatchObject({ c: 2, r: 3 });
-    expect(moveTo(w, timer, 0, 0)).toBeNull();
+  test('a drag drops on a free place or swaps with one widget of the same size', () => {
+    const w = D.findIndex(x => x.k === 'weather');
+    const m = D.findIndex(x => x.k === 'music');
+    const swapped = drop(D, w, 2, 1)!;
+    expect(swapped[w]).toMatchObject({ c: 2, r: 1 });
+    expect(swapped[m]).toMatchObject({ c: 0, r: 1 });
+    expect(drop(D, w, 1, 0)).toBeNull(); // over the alarm, the cells and the dial at once: nothing reflows by itself
   });
 
-  test('a drop swaps two widgets of the same size, and refuses anything else', () => {
-    const w = drop(D, time, 2, 0)!; // time onto weather, both 2x2
-    expect(w.find(x => x.k === 'time')).toMatchObject({ c: 2, r: 0 });
-    expect(w.find(x => x.k === 'weather')).toMatchObject({ c: 0, r: 0 });
-    expect(drop(D, torch, 2, 2)).toBeNull(); // a 1x1 onto the 2x1 message
+  test('add, replace and remove', () => {
+    const added = addWidget(D, 'torch', '1x1', 0, 3)!;
+    expect(added).toHaveLength(D.length + 1);
+    expect(added.at(-1)).toEqual({ k: 'torch', c: 0, r: 3, w: 1, h: 1 });
+    expect(addWidget(SETS.radio, 'torch', '1x1')).toBeNull();
+    const month = D.findIndex(x => x.k === 'month');
+    expect(replaceWidget(D, month, 'sets', '1x1')![month]).toEqual({ k: 'sets', c: 0, r: 0, w: 1, h: 1 });
+    expect(removeWidget(D, 0)).toHaveLength(D.length - 1);
   });
 
-  test('add goes to the free place; change keeps the place', () => {
-    const w = removeWidget(D, torch);
-    expect(addWidget(w, 'weather', '1x1')!.at(-1)).toEqual({ k: 'weather', c: 2, r: 3, w: 1, h: 1 });
-    expect(addWidget(w, 'time', '2x2')).toBeNull();
-    const msg = D.findIndex(x => x.k === 'message');
-    expect(replaceWidget(D, msg, 'timer', '2x1')![msg]).toEqual({ k: 'timer', c: 2, r: 2, w: 2, h: 1 });
+  test('each new person key is for the next of the four people', () => {
+    let w: Wid[] = [];
+    for (let n = 0; n < 4; n++) {
+      w = addWidget(w, 'person', '1x1')!;
+    }
+    expect(w.map(x => x.l)).toEqual([0, 1, 2, 3]);
+    expect(replaceWidget(removeWidget(w, 1), 0, 'person', '1x1')![0].l).toBe(0);
+    expect(addWidget(removeWidget(w, 1), 'person', '1x1')!.at(-1)!.l).toBe(1);
   });
 });
