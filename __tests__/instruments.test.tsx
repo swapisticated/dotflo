@@ -324,6 +324,10 @@ describe('what is drawn', () => {
     expect(texts(menu)).toEqual(['widgets', 'wallpaper', 'style', 'settings']);
     const gal = await draw(<Gallery open wid={SETS.radio} d={data()} onPick={jest.fn()} onClose={jest.fn()} />);
     expect(texts(gal).join(' ')).toContain('tap one to add it');
+    // the drawings go in a moment after the sheet has come up
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(200);
+    });
     expect(gal.root.findAll(n => n.props.accessibilityLabel === 'add day' && n.props.disabled === true).length).toBeGreaterThan(0);
     const drawn = await draw(<Thumb wid={SETS.pocket} on t={theme} />);
     expect(drawn.toJSON()).not.toBeNull();
