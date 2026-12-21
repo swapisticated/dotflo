@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dotflo: five app lists to try</title>
+<style>
+/* five ideas for the app list, side by side, to try with a finger or a mouse. a mock: nothing here is in the app.
+   all data is fake. 2026-12-22. the owner asked for an app list that is not a plain grid or list, built from the
+   dot displays and the machine parts the home already uses.
+   1 board: a departure board. 2 tuner: a radio scale for the alphabet. 3 display: one display that answers the finger.
+   4 keypad: number keys with letters. 5 presets: six keys that change with the time of day. */
+@font-face{font-family:it;src:url(../android/app/src/main/assets/fonts/InterTight.ttf);font-weight:400}
+@font-face{font-family:it;src:url(../android/app/src/main/assets/fonts/InterTight_bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0e10;--sf:#1c1e20;--key:#2a2d30;--ink:#ececec;--lab:#9a9c9f;--mut:#55585c;--acc:#ff5a1f}
+body{background:#060606;color:var(--lab);font:13px/1.45 it,sans-serif;padding:28px}
+h1{font-size:22px;color:var(--ink);letter-spacing:-.4px}
+.sub{margin:4px 0 26px;max-width:760px}
+.row{display:flex;gap:34px;flex-wrap:wrap;align-items:flex-start}
+.col{width:360px}
+.cap{margin-top:14px}
+.cap b{display:block;color:var(--ink);font-size:15px;margin-bottom:3px}
+.cap i{font-style:normal;color:var(--mut);display:block;margin-top:6px}
+.phone{position:relative;width:360px;height:760px;border-radius:38px;background:var(--bg);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;outline:1px solid #1b1b1b}
+svg.d circle{fill:var(--ink)}
+svg.d.lab circle{fill:var(--lab)}
+svg.d.mut circle{fill:var(--mut)}
+svg.d.acc circle{fill:var(--acc)}
+svg.d{display:block}
+.bar{position:absolute;left:18px;right:18px;bottom:22px;height:52px;border-radius:26px;background:var(--sf);display:flex;align-items:center;padding:0 20px;gap:10px}
+.bar input{flex:1;background:none;border:0;outline:0;color:var(--ink);font:17px it,sans-serif;min-width:0}
+.bar input::placeholder{color:var(--mut)}
+.glass{width:16px;height:16px;border:2px solid var(--lab);border-radius:50%;position:relative;flex:none}
+.glass:after{content:"";position:absolute;right:-6px;bottom:-5px;width:7px;height:2px;background:var(--lab);transform:rotate(45deg)}
+
+/* 1 board */
+.b-head{position:absolute;left:22px;right:22px;top:46px;display:flex;justify-content:space-between;align-items:flex-end}
+.b-list{position:absolute;left:14px;right:14px;top:92px;bottom:88px;overflow:hidden}
+.b-in{transition:transform .25s cubic-bezier(.2,.9,.2,1)}
+.b-row{height:44px;margin-bottom:4px;border-radius:10px;background:var(--sf);display:flex;align-items:center;justify-content:space-between;padding:0 14px;transform-origin:50% 0}
+.b-row.flip{animation:flip .34s ease-out both}
+@keyframes flip{0%{transform:rotateX(-88deg);opacity:.2}100%{transform:none;opacity:1}}
+.b-row .r{display:flex;gap:12px;align-items:center}
+.b-row.top{outline:1.5px solid var(--ink)}
+.lamp{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+
+/* 2 tuner */
+.t-big{position:absolute;left:26px;top:52px}
+.t-count{position:absolute;left:26px;top:128px;color:var(--lab);font-size:13px}
+.t-list{position:absolute;left:26px;right:74px;top:170px;bottom:30px;overflow:hidden}
+.t-in{transition:transform .22s cubic-bezier(.2,.9,.2,1)}
+.t-app{height:46px;display:flex;align-items:center;gap:10px;font-size:26px;font-weight:400;letter-spacing:-.5px;color:var(--mut);transition:color .15s}
+.t-app.on{color:var(--ink)}
+.t-app small{font-size:12px;letter-spacing:0;color:var(--mut)}
+.t-scale{position:absolute;right:0;top:40px;bottom:30px;width:66px;cursor:grab}
+.t-tick{position:absolute;right:14px;height:1.5px;background:var(--mut);border-radius:1px}
+.t-let{position:absolute;right:40px;font-size:10px;color:var(--mut);transform:translateY(-50%)}
+.t-let.on{color:var(--ink);font-weight:700}
+.t-needle{position:absolute;right:8px;width:52px;height:2px;background:var(--acc);border-radius:1px;transform:translateY(-1px);transition:top .08s linear}
+.t-needle:before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+
+/* 3 display */
+.d-screen{position:absolute;left:16px;right:16px;top:44px;height:172px;border-radius:28px;background:var(--sf);padding:22px 22px 0;overflow:hidden}
+.d-info{margin-top:14px;color:var(--lab);font-size:13px;height:18px}
+.d-cuts{display:flex;gap:6px;margin-top:12px}
+.d-cuts span{height:28px;padding:0 12px;border-radius:14px;background:var(--key);color:var(--ink);font-size:12px;display:flex;align-items:center;white-space:nowrap}
+.d-keys{position:absolute;left:16px;right:16px;top:236px;bottom:20px;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-content:start}
+.d-key{aspect-ratio:1;border-radius:50%;background:var(--sf);display:flex;align-items:center;justify-content:center;transition:transform .12s,background .12s}
+.d-key.on{background:var(--ink);transform:scale(1.22)}
+.d-key.on svg.d circle{fill:var(--bg)}
+.d-key.near{transform:scale(1.08)}
+
+/* 4 keypad */
+.k-screen{position:absolute;left:16px;right:16px;top:44px;height:250px;border-radius:28px;background:var(--sf);padding:20px 22px}
+.k-typed{height:16px;color:var(--mut);font-size:12px;letter-spacing:3px}
+.k-best{margin-top:16px;height:44px}
+.k-more{margin-top:20px}
+.k-more div{height:34px;display:flex;align-items:center;justify-content:space-between;color:var(--lab);font-size:16px;border-top:1px solid var(--key)}
+.k-more div b{color:var(--ink);font-weight:400}
+.k-pad{position:absolute;left:34px;right:34px;bottom:26px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px 26px}
+.k-key{height:76px;border-radius:38px;background:var(--sf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;transition:transform .08s}
+.k-key:active{transform:scale(.93);background:var(--key)}
+.k-key u{text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--lab);text-transform:lowercase}
+.k-key.go{background:var(--ink)}
+.k-key.go svg.d circle{fill:var(--bg)}
+
+/* 5 presets */
+.p-day{position:absolute;left:22px;right:22px;top:48px;display:flex;gap:6px}
+.p-day span{flex:1;height:30px;border-radius:15px;background:var(--sf);color:var(--lab);font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.p-day span.on{background:var(--ink);color:var(--bg);font-weight:700}
+.p-keys{position:absolute;left:22px;right:22px;top:104px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.p-key{height:92px;border-radius:26px;background:var(--sf);padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;animation:flip .3s ease-out both}
+.p-key .n{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:11px;letter-spacing:1px}
+.p-key{overflow:hidden}
+.p-key b{color:var(--ink);font-weight:400;font-size:15px;white-space:nowrap}
+.p-key small{font-size:11px;color:var(--lab);white-space:nowrap}
+.p-rest{position:absolute;left:26px;right:26px;top:330px;bottom:24px;overflow:hidden}
+.p-rest h4{font-weight:400;font-size:11px;letter-spacing:1.2px;color:var(--mut);margin-bottom:8px}
+.p-rest div{height:38px;display:flex;align-items:center;justify-content:space-between;font-size:18px;color:var(--lab)}
+.p-rest div small{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<h1>five app lists to try</h1>
+<p class="sub">a mock, not the app. every phone answers a mouse or a finger. all data is fake. the question for each one: is it faster or better than a plain list, and would it still be good after a week?</p>
+<div class="row" id="row"></div>
+
+<script>
+// ---------- dots: the 5 by 7 font of the home, column bytes as hex ----------
+const G={'0':'3E5149453E','1':'00427F4000','2':'4261514946','3':'2141454B31','4':'1814127F10','5':'2745454539','6':'3C4A494930','7':'0171090503','8':'3649494936','9':'064949291E',
+A:'7E1111117E',B:'7F49494936',C:'3E41414122',D:'7F4141221C',E:'7F49494941',F:'7F09090901',G:'3E4149497A',H:'7F0808087F',I:'417F41',J:'2040413F01',K:'7F08142241',L:'7F40404040',
+M:'7F020C027F',N:'7F0408107F',O:'3E4141413E',P:'7F09090906',Q:'3E4151215E',R:'7F09192946',S:'4649494931',T:'01017F0101',U:'3F4040403F',V:'1F2040201F',W:'3F4038403F',X:'6314081463',
+Y:'0708700807',Z:'6151494543',':':'14','.':'60','-':'080808','+':'08083E0808','/':'2010080402',' ':'0000','<':'0814224100','>':'0041221408'};
+function dots(str,P,R,cls){let x=0,o="";
+  for(const ch of String(str).toUpperCase()){const g=G[ch]||G[' '],n=g.length/2;
+    for(let i=0;i<n;i++){const b=parseInt(g.substr(i*2,2),16);for(let j=0;j<7;j++)if(b>>j&1)o+=`<circle cx="${(x+i*P+R).toFixed(1)}" cy="${(j*P+R).toFixed(1)}" r="${R}"/>`}
+    x+=(n+1)*P}
+  return `<svg class="d ${cls||""}" width="${Math.max(1,Math.ceil(x-2*P+2*R))}" height="${Math.ceil(6*P+2*R)}">${o}</svg>`}
+
+// ---------- fake apps: name, unread, when last opened, minutes used today, shortcuts ----------
+const APPS=[["amazon",0,"3d",0],["authenticator",0,"mon",0],["bank",0,"2d",2],["books",0,"sun",0],["calculator",0,"1h",1],["calendar",1,"20m",6,["new event","today"]],["camera",0,"2h",3,["selfie","video"]],
+["chrome",0,"4m",41,["new tab","incognito"]],["clock",0,"7h",1,["timer","alarm"]],["compass",0,"nov",0],["contacts",0,"3h",2],["docs",0,"2d",0],["drive",0,"1d",4],["files",0,"5h",2],["fitness",0,"8h",5],
+["gmail",3,"12m",18,["compose"]],["keep",0,"1d",3,["new note","new list"]],["lens",0,"fri",0],["maps",0,"1h",9,["home","work"]],["meet",0,"1d",0],["messages",2,"6m",12,["new message"]],["music",0,"now",64,["liked songs","search"]],
+["news",0,"9h",7],["notes",0,"30m",8,["new note"]],["phone",0,"40m",5,["maya","mom"]],["photos",0,"2h",6],["play store",0,"1d",1],["podcasts",0,"2d",0],["recorder",0,"oct",0],["settings",0,"3h",2,["wi-fi","battery"]],
+["sheets",0,"4d",0],["spotify",0,"1d",0],["telegram",5,"2m",22],["translate",0,"sat",0],["uber",0,"3d",0],["wallet",0,"2d",1],["weather",0,"5h",1],["whatsapp",2,"1m",37,["maya","arjun"]],["youtube",0,"50m",25,["search","subscriptions"]],["zoom",0,"wed",0]]
+  .map(a=>({name:a[0],new:a[1],last:a[2],min:a[3],cuts:a[4]||[]}));
+const el=(html)=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstChild};
+const row=document.getElementById("row");
+function phone(title,text,risk){const c=el(`<div class="col"><div class="phone"></div><div class="cap"><b>${title}</b>${text}<i>risk: ${risk}</i></div></div>`);row.appendChild(c);return c.firstChild}
+const said=(p,msg)=>{const n=el(`<div style="position:absolute;left:0;right:0;top:14px;text-align:center;color:var(--acc);font-size:12px">${msg}</div>`);p.appendChild(n);setTimeout(()=>n.remove(),1100)};
+
+// ---------- 1 board ----------
+{const p=phone("1. departure board","every app is a line on a station board, its name in dots. the right column says what matters: unread in the accent, and when it was last opened. type and the lines flip to the matches. scroll with the wheel or a drag.","dot names are slower to read than print; twelve lines a screen");
+ p.innerHTML=`<div class="b-head">${dots("all apps",3,1.1)}<span>${dots(APPS.length+" installed",2,.75,"mut")}</span></div><div class="b-list"><div class="b-in"></div></div><div class="bar"><div class="glass"></div><input placeholder="type a name"></div>`;
+ const inn=p.querySelector(".b-in"),inp=p.querySelector("input");let y=0,list=APPS;
+ const draw=(flip)=>{const q=inp.value.trim().toLowerCase();list=q?APPS.filter(a=>a.name.includes(q)).sort((a,b)=>a.name.indexOf(q)-b.name.indexOf(q)||b.min-a.min):APPS;y=0;inn.style.transform="";
+   inn.innerHTML=list.map((a,i)=>`<div class="b-row${flip?" flip":""}${q&&!i?" top":""}" style="animation-delay:${Math.min(i,12)*22}ms" data-n="${a.name}">${dots(a.name,2.6,1)}<span class="r">${a.new?`<span class="lamp"></span>${dots(a.new,2.2,.85,"acc")}`:""}${dots(a.last,2.2,.85,"mut")}</span></div>`).join("")};
+ draw(true);inp.oninput=()=>draw(true);
+ const move=d=>{const max=Math.max(0,list.length*48-580);y=Math.max(0,Math.min(max,y+d));inn.style.transform=`translateY(${-y}px)`};
+ p.querySelector(".b-list").onwheel=e=>{e.preventDefault();move(e.deltaY)};
+ let py=null,moved=0;const L=p.querySelector(".b-list");L.onpointerdown=e=>{py=e.clientY;moved=0;inn.style.transition="none"};L.onpointermove=e=>{if(py!=null){move(py-e.clientY);moved+=Math.abs(py-e.clientY);py=e.clientY}};
+ L.onpointerup=e=>{inn.style.transition="";py=null;const r=e.target.closest(".b-row");if(r&&moved<6)said(p,"opening "+r.dataset.n)}}
+
+// ---------- 2 tuner ----------
+{const p=phone("2. tuning scale","the alphabet is a radio scale on the right edge with a needle. drag anywhere on the scale: the needle moves, the big letter changes, that letter's apps come up bright and the rest go quiet. the day widget on the home is the same scale.","a letter with nine apps still needs a second look; the scale is one more thing to learn");
+ const letters=[...new Set(APPS.map(a=>a.name[0]))];
+ p.innerHTML=`<div class="t-big"></div><div class="t-count"></div><div class="t-list"><div class="t-in">${APPS.map(a=>`<div class="t-app" data-l="${a.name[0]}" data-n="${a.name}">${a.name}${a.new?`<span class="lamp"></span>`:""}</div>`).join("")}</div></div><div class="t-scale"></div>`;
+ const sc=p.querySelector(".t-scale"),big=p.querySelector(".t-big"),cnt=p.querySelector(".t-count"),inn=p.querySelector(".t-in");const H=690;
+ let h="";for(let i=0;i<=letters.length*4;i++){const y=14+i*(H-28)/(letters.length*4);const maj=i%4===2;h+=`<div class="t-tick" style="top:${y}px;width:${maj?16:7}px;opacity:${maj?1:.5}"></div>`;if(maj)h+=`<div class="t-let" data-l="${letters[(i-2)/4]}" style="top:${y}px">${letters[(i-2)/4].toUpperCase()}</div>`}
+ sc.innerHTML=h+`<div class="t-needle"></div>`;const needle=sc.querySelector(".t-needle");
+ const tune=i=>{i=Math.max(0,Math.min(letters.length-1,i));const l=letters[i];needle.style.top=(14+(i*4+2)*(H-28)/(letters.length*4))+"px";big.innerHTML=dots(l,9,3.4);
+   const mine=APPS.filter(a=>a.name[0]===l);cnt.textContent=mine.length+(mine.length>1?" apps":" app");
+   sc.querySelectorAll(".t-let").forEach(n=>n.classList.toggle("on",n.dataset.l===l));
+   let first=-1;p.querySelectorAll(".t-app").forEach((n,k)=>{const on=n.dataset.l===l;n.classList.toggle("on",on);if(on&&first<0)first=k});
+   inn.style.transform=`translateY(${-Math.max(0,Math.min(APPS.length*46-560,first*46-92))}px)`};
+ const at=e=>{const r=sc.getBoundingClientRect();tune(Math.floor((e.clientY-r.top-14)/(H-28)*letters.length))};
+ let down=false;sc.onpointerdown=e=>{down=true;sc.setPointerCapture(e.pointerId);at(e)};sc.onpointermove=e=>down&&at(e);sc.onpointerup=()=>down=false;
+ p.querySelector(".t-list").onclick=e=>{const a=e.target.closest(".t-app");if(a)said(p,"opening "+a.dataset.n)};tune(letters.indexOf("m"))}
+
+// ---------- 3 display ----------
+{const p=phone("3. one display that answers","apps are small round keys, most used nearest the thumb. press anywhere on the keys and slide: the display reads out the app under the finger in large dots, with what is new and its shortcuts. let go to open it. the finger never lifts.","keys carry only two letters, so the display has to be read; forty keys is a lot of round things");
+ const byUse=[...APPS].sort((a,b)=>a.min-b.min);
+ p.innerHTML=`<div class="d-screen"><div class="d-name"></div><div class="d-info"></div><div class="d-cuts"></div></div><div class="d-keys">${byUse.map((a,i)=>`<div class="d-key" data-i="${APPS.indexOf(a)}">${dots(a.name.slice(0,2),2.3,.9)}</div>`).join("")}</div>`;
+ const nm=p.querySelector(".d-name"),info=p.querySelector(".d-info"),cuts=p.querySelector(".d-cuts"),keys=[...p.querySelectorAll(".d-key")];let cur=null;
+ const show=a=>{if(!a){nm.innerHTML=dots("slide",5.2,2,"mut");info.textContent="press the keys and slide";cuts.innerHTML="";return}
+   const P=Math.min(5.2,300/(a.name.length*6));nm.innerHTML=dots(a.name,P,P*.38);info.innerHTML=(a.new?`<span style="color:var(--acc)">${a.new} new</span> · `:"")+`opened ${a.last} ago · ${a.min} min today`;cuts.innerHTML=a.cuts.map(c=>`<span>${c}</span>`).join("")};
+ const over=e=>{const k=document.elementFromPoint(e.clientX,e.clientY)?.closest?.(".d-key");keys.forEach(n=>n.classList.remove("on","near"));if(k&&p.contains(k)){k.classList.add("on");const i=keys.indexOf(k);[i-1,i+1,i-6,i+6].forEach(j=>keys[j]&&keys[j].classList.add("near"));cur=APPS[+k.dataset.i];show(cur)}};
+ const K=p.querySelector(".d-keys");let down=false;K.onpointerdown=e=>{down=true;K.setPointerCapture(e.pointerId);over(e)};K.onpointermove=e=>down&&over(e);
+ K.onpointerup=()=>{down=false;keys.forEach(n=>n.classList.remove("on","near"));if(cur){nm.innerHTML=dots("open",5.2,2,"acc");info.textContent=cur.name;cuts.innerHTML="";setTimeout(()=>show(null),900);cur=null}};show(null)}
+
+// ---------- 4 keypad ----------
+{const p=phone("4. keypad","twelve keys, as a pocket machine of 1984 would have. each number key stands for its letters (2 is a b c). two or three presses and the display shows the app; the wide key opens it. the same display could later take sums and names of people.","learning which key holds which letter; slower than a keyboard for long names");
+ const MAP={2:"abc",3:"def",4:"ghi",5:"jkl",6:"mno",7:"pqrs",8:"tuv",9:"wxyz"};const code=n=>[...n.replace(/[^a-z]/g,"")].map(c=>Object.keys(MAP).find(k=>MAP[k].includes(c))).join("");
+ p.innerHTML=`<div class="k-screen"><div class="k-typed"></div><div class="k-best"></div><div class="k-more"></div></div><div class="k-pad">${[1,2,3,4,5,6,7,8,9,"<",0,">"].map(k=>`<div class="k-key${k===">"?" go":""}" data-k="${k}">${dots(k,3.2,1.25)}${MAP[k]?`<u>${MAP[k]}</u>`:k==="<"?"<u>back</u>":k===">"?"":"<u>&nbsp;</u>"}</div>`).join("")}</div>`;
+ let t="";const typed=p.querySelector(".k-typed"),best=p.querySelector(".k-best"),more=p.querySelector(".k-more");
+ const draw=()=>{const hit=t?APPS.filter(a=>code(a.name).startsWith(t)).sort((a,b)=>b.min-a.min):[...APPS].sort((a,b)=>b.min-a.min);typed.textContent=t||"press the keys";
+   const a=hit[0];best.innerHTML=a?dots(a.name,Math.min(5,290/(a.name.length*6)),Math.min(5,290/(a.name.length*6))*.38):dots("nothing",4.4,1.7,"mut");
+   more.innerHTML=hit.slice(1,5).map(x=>`<div><b>${x.name}</b><span>${x.new?x.new+" new":x.last}</span></div>`).join("");return a};
+ p.querySelector(".k-pad").onclick=e=>{const k=e.target.closest(".k-key")?.dataset.k;if(k==null)return;if(k==="<")t=t.slice(0,-1);else if(k===">"){const a=draw();if(a){said(p,"opening "+a.name);t=""}}else if(MAP[k])t+=k;draw()};draw()}
+
+// ---------- 5 presets ----------
+{const p=phone("5. presets","six keys at the top, like the station keys of a radio. they hold the apps you open at this time of day, so they change through the day by themselves. tap a part of the day to see it change. the full list stays under them.","keys that move are hard to trust; needs weeks of use before it guesses well");
+ const DAY={morning:["weather","calendar","gmail","news","maps","music"],afternoon:["chrome","gmail","docs","telegram","calculator","drive"],evening:["whatsapp","youtube","music","photos","maps","phone"],night:["clock","youtube","books","notes","podcasts","telegram"]};
+ p.innerHTML=`<div class="p-day">${Object.keys(DAY).map(d=>`<span data-d="${d}">${d}</span>`).join("")}</div><div class="p-keys"></div><div class="p-rest"><h4>all apps</h4>${APPS.slice(0,11).map(a=>`<div data-n="${a.name}">${a.name}<small>${a.new?a.new+" new":a.last}</small></div>`).join("")}</div>`;
+ const keys=p.querySelector(".p-keys");const set=d=>{p.querySelectorAll(".p-day span").forEach(n=>n.classList.toggle("on",n.dataset.d===d));
+   keys.innerHTML=DAY[d].map((n,i)=>{const a=APPS.find(x=>x.name===n);return `<div class="p-key" data-n="${n}" style="animation-delay:${i*40}ms"><div class="n">${dots("P"+(i+1),2.2,.85,"mut")}${a.new?`<span class="lamp"></span>`:""}</div><b>${n}</b><small>${a.new?a.new+" new":a.last+" ago"}</small></div>`}).join("")};
+ p.querySelector(".p-day").onclick=e=>e.target.dataset.d&&set(e.target.dataset.d);p.onclick=e=>{const n=e.target.closest("[data-n]");if(n)said(p,"opening "+n.dataset.n)};set("evening")}
+</script>
+</body>
+</html>
