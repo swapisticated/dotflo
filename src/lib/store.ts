@@ -4,12 +4,12 @@ import { ACCENTS, SCHEMES, type Scheme } from './theme';
 import { ICON_DEFAULTS, sanitizeStyle } from './iconStyle';
 import type { IconStyle } from './iconStyle';
 import type { Task } from './faces';
-import { DEFAULT_WID, sanitizeWid, type Wid } from './widgets';
+import { DEFAULT_WID, sanitizeWid, withClock, type Wid } from './widgets';
 import type { Fav } from './instr';
 
 // the choices of the instruments home. the owner's rule: every variant is a choice for the user, not something he picks one of
-export type Clock = 'dots' | 'cut' | 'hands' | 'flap';
-export const CLOCKS: Clock[] = ['dots', 'cut', 'hands', 'flap'];
+export type Clock = 'dots' | 'flap';
+export const CLOCKS: Clock[] = ['dots', 'flap']; // an older save with a clock that is gone falls back to dots
 /** the kinds of live thing the pill may show, each with its own switch */
 export type PillShow = 'messages' | 'codes' | 'calls' | 'apps' | 'timer' | 'alarm' | 'torch' | 'battery' | 'music';
 export const PILL_SHOW: PillShow[] = ['messages', 'codes', 'calls', 'apps', 'timer', 'alarm', 'torch', 'battery', 'music'];
@@ -43,7 +43,8 @@ export type Persisted = {
   pack: string; // an installed icon pack used for plain icons, '' for the system's
   view: 'list' | 'text' | 'grid' | 'icons'; // how the app list is laid out
   ip: IconStyle; // how the dot-matrix pack looks: shape, colour, fill, dot size, glow
-  tray: (string | null)[]; // package names
+  tray: (string | null)[]; // package names: the apps on the home, sixteen places
+  cols: 3 | 4; // how many app tiles in a row on the home
   dock: (string | null)[];
   hid: string[];
   names: Record<string, string>;
@@ -51,7 +52,7 @@ export type Persisted = {
   tasks: Task[];
   wid: Wid[]; // widgets on the 4 by 4 grid
   tmin: number; // minutes a tap on the timer starts
-  home: 2; // the layout is one of the instruments home. a layout saved before it used other widgets and is replaced once
+  home: 3; // 3: the clock is a widget in the layout. 2 had it fixed above the grid; such a layout gets the clock added once. before 2: the layout is one of the instruments home. a layout saved before it used other widgets and is replaced once
   own: Wid[] | null; // the user's own layout, kept while one of the sets is in use
   clock: Clock;
   scheme: Scheme; // where the colours come from
@@ -77,7 +78,8 @@ export const DEFAULTS: Persisted = {
   pack: '',
   view: 'list',
   ip: ICON_DEFAULTS,
-  tray: [null, null, null, null, null, null, null, null],
+  tray: Array(16).fill(null),
+  cols: 4,
   dock: [null, null],
   hid: [],
   names: {},
@@ -85,7 +87,7 @@ export const DEFAULTS: Persisted = {
   tasks: [],
   wid: DEFAULT_WID,
   tmin: 5,
-  home: 2,
+  home: 3,
   own: null,
   clock: 'dots',
   scheme: 'wall',
@@ -153,8 +155,10 @@ export function sanitize(raw: unknown): Persisted | null {
   o.view = raw.view === 'text' || raw.view === 'grid' || raw.view === 'icons' ? raw.view : 'list';
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
-  // the tray grew from four apps to eight: an older four keeps its apps and gets four empty slots
-  o.tray = slots(raw.tray, 8) ?? slots(raw.tray, 4)?.concat([null, null, null, null]) ?? o.tray;
+  // the home held four apps, then eight, now up to sixteen: an older list keeps its apps and gets empty places
+  const pad = (a: (string | null)[] | null | undefined) => (a ? a.concat(Array(16 - a.length).fill(null)) : null);
+  o.tray = slots(raw.tray, 16) ?? pad(slots(raw.tray, 8)) ?? pad(slots(raw.tray, 4)) ?? o.tray;
+  o.cols = raw.cols === 3 ? 3 : 4;
   o.dock = slots(raw.dock, 2) ?? o.dock;
   if (Array.isArray(raw.hid)) {
     o.hid = raw.hid.filter(pkg);
@@ -177,8 +181,12 @@ export function sanitize(raw: unknown): Persisted | null {
     o.tasks = raw.tasks.map(t => [t[0], t[1]] as Task);
   }
   // a layout from before the instruments home is made of widgets that no longer exist: it starts over with the first set
-  o.wid = (raw.home === 2 ? sanitizeWid(raw.wid) : null) ?? DEFAULT_WID.map(x => ({ ...x }));
-  o.own = raw.home === 2 && raw.own != null ? sanitizeWid(raw.own) : null;
+  const layout = (v: unknown) => {
+    const w = raw.home === 3 || raw.home === 2 ? sanitizeWid(v) : null;
+    return w && raw.home === 2 ? withClock(w.filter(x => x.r + x.h <= 4)) : w;
+  };
+  o.wid = layout(raw.wid) ?? DEFAULT_WID.map(x => ({ ...x }));
+  o.own = raw.own != null ? layout(raw.own) : null;
   o.clock = CLOCKS.includes(raw.clock as Clock) ? (raw.clock as Clock) : 'dots';
   o.scheme = SCHEMES.includes(raw.scheme as Scheme) ? (raw.scheme as Scheme) : 'wall';
   o.wall = raw.wall !== false;

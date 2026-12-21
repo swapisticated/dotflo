@@ -595,6 +595,35 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         }
     }
 
+    // ---- the wallpaper, from the user's own photos ----
+    private val wallPick = object : BaseActivityEventListener() {
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+            val uri = data?.data
+            if (requestCode != 4712 || resultCode != Activity.RESULT_OK || uri == null) return
+            val wm = WallpaperManager.getInstance(ctx)
+            // first the phone's own screen for placing and cropping the picture. not every phone has one for every picture:
+            // then the picture is set as it is, and android fits it to the screen
+            val crop = runCatching {
+                activity.startActivity(wm.getCropAndSetWallpaperIntent(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
+            if (crop.isFailure) io.execute {
+                runCatching { ctx.contentResolver.openInputStream(uri)?.use { wm.setStream(it) } }
+            }
+        }
+    }.also { ctx.addActivityEventListener(it) }
+
+    /**
+     * the phone's gallery app, asked for one picture: it shows every folder on the phone (telegram, wallpapers, downloads).
+     * android's newer photo picker is not used here because it leaves most folders out. no permission: the app gets only the picture chosen
+     */
+    @ReactMethod
+    fun pickWallpaper() {
+        val a = ctx.currentActivity ?: return
+        val gallery = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        val files = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        if (runCatching { a.startActivityForResult(gallery, 4712) }.isFailure) runCatching { a.startActivityForResult(files, 4712) }
+    }
+
     /** the phone's battery page */
     @ReactMethod
     fun openBattery() {

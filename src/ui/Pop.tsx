@@ -1,54 +1,110 @@
 import React, { useEffect, useRef } from 'react';
 import { SANS } from '../lib/theme';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
-import { useLayout, useTheme } from './kit';
+import { Ic, touch, useLayout, useTheme, type IconName } from './kit';
 
 export type PopItem = { label: string; onPress: () => void; outline?: boolean };
 
+// what each action is drawn with. worked out from its words, so the places that build the lists stay plain
+const ICONS: [RegExp, IconName][] = [
+  [/^change size/, 'size'],
+  [/^move/, 'move'],
+  [/^remove/, 'close'],
+  [/^uninstall/, 'trash'],
+  [/info$/, 'info'],
+  [/^(rename|edit)/, 'edit'],
+  [/^hide/, 'hide'],
+  [/^add/, 'plus'],
+  [/^change/, 'swap'],
+  [/settings$/, 'settings'],
+];
+const iconFor = (label: string): IconName => ICONS.find(([r]) => r.test(label))?.[1] ?? 'open';
+/** these take something away. they stand apart at the end, quieter */
+const away = (label: string) => /^(remove|uninstall|hide)/.test(label);
+
+/** the same few things every app and widget can do. they share one row of small keys at the foot of the card; what is the thing's own stays a line */
+const KEYS: [RegExp, string][] = [[/^add to home/, 'add'], [/^change app$/, 'change'], [/^rename$/, 'rename'], [/^app info$/, 'info'], [/^move$/, 'move'], [/^hide$/, 'hide'], [/^uninstall$/, 'uninstall'], [/^remove$/, 'remove']];
+const keyName = (label: string) => KEYS.find(([r]) => r.test(label))?.[1];
+
+// sizes after looking at the hold menus of pixel, ios, one ui and oxygenos (docs/research/long-press.md): a card a bit
+// over half the screen wide, rows of 48, the shared actions on a darker band at the foot instead of under a line
+const ROW = 48;
+const KEY = 60;
+
 /**
- * what a hold on a widget or an app opens: one card with what was held as its title and one plain row per action.
- * it rises from the bottom over a dimmed home, where the thumb already is. a tap outside closes it.
+ * what a hold on a widget or an app opens: a small card beside the finger. what was held is its title, the thing's own
+ * actions are lines, and the actions everything has are a row of keys under them. a tap outside closes it.
  */
-export function Pop({ items, title, bottom, onClose }: { items: PopItem[]; title?: string; side?: 'left' | 'right' | 'center'; bottom: number; onClose: () => void }) {
+export function Pop({ items, title, onClose }: { items: PopItem[]; title?: string; side?: 'left' | 'right' | 'center'; bottom?: number; onClose: () => void }) {
   const t = useTheme();
-  const { s } = useLayout();
+  const { s, w, h, top } = useLayout();
   const v = useRef(new Animated.Value(0)).current;
+  const at = useRef({ x: touch.x, y: touch.y }).current; // the place stays where the hold was, whatever is touched next
   useEffect(() => {
-    Animated.timing(v, { toValue: 1, duration: 220, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
+    Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
   }, [v]);
+  const lines = items.filter(it => !keyName(it.label));
+  const keys = items.filter(it => keyName(it.label));
+  const WIDTH = keys.length > 4 ? 248 : 232;
+  const tall = (lines.length * ROW + (title ? 30 : 0) + (lines.length || title ? 12 : 0) + (keys.length ? KEY : 0)) * s;
+  const left = Math.max(12 * s, Math.min(w - (WIDTH + 12) * s, at.x - (WIDTH / 2) * s));
+  // above the finger when there is room, so the hand does not cover it. otherwise under it
+  const above = at.y - 40 * s - tall > top + 8 * s;
+  const y = above ? at.y - 40 * s - tall : Math.min(at.y + 40 * s, h - tall - 12 * s);
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 5 }}>
-      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] }) }} />
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) }} />
       <Pressable accessibilityLabel="close menu" style={{ flex: 1 }} onPress={onClose} />
       <Animated.View
         style={{
           position: 'absolute',
-          left: 12 * s,
-          right: 12 * s,
-          bottom: bottom - 46 * s,
-          borderRadius: 30 * s,
+          left,
+          top: y,
+          width: WIDTH * s,
+          borderRadius: 22 * s,
           backgroundColor: t.sf,
-          padding: 8 * s,
+          overflow: 'hidden',
           opacity: v,
-          transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [24 * s, 0] }) }],
+          transformOrigin: above ? 'bottom' : 'top',
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
         }}>
+        <View style={{ padding: lines.length || title ? 6 * s : 0 }}>
         {title ? (
-          <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab, paddingHorizontal: 16 * s, paddingTop: 8 * s, paddingBottom: 4 * s }}>
+          <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, letterSpacing: 0.6, color: t.lab, height: 30 * s, paddingHorizontal: 12 * s, paddingTop: 9 * s }}>
             {title}
           </Text>
         ) : null}
-        {items.map((it, i) => (
+        {lines.map((it, i) => (
           <Pressable
             key={i}
             accessibilityRole="button"
             accessibilityLabel={it.label}
             onPress={it.onPress}
-            style={({ pressed }) => ({ height: 50 * s, paddingHorizontal: 16 * s, borderRadius: 20 * s, justifyContent: 'center', backgroundColor: pressed ? t.key : 'transparent' })}>
-            <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 15 * s, color: it.label === 'remove' ? t.lab : t.ink }}>
+            style={({ pressed }) => ({ height: ROW * s, paddingHorizontal: 12 * s, borderRadius: 18 * s, flexDirection: 'row', alignItems: 'center', gap: 13 * s, backgroundColor: pressed ? t.key : 'transparent' })}>
+            <Ic name={iconFor(it.label)} size={20 * s} w={1.5} color={t.lab} />
+            <Text numberOfLines={1} style={{ flex: 1, fontFamily: SANS, fontSize: 14 * s, color: t.ink }}>
               {it.label}
             </Text>
           </Pressable>
         ))}
+        </View>
+        {keys.length ? (
+          <View style={{ flexDirection: 'row', height: KEY * s, paddingHorizontal: 4 * s, backgroundColor: lines.length || title ? t.bg + '8c' : 'transparent' }}>
+            {keys.map((it, i) => (
+              <Pressable
+                key={i}
+                accessibilityRole="button"
+                accessibilityLabel={it.label}
+                onPress={it.onPress}
+                style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 * s, opacity: pressed ? 0.5 : 1 })}>
+                <Ic name={iconFor(it.label)} size={19 * s} w={1.6} color={away(it.label) ? t.lab : t.ink} />
+                <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, color: t.lab }}>
+                  {keyName(it.label)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </Animated.View>
     </View>
   );

@@ -30,6 +30,7 @@ export type DrawerProps = {
   onRenameDone: (a: AppInfo, name: string | null) => void;
   onRenameStart: (a: AppInfo) => void;
   onHide: (a: AppInfo) => void;
+  onAddHome: (a: AppInfo) => void;
   onUnhide: (pkg: string) => void;
   onSum: (detail: string, value: string) => void;
   onCall: (number: string) => void;
@@ -46,6 +47,18 @@ function DrawerView(p: DrawerProps) {
   const [q, setQ] = useState('');
   const [showHid, setShowHid] = useState(false);
   const [menu, setMenu] = useState<AppInfo | null>(null);
+  // the held app's own shortcuts (new chat, new tab), read when its card opens
+  const [cuts, setCuts] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => {
+    let live = true;
+    setCuts([]);
+    if (menu) {
+      Sys.getShortcuts(menu.packageName).then(r => live && setCuts((r ?? []).slice(0, 4)), () => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [menu]);
   const [warn, setWarn] = useState('');
   const [contacts, setContacts] = useState<{ name: string; number: string }[]>([]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -177,6 +190,13 @@ function DrawerView(p: DrawerProps) {
     return [...seen].map(([l, row]) => ({ l, row }));
   }, [items, query, p.rename]);
 
+  // a heading is a short row, the rest are one height. where each row starts, for jumping and for the list's own maths
+  const SEC = 40 * s;
+  const offs = useMemo(() => {
+    const o = [0];
+    items.forEach(it => o.push(o[o.length - 1] + (it.t === 'sec' ? SEC : ROW)));
+    return o;
+  }, [items, SEC, ROW]);
   const [jump, setJump] = useState('');
   const rail = useRef(
     PanResponder.create({
@@ -188,16 +208,16 @@ function DrawerView(p: DrawerProps) {
       onPanResponderRelease: () => setJump(''),
     }),
   ).current;
-  const railState = useRef({ letters, ROW, hh: 1 });
-  railState.current = { letters, ROW, hh: Math.max(1, h - dy - 150 * s - 104 * s) };
+  const railState = useRef({ letters, offs, hh: 1 });
+  railState.current = { letters, offs, hh: Math.max(1, h - dy - 150 * s - 104 * s) };
   function scrub(y: number) {
-    const { letters: L, ROW: R, hh } = railState.current;
+    const { letters: L, offs: O, hh } = railState.current;
     if (!L.length) {
       return;
     }
     const i = Math.max(0, Math.min(L.length - 1, Math.floor((y / hh) * L.length)));
     setJump(L[i].l);
-    list.current?.scrollToOffset({ offset: Math.max(0, L[i].row * R - 8), animated: false });
+    list.current?.scrollToOffset({ offset: Math.max(0, O[L[i].row] - 8), animated: false });
   }
 
   // pull down at the top of the list closes it
@@ -237,7 +257,8 @@ function DrawerView(p: DrawerProps) {
 
   const title = p.rename ? 'Rename' : p.pick ? 'Pick an app' : query.trim() ? 'Search' : 'All apps';
   const sub = warn || (p.rename ? q.trim() || 'type a new name' : query.trim() ? hits[0]?.label ?? 'nothing found' : p.pick ? 'for this spot' : `${allApps(ctx).length} installed`);
-  const barBottom = p.kb > 0 ? p.kb + 10 * s : Math.max(30 * s, bottom + 14 * s);
+  // the keyboard's height is counted from above the gesture bar, the screen's from its very bottom
+  const barBottom = p.kb > 0 ? p.kb + bottom + 8 * s : Math.max(30 * s, bottom + 14 * s);
   const cw = (360 * s - 36 * s) / per;
   const searching = !!query.trim() || !!p.rename;
   const showPeopleHint = p.open && !p.people && query.trim().length > 0 && !p.rename;
@@ -245,12 +266,12 @@ function DrawerView(p: DrawerProps) {
   const renderItem = useCallback(
     ({ item }: { item: Item }) => <ListRow item={item} draw={drawRow} view={view} theme={t} />,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ROW, cw, t, s, view],
+    [ROW, SEC, cw, t, s, view],
   );
   const drawRow = (item: Item) => {
           if (item.t === 'sec') {
             return (
-              <View style={{ height: ROW, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
+              <View style={{ height: SEC, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
                 <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.4 }}>{item.text}</Text>
               </View>
             );
@@ -330,14 +351,14 @@ function DrawerView(p: DrawerProps) {
           accessibilityRole="button"
           accessibilityLabel="change how apps look"
           style={{ position: 'absolute', right: 18 * s, top: Math.max(dy + 62 * s, top + 24 * s), height: 36 * s, paddingHorizontal: 14 * s, borderRadius: 18 * s, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.2 }}>look</Text>
+          <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.2 }}>view</Text>
         </Pressable>
       )}
       <FlatList
         ref={list}
         data={items}
         keyExtractor={(it, i) => (it.t === 'cells' ? it.cells.map(c => c.key).join('|') : it.t + i)}
-        getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
+        getItemLayout={(_, i) => ({ length: (offs[i + 1] ?? 0) - (offs[i] ?? 0), offset: offs[i] ?? 0, index: i })}
         onScroll={e => (scrollY.current = e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
@@ -349,7 +370,7 @@ function DrawerView(p: DrawerProps) {
         updateCellsBatchingPeriod={30}
         windowSize={9}
         removeClippedSubviews
-        contentContainerStyle={{ paddingTop: 16 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
+        contentContainerStyle={{ paddingTop: 6 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
         renderItem={renderItem}
         ListFooterComponent={
           showPeopleHint ? (
@@ -382,15 +403,15 @@ function DrawerView(p: DrawerProps) {
           <Text style={{ fontFamily: SANS, color: t.bg, fontWeight: '700', fontSize: 28 * s }}>{jump}</Text>
         </View>
       ) : null}
+      {/* the list ends above the search bar: nothing shows through or under it */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: barBottom + 66 * s, backgroundColor: t.bg }} />
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 18 * s, right: 18 * s, bottom: barBottom, flexDirection: 'row', gap: 10 * s }}>
         <View
           style={{
             flex: 1,
             height: 54 * s,
             borderRadius: 27 * s,
-            backgroundColor: t.bg + 'd9',
-            borderWidth: 1,
-            borderColor: t.ink + '3d',
+            backgroundColor: t.sf,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 10 * s,
@@ -423,12 +444,15 @@ function DrawerView(p: DrawerProps) {
       </View>
       {menu ? (
         <Pop
-          side="center"
           bottom={barBottom + 70 * s}
           onClose={() => setMenu(null)}
           items={[
-            { label: `rename ${nameOf(menu, p.names)}`, outline: true, onPress: () => (p.onRenameStart(menu), setMenu(null)) },
-            { label: `hide ${nameOf(menu, p.names)}`, outline: true, onPress: () => (p.onHide(menu), setMenu(null)) },
+            ...cuts.map(x => ({ label: x.label.toLowerCase(), onPress: () => (Sys.startShortcut(menu.packageName, x.id), setMenu(null), p.onClose()) })),
+            { label: 'add to home screen', onPress: () => (p.onAddHome(menu), setMenu(null)) },
+            { label: 'rename', onPress: () => (p.onRenameStart(menu), setMenu(null)) },
+            { label: 'hide', onPress: () => (p.onHide(menu), setMenu(null)) },
+            { label: 'app info', onPress: () => (Sys.openAppInfo(menu.packageName), setMenu(null)) },
+            ...(menu.system ? [] : [{ label: 'uninstall', onPress: () => (Sys.uninstall(menu.packageName), setMenu(null)) }]),
           ]}
         />
       ) : null}

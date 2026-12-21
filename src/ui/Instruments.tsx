@@ -6,10 +6,12 @@ import {
   DP, HP, MONTHS, MP, NX, WEEK, busy, bx, clockOf, coming, dayAt, dayMin, dayStart, dayXY, hm, mmss, monthInfo, nextToday, polar, skyRows, slideOf,
   songFrac, station, tempFrac, todays, tuneAt, two, type Data, type Day,
 } from '../lib/instr';
-import { SANS, SERIF, type Theme } from '../lib/theme';
+import { SANS, type Theme } from '../lib/theme';
 import { SETNAMES, sz, type SetName, type Wid } from '../lib/widgets';
+import type { Clock as ClockKind } from '../lib/store';
 import { Bar, Stepper } from './Bars';
-import { Ic, useLayout, useTheme, type IconName } from './kit';
+import { Hero, type Mark } from './Clock';
+import { Ic, LayoutCtx, useLayout, useTheme, type IconName } from './kit';
 
 // the instruments: what is drawn inside a widget. every one is a control taken from a real machine (docs/instruments.md).
 // all sizes are in the units of the 360 by 800 drawing and scaled by s. nothing glows, nothing is labelled from above.
@@ -756,11 +758,11 @@ function Selector({ d }: P) {
     <View style={{ flex: 1, alignItems: 'center', gap: 2 * s }}>
       <Svg width={76 * s} height={62 * s} viewBox="0 0 76 62">
         {SETNAMES.map((name, i) => {
-          const a = ((i - 2) * 36 * Math.PI) / 180;
+          const a = ((i - (SETNAMES.length - 1) / 2) * 30 * Math.PI) / 180;
           return <Circle key={name} cx={38 + 31 * Math.sin(a)} cy={38 - 31 * Math.cos(a)} r={2.4} fill={i === n ? t.acc : t.ink} opacity={i === n ? 1 : 0.3} />;
         })}
         <Circle cx={38} cy={38} r={22} fill={t.key} />
-        <Line x1={38} y1={22} x2={38} y2={31} stroke={t.ink} strokeWidth={1.8} strokeLinecap="round" opacity={n < 0 ? 0.3 : 1} transform={`rotate(${n < 0 ? 0 : (n - 2) * 36} 38 38)`} />
+        <Line x1={38} y1={22} x2={38} y2={31} stroke={t.ink} strokeWidth={1.8} strokeLinecap="round" opacity={n < 0 ? 0.3 : 1} transform={`rotate(${n < 0 ? 0 : (n - (SETNAMES.length - 1) / 2) * 30} 38 38)`} />
       </Svg>
       <Text style={{ fontFamily: SANS, fontSize: 10 * s, lineHeight: 12 * s, letterSpacing: 0.3, color: t.mut }}>{n < 0 ? 'your own' : d.set}</Text>
     </View>
@@ -773,7 +775,7 @@ function Words({ d }: P) {
   const { s } = useLayout();
   return (
     <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 6 * s }}>
-      <Text numberOfLines={2} style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 24 * s, lineHeight: 27 * s, color: t.lab, opacity: d.words ? 1 : 0.5, includeFontPadding: false }}>
+      <Text numberOfLines={2} style={{ fontFamily: SANS, fontSize: 20 * s, lineHeight: 25 * s, color: t.lab, opacity: d.words ? 1 : 0.5, includeFontPadding: false }}>
         {d.words || 'tap to write a line of your own'}
       </Text>
     </View>
@@ -801,11 +803,23 @@ function Person({ x, d }: P) {
   );
 }
 
+// ---------- the clock: no box, it sits on the wallpaper. 4x2 has the line and the marks under it, the others are the clock alone ----------
+function ClockFace({ x, d }: P) {
+  const layout = useLayout();
+  const small = useMemo(() => ({ ...layout, s: layout.s * 0.62 }), [layout]);
+  const hero = <Hero kind={d.clock as ClockKind} now={d.now} line={d.line} marks={d.marks as Mark[]} tall={d.line.length > 22} bare={x.h === 1} />;
+  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{x.w === 2 ? <LayoutCtx.Provider value={small}>{hero}</LayoutCtx.Provider> : hero}</View>;
+}
+
 /** what a widget draws. every kind at every size it can take */
 export function Instrument(p: P) {
   const { x, d } = p;
   const left = d.timerEnd - d.now.getTime();
   switch (`${x.k} ${sz(x)}`) {
+    case 'clock 2x1':
+    case 'clock 4x1':
+    case 'clock 4x2':
+      return <ClockFace {...p} />;
     case 'day 4x1':
       return <Band {...p} />;
     case 'day 4x2':
@@ -864,14 +878,15 @@ export function Thumb({ wid, on, t }: { wid: Wid[]; on: boolean; t: Theme }) {
   return (
     <Svg width="100%" viewBox="0 0 360 800" style={{ aspectRatio: 0.45, borderRadius: 9, borderWidth: 1.5, borderColor: on ? t.ink : 'transparent' }}>
       <Rect width={360} height={800} fill={t.bg} />
-      <Rect x={22} y={64} width={156} height={62} rx={8} fill={t.ink} opacity={0.75} />
-      <Rect x={22} y={150} width={200} height={16} rx={8} fill={t.lab} opacity={0.5} />
       {wid.map((x, i) => {
         const key = x.w === 1 && x.h === 1;
         const w = x.w * 76 + (x.w - 1) * 8;
         const h = x.h * 76 + (x.h - 1) * 8;
         const X = 16 + x.c * 84;
-        const Y = 236 + x.r * 84;
+        const Y = 104 + x.r * 84;
+        if (x.k === 'clock') {
+          return <Rect key={i} x={X + w / 2 - (x.w === 2 ? 50 : 78)} y={Y + h / 2 - 31} width={x.w === 2 ? 100 : 156} height={62} rx={8} fill={t.ink} opacity={0.75} />;
+        }
         return key ? <Circle key={i} cx={X + 38} cy={Y + 29} r={29} fill={shape} /> : <Rect key={i} x={X} y={Y + (x.k === 'day' && x.h === 1 ? 36 : 0)} width={w} height={x.k === 'day' && x.h === 1 ? 3 : h} rx={x.k === 'music' || x.k === 'timer' ? 80 : x.h === 1 || x.w === 1 ? 38 : 28} fill={shape} />;
       })}
       <Rect x={112} y={712} width={136} height={54} rx={27} fill={shape} />

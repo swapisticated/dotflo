@@ -45,7 +45,7 @@ const data = (o: Partial<Data> = {}): Data => ({
   now: NOW, events: EVENTS, cal: true, weather: { temp: 21, lo: 12, hi: 25, text: 'partly cloudy', sky: 'cloud', tomorrow: { lo: 11, hi: 23, text: 'rain', sky: 'rain' } }, loc: true,
   tasks: [['water the plants', false], ['pay rent', true], ['book the train', false]], access: true, unread: 2, sender: 'Maya', last: 'are we still on for 7?', when: at(20, 21, 31),
   media: { title: 'Night Drive', artist: 'Lowfi Radio', playing: true, duration: 180000, position: 60000, age: 0, speed: 1, at: Date.now() }, torch: false, timerEnd: 0, tmin: 5,
-  level: 84, charging: false, alarm: at(21, 7), volume: 0.62, set: 'radio', words: 'slow is smooth, smooth is fast.', fav: [{ name: 'Maya', number: '1' }, { name: 'Mom', number: '2' }, null, null], favNew: [2, 0, 0, 0], ...o,
+  level: 84, charging: false, alarm: at(21, 7), volume: 0.62, set: 'radio', clock: 'dots', line: 'tue 22 dec', marks: [], words: 'slow is smooth, smooth is fast.', fav: [{ name: 'Maya', number: '1' }, { name: 'Mom', number: '2' }, null, null], favNew: [2, 0, 0, 0], ...o,
 });
 
 describe('dots', () => {
@@ -200,17 +200,19 @@ describe('the pill', () => {
 describe('choices that are saved', () => {
   test('an older saved state gets the first set and the defaults of every new choice', () => {
     const old = sanitize({ v: 1, done: true, wid: [{ k: 'time', c: 0, r: 0, w: 2, h: 2 }] })!;
-    expect(old.wid).toEqual(SETS.radio);
+    expect(old.wid).toEqual(SETS.base);
     expect([old.clock, old.scheme, old.wall, old.line, old.cal]).toEqual(['dots', 'wall', true, 'date', false]);
     expect(old.pill).toEqual(PILL_DEFAULTS);
     expect(DEFAULTS.names).toEqual({});
   });
   test('what was chosen is read back, and nonsense is dropped', () => {
-    const s = sanitize({ v: 1, home: 2, wid: SETS.desk, own: SETS.board, clock: 'flap', scheme: 'quiet', wall: false, line: 'own', words: 'x'.repeat(200), fav: [{ name: 'Maya', number: '1' }, { name: '', number: '2' }, 7, null], cal: true, pill: { show: { music: false, bogus: false }, msg: 'wide', split: false } })!;
+    const s = sanitize({ v: 1, home: 3, wid: SETS.desk, own: SETS.board, clock: 'flap', scheme: 'quiet', wall: false, line: 'own', words: 'x'.repeat(200), fav: [{ name: 'Maya', number: '1' }, { name: '', number: '2' }, 7, null], cal: true, pill: { show: { music: false, bogus: false }, msg: 'wide', split: false } })!;
     expect(s.wid).toEqual(SETS.desk);
     expect(s.own).toEqual(SETS.board);
     expect([s.clock, s.scheme, s.wall, s.line, s.cal]).toEqual(['flap', 'quiet', false, 'own', true]);
     expect(s.words).toHaveLength(80);
+    // a layout from before the clock was a widget gets the clock on top, and the rest moves under it
+    expect(sanitize({ v: 1, home: 2, wid: [{ k: 'music', c: 0, r: 0, w: 2, h: 2 }] })!.wid).toEqual([{ k: 'clock', c: 0, r: 0, w: 4, h: 2 }, { k: 'music', c: 0, r: 2, w: 2, h: 2 }]);
     expect(s.fav).toEqual([{ name: 'Maya', number: '1' }, null, null, null]);
     expect(s.pill).toEqual({ ...PILL_DEFAULTS, show: { ...PILL_DEFAULTS.show, music: false }, msg: 'wide', split: false });
     expect(sanitizePill('no')).toEqual(PILL_DEFAULTS);
@@ -290,8 +292,8 @@ describe('what is drawn', () => {
     const msg = texts(await draw(<Instrument x={{ k: 'message', c: 0, r: 0, w: 3, h: 1 }} d={data()} drag={null} tap={null} />));
     expect(msg).toEqual(expect.arrayContaining(['maya', '2 new · 21:31', 'are we still on for 7?']));
   });
-  test('the four clocks, with the date or the user\'s own words', async () => {
-    for (const kind of ['dots', 'cut', 'hands', 'flap'] as const) {
+  test('the clocks, with the date or the user\'s own words', async () => {
+    for (const kind of ['dots', 'flap'] as const) {
       const r = await draw(<Hero kind={kind} now={NOW} line="sunday, december 20" marks={['alarm', 'timer', 'torch', 'charging']} tall={false} />);
       expect(r.root.findAll(n => n.props.accessibilityLabel === '21:42, sunday, december 20').length).toBeGreaterThan(0);
       await gone(r);
@@ -310,16 +312,16 @@ describe('what is drawn', () => {
     expect(whole.root.findAll(n => n.props.accessibilityLabel === 'music, bring forward').length).toBe(0);
   });
   test('the options: both pages, every choice', async () => {
-    const props = { kb: 0, onPage: jest.fn(), set: 'radio' as const, own: null, onSet: jest.fn(), clock: 'dots' as const, onClock: jest.fn(), scheme: 'wall' as const, onScheme: jest.fn(), wallColours: { wall: '#c7bfff', quiet: '#c9c4d6' }, acc: '#ff5a1f', onAcc: jest.fn(), picture: true, onPicture: jest.fn(), line: 'own' as const, onLine: jest.fn(), words: 'a line', onWords: jest.fn(), onEdit: jest.fn(), onMore: jest.fn(), pill: PILL_DEFAULTS, onPill: jest.fn() };
+    const props = { kb: 0, onPage: jest.fn(), set: 'radio' as const, own: null, onSet: jest.fn(), clock: 'dots' as const, onClock: jest.fn(), scheme: 'wall' as const, onScheme: jest.fn(), wallColours: { wall: '#c7bfff', quiet: '#c9c4d6' }, acc: '#ff5a1f', onAcc: jest.fn(), cols: 4 as const, onCols: jest.fn(), picture: true, onPicture: jest.fn(), line: 'own' as const, onLine: jest.fn(), words: 'a line', onWords: jest.fn(), onEdit: jest.fn(), onMore: jest.fn(), pill: PILL_DEFAULTS, onPill: jest.fn() };
     const home = await draw(<Options {...props} page="home" />);
     const t = texts(home);
-    expect(t).toEqual(expect.arrayContaining(['style', 'settings', 'layout', ...SETNAMES, 'dots', 'cut', 'hands', 'flap', 'wallpaper', 'muted', 'one colour', 'show wallpaper']));
+    expect(t).toEqual(expect.arrayContaining(['style', 'settings', 'ready-made widget layouts', 'none', 'dots', 'flip', 'wallpaper', 'muted', 'one colour', 'show wallpaper']));
     expect(home.root.findAll(n => n.props.accessibilityLabel === 'set board' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
     const pill = texts(await draw(<Options {...props} page="pill" />));
     expect(pill).toEqual(expect.arrayContaining(['messages', 'one-time codes', 'activity from other apps', 'words', 'scroll', 'wide', 'show the second beside it', 'play an animation', 'date', 'your text', 'rearrange', 'more settings']));
     // the bar a hold brings up, and the gallery where every widget is drawn
     const menu = await draw(<HomeMenu open onPick={jest.fn()} onClose={jest.fn()} />);
-    expect(texts(menu)).toEqual(['widgets', 'style', 'settings']);
+    expect(texts(menu)).toEqual(['widgets', 'wallpaper', 'style', 'settings']);
     const gal = await draw(<Gallery open wid={SETS.radio} d={data()} onPick={jest.fn()} onClose={jest.fn()} />);
     expect(texts(gal).join(' ')).toContain('tap one to add it');
     expect(gal.root.findAll(n => n.props.accessibilityLabel === 'add day' && n.props.disabled === true).length).toBeGreaterThan(0);

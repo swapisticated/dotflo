@@ -19,6 +19,7 @@ Read `CLAUDE.md` first. Dates are 2026 unless noted. The project itself started 
 | Features are tried in the HTML prototype before any app code | 12-13 |
 | The colour comes from the wallpaper: tonal surfaces and one accent taken from it. The fixed orange is no longer the default. Only the colour is taken from the earlier "wallpaper and Material colours" draft, not its Material look. Not built in the app yet | 12-20 |
 | Type: Inter Tight for all text, Instrument Serif italic for one line (the second headline line). Both ship in the app | 12-20 |
+| No italic text anywhere. The serif italic line under the clock and in the headline is gone; everything is Inter Tight upright. "do not use it anywhere" (translated) | 12-22 |
 | Every variant in the mocks becomes a choice for the user, not something the owner picks one of: "all these choices will later be made for users", "whichever layout they like" (translated). This covers the set, the clock, the colours, how a message shows in the pill and what the pill may show. Which choices are worth building is still open (see "open") | 12-21 |
 | What is wrong with the grid home in the app, confirmed by the owner: it has no typeface of its own, three things fight to be the hero (headline, dot clock, music disc), and empty placeholders show on screen ("+" slots, "location is off", "nothing new") | 12-20 |
 

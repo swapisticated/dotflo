@@ -36,6 +36,7 @@ type Apps = {
   getEvents?(from: number, to: number): Promise<Ev[] | null>;
   getLocation?(): Promise<{ lat: number; lon: number } | null>;
   openBattery?(): void;
+  pickWallpaper?(): void;
 };
 
 /** battery, the next alarm and the media volume */

@@ -33,6 +33,9 @@ export type Data = {
   alarm: number; // when the next alarm rings, 0 for none
   volume: number; // media volume 0 to 1, -1 while not known
   set: string;
+  clock: string; // which clock is drawn
+  line: string; // what stands under it: the date, the user's own words, or a short notice
+  marks: string[]; // small signs under the line: an alarm is set, a timer runs, the torch is on, the phone charges
   words: string;
   fav: (Fav | null)[];
   favNew: number[]; // unread messages per person
@@ -57,6 +60,8 @@ const DAY = 86400000;
 export const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 export const dateLine = (d: Date) => d.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' }).toLowerCase();
+/** the date for the line in dots under the clock: short, so the dots can stay large. "mon 22 dec" */
+export const dateShort = (d: Date) => `${WEEK[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
 // ---------- the day ----------
 /** today's timed events as [minute of the day, name] */
@@ -179,6 +184,8 @@ export function songFrac(m: Song | null, now: number): number {
 export function sig(x: Wid, d: Data): string {
   const min = Math.floor(d.now.getTime() / 60000);
   switch (x.k) {
+    case 'clock':
+      return [min, d.clock, d.line, d.marks.join()].join('|');
     case 'day':
       return [min, d.cal, todays(d.events, d.now).join(';')].join('|');
     case 'board':
