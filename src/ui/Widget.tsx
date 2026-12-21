@@ -4,11 +4,14 @@ import type { Data } from '../lib/instr';
 import { clr } from '../lib/timer';
 import { nameOf, type Wid } from '../lib/widgets';
 import { Instrument, drags, type Drag, type Tap } from './Instruments';
-import { gesture, useLayout, useTheme } from './kit';
+import { gesture, useLayout, useTheme, LayoutCtx } from './kit';
 
 // one cell is 76 units, gaps are 8
-export const CELL = 76;
-export const GAP = 8;
+// on the home a cell is 66 with gaps of 16 and margins of 24: room between things. every instrument is drawn for a cell of
+// 76 with gaps of 8, so each one is drawn whole at the scale that fits its place (a touch is turned back the same way)
+export const CELL = 66;
+export const GAP = 16;
+const span = (n: number, cell: number, gap: number) => n * cell + (n - 1) * gap;
 
 type Props = {
   i: number;
@@ -40,12 +43,20 @@ const claims = (x: Wid, g: Drag) => {
 
 function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel = false, moving = false, onDrop }: Props) {
   const t = useTheme();
-  const { s } = useLayout();
+  const layout = useLayout();
+  const { s } = layout;
   const [down, setDown] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [tap, setTap] = useState<Tap | null>(null);
-  const w = (x.w * CELL + (x.w - 1) * GAP) * s;
-  const h = (x.h * CELL + (x.h - 1) * GAP) * s;
+  const w = span(x.w, CELL, GAP) * s;
+  const h = span(x.h, CELL, GAP) * s;
+  // the instrument's own size, and how much of it one unit of the home is. it is centred: a strip may reach a little into the gaps
+  const nw = span(x.w, 76, 8);
+  const nh = span(x.h, 76, 8);
+  const k = Math.max(w / s / nw, h / s / nh);
+  const ox = (w / s - nw * k) / 2;
+  const oy = (h / s - nh * k) / 2;
+  const inner = React.useMemo(() => ({ ...layout, s: s * k }), [layout, s, k]);
 
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
@@ -53,8 +64,8 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
   const mine = useRef(false); // this touch became a drag of the instrument
   const pos = useRef(new Animated.ValueXY()).current;
   const [lifted, setLifted] = useState(false);
-  const cb = useRef({ i, x, onTap, onHold, onSwipe, onDrag, onDrop, edit, s });
-  cb.current = { i, x, onTap, onHold, onSwipe, onDrag, onDrop, edit, s };
+  const cb = useRef({ i, x, onTap, onHold, onSwipe, onDrag, onDrop, edit, s, k, ox, oy });
+  cb.current = { i, x, onTap, onHold, onSwipe, onDrag, onDrop, edit, s, k, ox, oy };
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -62,7 +73,7 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
         const c = cb.current;
         held.current = false;
         mine.current = false;
-        start.current = { x: e.nativeEvent.locationX / c.s, y: e.nativeEvent.locationY / c.s };
+        start.current = { x: (e.nativeEvent.locationX / c.s - c.ox) / c.k, y: (e.nativeEvent.locationY / c.s - c.oy) / c.k };
         setDown(true);
         clr(hold.current);
         if (c.edit) {
@@ -88,7 +99,7 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
         if (held.current) {
           return;
         }
-        const at: Drag = { x: start.current.x + g.dx / c.s, y: start.current.y + g.dy / c.s, x0: start.current.x, y0: start.current.y };
+        const at: Drag = { x: start.current.x + g.dx / c.s / c.k, y: start.current.y + g.dy / c.s / c.k, x0: start.current.x, y0: start.current.y };
         if (!mine.current && far > 6 && drags(c.x) && claims(c.x, at)) {
           mine.current = true;
           gesture.busy = true;
@@ -114,7 +125,7 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
         if (mine.current) {
           mine.current = false;
           setDrag(null);
-          c.onDrag(c.i, { x: start.current.x + g.dx / c.s, y: start.current.y + g.dy / c.s, x0: start.current.x, y0: start.current.y }, true);
+          c.onDrag(c.i, { x: start.current.x + g.dx / c.s / c.k, y: start.current.y + g.dy / c.s / c.k, x0: start.current.x, y0: start.current.y }, true);
           return;
         }
         if (c.edit && Math.hypot(g.dx, g.dy) >= 12) {
@@ -164,8 +175,10 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
         transform: [{ translateX: pos.x }, { translateY: pos.y }, { scale: down ? 0.97 : 1 }],
       }}>
       {/* the instrument takes no touches of its own, so a touch is always measured from the widget's corner */}
-      <View pointerEvents="none" style={{ flex: 1 }}>
-        <Instrument x={x} d={d} drag={drag} tap={tap} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: ox * s, top: oy * s, width: nw * k * s, height: nh * k * s }}>
+        <LayoutCtx.Provider value={inner}>
+          <Instrument x={x} d={d} drag={drag} tap={tap} />
+        </LayoutCtx.Provider>
       </View>
       {/* while editing, a thin ring 3 units outside the edge; the selected one in the accent */}
       {edit ? (

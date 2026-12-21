@@ -1,4 +1,4 @@
-// widgets on the home: a grid 4 wide and ROWS high, of 76-unit cells with 8-unit gaps. the clock is a widget like any other.
+// widgets on the home: a grid 4 wide and ROWS high. cells of 66 with gaps of 16 on the home; drawn for 76 and 8 (see Widget.tsx). the clock is a widget like any other.
 // a widget is an instrument: a control taken from a real machine and matched to the phone fact that behaves the
 // same way (docs/instruments.md). the kind says what it is about, the size says which instrument is drawn.
 // pure functions only. what each instrument shows is in instr.ts.
@@ -122,12 +122,12 @@ export const usedRows = (wid: Wid[]) => wid.reduce((n, x) => Math.max(n, x.r + x
  */
 /** an app on the home: tiles that fill the width, with a small gap */
 export const APP_GAP = 8;
-export const appTile = (cols: number) => (328 - (cols - 1) * APP_GAP) / cols;
+export const appTile = (cols: number) => (312 - (cols - 1) * APP_GAP) / cols;
 export function rowsFor(places: number, cols: number): number {
   const tile = appTile(cols);
   const n = Math.max(1, Math.ceil(places / cols));
   const appsTop = 800 - 106 - n * tile - (n - 1) * APP_GAP;
-  return Math.max(2, Math.min(ROWS, Math.floor((appsTop - 104 - 4) / 84)));
+  return Math.max(2, Math.min(ROWS, Math.floor((appsTop - 104 + 16 - 8) / 82)));
 }
 /** how many rows are open for widgets now. the app sets it from the apps on the home; every check below goes through `free` */
 export const limit = { rows: ROWS };
