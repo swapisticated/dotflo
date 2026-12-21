@@ -51,7 +51,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .wall::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--dim,0)}
 .bar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;color:var(--mut);font-feature-settings:"tnum"}
 .hero{position:absolute;left:22px;right:16px;top:52px;display:flex;flex-direction:column;gap:14px}
-.hero .live{font:italic 31px/1.1 is,serif;color:var(--mut);white-space:nowrap;outline:none}
+.hero .live{font:25px/1.2 it,sans-serif;color:var(--mut);white-space:nowrap;outline:none}
 .hero .live.own{font-size:28px;white-space:normal}
 /* small marks under the date, shown only while true: alarm set, timer running, torch on, charging */
 .stat{display:flex;gap:9px;height:15px;margin-top:8px}
@@ -247,7 +247,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .al .mk.on{fill:var(--acc);opacity:1}
 
 /* ---------- words: your own line, printed ---------- */
-.words{width:328px;font:italic 24px/1.12 is,serif;color:var(--mut);outline:none;padding:0 6px;min-height:54px}
+.words{width:328px;font:19px/1.2 it,sans-serif;color:var(--mut);outline:none;padding:0 6px;min-height:54px}
 
 /* ---------- board: what is coming up, one line each ---------- */
 .bo{width:328px;border-radius:26px;background:var(--sf);padding:8px 18px;cursor:pointer;transition:background .6s}
@@ -601,7 +601,7 @@ const CAT=[
   {n:"tasks",h:()=>I.tasks(),from:"the latching keys of a radio or tape deck: press one and it stays in",shows:"three things to do. a done one stays latched and goes grey. the next one has its ring in the accent.",touch:"tap a line to latch it, tap again to release."},
   {n:"people",h:()=>`<div class="rw" style="width:244px">${PEOPLE.slice(0,3).map(I.person).join("")}</div>`,from:"the one-touch memory keys of a desk telephone, each with a name on a paper strip",shows:"the people you reach most, one key each: the first letter in dots, the name under it. a key shows a count when that person wrote.",touch:"tap to open the conversation. in the app a hold would call."},
   {w:1,n:"words",h:()=>I.words(),from:"a nameplate on a machine, a label you made yourself",shows:"one line of your own, in the serif. no box, it sits on the wallpaper. in the desk set it takes the place of the date under the clock.",touch:"tap and type."},
-  {w:1,n:"clock and status",h:()=>`<div><div style="display:flex;gap:30px;align-items:center;margin-bottom:16px">${dots("21:42",5.4,1.7)}${cut("21","42",52)}${hands(21,42,84)}<div style="zoom:.5">${flaps("21","42")}</div></div><div style="font:italic 19px/1.1 is,serif;color:var(--mut)">sunday, december 20</div><div class="stat" data-p="stat"></div></div>`,from:"the status marks on an lcd watch (casio); the two-tone digits of a flip clock (solari cifra 3); the hands of a braun clock, with its second hand in another colour",shows:"four clocks to choose from, each in two tones with the hours bright and the minutes quieter: dots with a colon that breathes, four heavy digits cut out of each other, a face with hands, and four flaps. under the date, small marks appear only while true: alarm set, timer running, torch on, charging.",touch:"nothing. choose the clock with the switch above or in the phone. switch the torch, timer, alarm or charger and watch the marks."},
+  {w:1,n:"clock and status",h:()=>`<div><div style="display:flex;gap:30px;align-items:center;margin-bottom:16px">${dots("21:42",5.4,1.7)}${cut("21","42",52)}${hands(21,42,84)}<div style="zoom:.5">${flaps("21","42")}</div></div><div style="font:15px/1.2 it,sans-serif;color:var(--mut)">sunday, december 20</div><div class="stat" data-p="stat"></div></div>`,from:"the status marks on an lcd watch (casio); the two-tone digits of a flip clock (solari cifra 3); the hands of a braun clock, with its second hand in another colour",shows:"four clocks to choose from, each in two tones with the hours bright and the minutes quieter: dots with a colon that breathes, four heavy digits cut out of each other, a face with hands, and four flaps. under the date, small marks appear only while true: alarm set, timer running, torch on, charging.",touch:"nothing. choose the clock with the switch above or in the phone. switch the torch, timer, alarm or charger and watch the marks."},
 ];
 
 // ---------- painters: fill one changing part from the state ----------

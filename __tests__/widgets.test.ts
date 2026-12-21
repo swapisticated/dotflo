@@ -6,8 +6,8 @@ describe('the grid', () => {
       expect(sanitizeWid(SETS[s])).toEqual(SETS[s]);
       expect(SETS[s].every(x => KIND[x.k].includes(sz(x)))).toBe(true);
     }
-    expect(DEFAULT_WID).toBe(SETS.radio);
-    expect(SETS.radio.reduce((n, x) => n + x.w * x.h, 0)).toBe(16);
+    expect(DEFAULT_WID).toBe(SETS.base);
+    expect(SETS.radio.reduce((n, x) => n + x.w * x.h, 0)).toBe(24); // the clock's two rows and four rows under it
   });
 
   test('every kind has a name at every size it can take', () => {
@@ -39,11 +39,11 @@ describe('the grid', () => {
 
   test('free places and the nearest spot', () => {
     expect(spot(SETS.radio, 1, 1)).toBeNull(); // the radio set is full
-    expect(free(SETS.radio, 2, 2, 1, 1, 3)).toBe(true); // the torch's own cell, ignoring the torch
-    expect(spot(SETS.desk, 4, 1)).toEqual([0, 3]); // the desk set leaves its last row free
+    expect(free(SETS.radio, 2, 4, 1, 1, SETS.radio.findIndex(x => x.k === 'torch'))).toBe(true); // the torch's own cell, ignoring the torch
+    expect(spot(SETS.desk, 4, 1)).toEqual([0, 5]); // the desk set leaves its last row free
     expect(freeCells(SETS.desk)).toHaveLength(4);
-    expect(usedRows(SETS.desk)).toBe(3);
-    expect(usedRows(SETS.pocket)).toBe(2);
+    expect(usedRows(SETS.desk)).toBe(5);
+    expect(usedRows(SETS.pocket)).toBe(4);
     expect(usedRows([])).toBe(0);
   });
 });
@@ -77,26 +77,26 @@ describe('editing', () => {
 
   test('move by tap goes to a free cell and refuses a taken one', () => {
     const alarm = D.findIndex(x => x.k === 'alarm');
-    expect(moveTo(D, alarm, 0, 3)![alarm]).toMatchObject({ c: 0, r: 3 });
-    expect(moveTo(D, alarm, 0, 1)).toBeNull();
+    expect(moveTo(D, alarm, 0, 5)![alarm]).toMatchObject({ c: 0, r: 5 });
+    expect(moveTo(D, alarm, 0, 3)).toBeNull();
   });
 
   test('a drag drops on a free place or swaps with one widget of the same size', () => {
     const w = D.findIndex(x => x.k === 'weather');
     const m = D.findIndex(x => x.k === 'music');
-    const swapped = drop(D, w, 2, 1)!;
-    expect(swapped[w]).toMatchObject({ c: 2, r: 1 });
-    expect(swapped[m]).toMatchObject({ c: 0, r: 1 });
-    expect(drop(D, w, 1, 0)).toBeNull(); // over the alarm, the cells and the dial at once: nothing reflows by itself
+    const swapped = drop(D, w, 2, 3)!;
+    expect(swapped[w]).toMatchObject({ c: 2, r: 3 });
+    expect(swapped[m]).toMatchObject({ c: 0, r: 3 });
+    expect(drop(D, w, 1, 2)).toBeNull(); // over the alarm, the cells and the dial at once: nothing reflows by itself
   });
 
   test('add, replace and remove', () => {
-    const added = addWidget(D, 'torch', '1x1', 0, 3)!;
+    const added = addWidget(D, 'torch', '1x1', 0, 5)!;
     expect(added).toHaveLength(D.length + 1);
-    expect(added.at(-1)).toEqual({ k: 'torch', c: 0, r: 3, w: 1, h: 1 });
+    expect(added.at(-1)).toEqual({ k: 'torch', c: 0, r: 5, w: 1, h: 1 });
     expect(addWidget(SETS.radio, 'torch', '1x1')).toBeNull();
     const month = D.findIndex(x => x.k === 'month');
-    expect(replaceWidget(D, month, 'sets', '1x1')![month]).toEqual({ k: 'sets', c: 0, r: 0, w: 1, h: 1 });
+    expect(replaceWidget(D, month, 'sets', '1x1')![month]).toEqual({ k: 'sets', c: 0, r: 2, w: 1, h: 1 });
     expect(removeWidget(D, 0)).toHaveLength(D.length - 1);
   });
 

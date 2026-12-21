@@ -6,9 +6,9 @@ import { AppState, BackHandler, DeviceEventEmitter, Keyboard, PanResponder, Stat
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Task } from './src/lib/faces';
-import { dateLine, polar, sig, type Data, type Fav } from './src/lib/instr';
+import { dateShort, polar, sig, type Data, type Fav } from './src/lib/instr';
 import { findCode, type Item, type PillKey, type Tick } from './src/lib/pill';
-import { SETNAMES, addWidget, copySet, drop, moveTo, nameOf as widName, removeWidget, replaceWidget, resize, setOf, type Kind, type SetName } from './src/lib/widgets';
+import { SETNAMES, limit, rowsFor, usedRows, addWidget, copySet, drop, moveTo, nameOf as widName, removeWidget, replaceWidget, resize, setOf, type Kind, type SetName } from './src/lib/widgets';
 import { Notifs, Sys, askCalendar, askContacts, askLocation, hasContacts, preloadIcons, useApps, useEvents, useNotif, useStatus, useWall, useWeather } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
@@ -16,9 +16,9 @@ import { makeTheme } from './src/lib/theme';
 import { Drawer } from './src/ui/Drawer';
 import { Home, type Slot } from './src/ui/Home';
 import { TASK_ROW, TASK_TOP, faderAt, type Drag } from './src/ui/Instruments';
-import { LayoutCtx, ThemeCtx, gesture, useMakeLayout } from './src/ui/kit';
+import { LayoutCtx, ThemeCtx, gesture, touch, useMakeLayout } from './src/ui/kit';
 import { Options, type Page } from './src/ui/Options';
-import { Gallery, HomeMenu } from './src/ui/Gallery';
+import { Gallery, HomeMenu, pickWallpaper } from './src/ui/Gallery';
 import { KIND, sz } from './src/lib/widgets';
 import { LivePill } from './src/ui/Pill';
 import type { Mark } from './src/ui/Clock';
@@ -84,7 +84,7 @@ function Launcher() {
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState<Page>('home'); // the page of the options sheet
   const [pillOpen, setPillOpen] = useState(false);
-  const [menu, setMenu] = useState(false); // the bar of three that a hold on the wallpaper brings up
+  const [menu, setMenu] = useState(false); // the bar that a hold on the wallpaper brings up
   const [tickMsg, setTickMsg] = useState<Tick | null>(null); // a message that just came, for the pill
   const [otp, setOtp] = useState<{ code: string; from: string; until: number } | null>(null);
   const [low, setLow] = useState(0); // when the battery ran low
@@ -190,19 +190,26 @@ function Launcher() {
     alarm: status.alarm,
     volume: vol >= 0 ? vol : status.volume,
     set: setOf(st.wid),
+    clock: st.clock,
+    line: '',
+    marks: [],
     words: st.words,
     fav: st.fav,
     favNew: names.map(nm => (nm && access ? notif.messages.filter(m => m.sender.toLowerCase() === nm).length : 0)),
   };
   // tick makes the minute and the timer move
   void tick;
-  const sigs = st.wid.map(x => sig(x, d));
 
   // the serif line under the clock: the date or the user's own words. a short notice takes its place for a moment
   const own = st.line === 'own' && !!st.words.trim();
-  const editLine = mv != null && st.wid[mv] ? `move the ${widName(st.wid[mv])} · tap a free spot` : 'edit the home · tap or drag';
-  const line = notice ? notice.join(' · ').toLowerCase() : edit ? editLine : own ? st.words : dateLine(now);
+  const editLine = mv != null && st.wid[mv] ? 'tap a free spot' : 'drag to move';
+  const line = notice ? notice.join(' · ').toLowerCase() : edit ? editLine : own ? st.words : dateShort(now);
   const marks: Mark[] = [status.alarm > 0 && 'alarm', timerLeft > 0 && 'timer', torch && 'torch', status.charging && 'charging'].filter((m): m is Mark => !!m);
+  d.line = line;
+  d.marks = marks;
+  const sigs = st.wid.map(x => sig(x, d));
+  // rows open for widgets, from the apps on the home
+  limit.rows = rowsFor(st.tray.reduce((n, a, i) => (a ? i + 1 : n), 0), st.cols);
 
   const say = (a: string, b: string) => {
     setNotice([a, b]);
@@ -214,7 +221,7 @@ function Launcher() {
     const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
     store.set({
       done: true,
-      tray: [0, 1, 2, 3, 4, 5, 6, 7].map(i => c.tray[i] ?? null),
+      tray: Array.from({ length: 16 }, (_, i) => c.tray[i] ?? null),
       dock: [ph ?? null, cam ?? null],
       acc: c.acc,
       scheme: 'wall',
@@ -253,12 +260,20 @@ function Launcher() {
     setPop(p => (p && p.app === a ? { ...p, shortcuts: sc } : p));
   };
 
-  const setSlot = (slot: Slot, pkg: string | null) =>
+  /** the apps stack up from the dock: a new row of them may not start where a widget is */
+  const appsFit = (tray: (string | null)[], cols: number, wid = st.wid) => rowsFor(tray.reduce((n, a, i) => (a ? i + 1 : n), 0), cols) >= usedRows(wid);
+  const setSlot = (slot: Slot, pkg: string | null) => {
+    let ok = true;
     store.set(s => {
       const arr = (slot.kind === 't' ? s.tray : s.dock).slice();
       arr[slot.i] = pkg;
-      return slot.kind === 't' ? { tray: arr } : { dock: arr };
+      ok = slot.kind !== 't' || !pkg || appsFit(arr, s.cols, s.wid);
+      return !ok ? {} : slot.kind === 't' ? { tray: arr } : { dock: arr };
     });
+    if (!ok) {
+      say('No room', 'move or remove a widget first');
+    }
+  };
 
   const toggleTask = (i: number) => store.set(s => ({ tasks: s.tasks.map((t, j) => (j === i ? ([t[0], !t[1]] as Task) : t)) }));
 
@@ -322,6 +337,7 @@ function Launcher() {
         return timerLeft ? Sys.openClock(true) : x.w === 1 ? startTimer(st.tmin) : say('Timer', 'turn the ring to set it');
       case 'battery':
         return Sys.openBattery?.();
+      case 'clock':
       case 'alarm':
         return Sys.openClock(false);
       case 'volume':
@@ -409,6 +425,7 @@ function Launcher() {
     const first: PopItem[] =
       x.k === 'tasks' ? [go('edit tasks', () => setSheet('tasks'))]
       : x.k === 'day' || x.k === 'board' || x.k === 'month' ? [go('open calendar', () => Sys.openCalendar())]
+      : x.k === 'clock' ? [go(`change to ${st.clock === 'dots' ? 'flip' : 'dots'}`, () => store.set({ clock: st.clock === 'dots' ? 'flap' : 'dots' })), go('change the line under it', () => openOptions('pill'))]
       : x.k === 'alarm' ? [go('open alarms', () => Sys.openClock(false))]
       : x.k === 'battery' ? [go('battery settings', () => Sys.openBattery?.())]
       : x.k === 'message' && unread ? [go('read and reply', () => setSheet('message'))]
@@ -565,11 +582,11 @@ function Launcher() {
     const a = pop.app;
     return [
       ...pop.shortcuts.map(x => ({ label: x.label, onPress: () => (Sys.startShortcut(a.packageName, x.id), setPop(null)) })),
-      { label: 'change app', outline: true, onPress: () => (setPop(null), openDrawer(false, pop.slot)) },
       { label: 'rename', outline: true, onPress: () => (setPop(null), setDrawer({ open: true, typing: true, pick: null, rename: a })) },
+      { label: 'change app', outline: true, onPress: () => (setPop(null), openDrawer(false, pop.slot)) },
       { label: 'app info', outline: true, onPress: () => (Sys.openAppInfo(a.packageName), setPop(null)) },
-      ...(a.system ? [] : [{ label: 'uninstall', outline: true, onPress: () => (Sys.uninstall(a.packageName), setPop(null)) }]),
       { label: 'remove', outline: true, onPress: () => (setSlot(pop.slot, null), setPop(null)) },
+      ...(a.system ? [] : [{ label: 'uninstall', outline: true, onPress: () => (Sys.uninstall(a.packageName), setPop(null)) }]),
     ];
   };
 
@@ -579,19 +596,16 @@ function Launcher() {
         <View style={{ flex: 1, backgroundColor: theme.pic ? 'transparent' : theme.bg }} onLayout={e => {
             const { width, height } = e.nativeEvent.layout;
             setSize(o => (o && o.width === width && o.height === height ? o : { width, height }));
-          }} {...pan.panHandlers}>
+          }} onTouchStart={e => ((touch.x = e.nativeEvent.pageX), (touch.y = e.nativeEvent.pageY))} {...pan.panHandlers}>
           <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Profiler id="home" onRender={onRender}>
           <Home
-            clock={st.clock}
-            now={now}
-            line={line}
-            marks={marks}
-            tall={own && !notice && !edit}
             wid={st.wid}
             sigs={sigs}
             d={d}
             tray={trayApps}
+            cols={st.cols}
+            hint={editLine}
             dock={dockApps}
             unread={unread}
             heldSlot={pop ? slotName(pop.slot) : null}
@@ -678,6 +692,18 @@ function Launcher() {
               setDrawer(d => ({ ...d, rename: null }));
             }}
             onHide={a => store.set(s => ({ hid: [...new Set([...s.hid, a.packageName])] }))}
+            onAddHome={a => {
+              // the first empty place on the home. worked out on the newest state: this handler can be an old one.
+              // said out loud either way, because the list stays open over the home
+              let how = 'no room left';
+              store.set(s => {
+                const i = s.tray.findIndex(x => !x);
+                const next = s.tray.map((x, n) => (n === i ? a.packageName : x));
+                how = s.tray.includes(a.packageName) ? 'already there' : i < 0 || !appsFit(next, s.cols, s.wid) ? how : 'added';
+                return how === 'added' ? { tray: next } : {};
+              });
+              say('Home screen', how);
+            }}
             onUnhide={pkg => store.set(s => ({ hid: s.hid.filter(x => x !== pkg) }))}
             onSum={(detail, value) => {
               Sys.copy(value);
@@ -692,7 +718,6 @@ function Launcher() {
           ) : null}
           {pop ? (
             <Pop
-              title={nameOf(pop.app, st.names).toLowerCase()}
               bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s) + 68 * layout.s}
               onClose={() => setPop(null)}
               items={popItems()}
@@ -728,7 +753,7 @@ function Launcher() {
               }}
             />
           </Sheet>
-          <HomeMenu open={menu} onClose={() => setMenu(false)} onPick={k => (setMenu(false), k === 'widgets' ? (setPickFor({}), setSheet('gallery')) : openOptions(k === 'style' ? 'home' : 'pill'))} />
+          <HomeMenu open={menu} onClose={() => setMenu(false)} onPick={k => (setMenu(false), k === 'widgets' ? (setPickFor({}), setSheet('gallery')) : k === 'wallpaper' ? pickWallpaper() : openOptions(k === 'style' ? 'home' : 'pill'))} />
           <Gallery open={sheet === 'gallery'} wid={st.wid} d={d} onClose={() => setSheet(null)} onPick={pickWidget} />
           <Sheet open={sheet === 'options'} onClose={() => setSheet(null)} kb={kb}>
             <Options
@@ -745,6 +770,8 @@ function Launcher() {
               wallColours={wallC ? { wall: (st.dark ? wallC.dark : wallC.light).pri, quiet: (st.dark ? wallC.dark : wallC.light).sec } : null}
               acc={st.acc}
               onAcc={c => store.set({ acc: c, scheme: 'fixed' })}
+              cols={st.cols}
+              onCols={v => (appsFit(st.tray, v) ? store.set({ cols: v }) : say('No room', 'move or remove a widget first'))}
               picture={st.wall}
               onPicture={v => store.set({ wall: v })}
               line={st.line}

@@ -4,6 +4,10 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
   <uses-permission android:name="android.permission.READ_CONTACTS"/>
+  <!-- a normal permission, no prompt: sets the picture the user chose as the wallpaper -->
+  <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+  <!-- a normal permission, no prompt: one short tick when a hold opens its card -->
+  <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <!-- read only, asked for when the day scale or the board is tapped: the names and times of events -->
   <uses-permission android:name="android.permission.READ_CALENDAR"/>

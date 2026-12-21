@@ -99,22 +99,24 @@ export function Picker({ wid, skip, change, onPick }: { wid: Wid[]; skip: number
   );
 }
 
-/** a free cell while editing: a dotted square with a plus. while moving, in the accent */
+/** a free cell while editing: one small plus, so twenty of them stay quiet. while a widget is being moved, a dotted square in the accent */
 export function FreeCell({ c, r, moving, onPress }: { c: number; r: number; moving: boolean; onPress: () => void }) {
   const t = useTheme();
   const { s } = useLayout();
-  const z = 76 * s;
+  const z = 66 * s;
   const col = moving ? t.acc : t.mut;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={moving ? 'put it here' : 'add a widget here'}
       onPress={onPress}
-      style={{ position: 'absolute', left: c * 84 * s, top: r * 84 * s, width: z, height: z, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={z} height={z} style={{ position: 'absolute' }}>
-        <Rect x={0.5} y={0.5} width={z - 1} height={z - 1} rx={24 * s} fill="none" stroke={col} strokeWidth={1} strokeDasharray="1 4" strokeLinecap="round" />
-      </Svg>
-      <Ic name="plus" size={24 * s} color={col} />
+      style={{ position: 'absolute', left: c * 82 * s, top: r * 82 * s, width: z, height: z, alignItems: 'center', justifyContent: 'center' }}>
+      {moving ? (
+        <Svg width={z} height={z} style={{ position: 'absolute' }}>
+          <Rect x={0.5} y={0.5} width={z - 1} height={z - 1} rx={22 * s} fill="none" stroke={col} strokeWidth={1} strokeDasharray="1 4" strokeLinecap="round" />
+        </Svg>
+      ) : null}
+      <Ic name="plus" size={(moving ? 20 : 12) * s} w={1.4} color={col} />
     </Pressable>
   );
 }

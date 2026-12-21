@@ -25,6 +25,8 @@ type Props = {
   wallColours: { wall: string; quiet: string } | null; // null: this phone does not give the wallpaper's colours
   acc: string;
   onAcc: (c: string) => void;
+  cols: 3 | 4;
+  onCols: (c: 3 | 4) => void;
   picture: boolean;
   onPicture: (v: boolean) => void;
   line: 'date' | 'own';
@@ -114,19 +116,8 @@ export function Options(p: Props) {
       <ScrollView style={{ maxHeight: p.page === 'home' ? h * 0.42 : Math.max(200, h - p.kb - 150 * s) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {p.page === 'home' ? (
           <>
-            <Sec>layout</Sec>
-            <View style={{ flexDirection: 'row', gap: 9 * s, marginTop: 4 * s }}>
-              {sets.map(k => (
-                <Pressable key={k} accessibilityRole="button" accessibilityLabel={`set ${k}`} accessibilityState={{ selected: p.set === k }} onPress={() => p.onSet(k)} style={{ flex: 1, alignItems: 'center', gap: 6 * s }}>
-                  <Thumb wid={k === 'own' ? p.own ?? [] : SETS[k]} on={p.set === k} t={t} />
-                  <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, fontWeight: p.set === k ? '700' : '400', color: p.set === k ? t.ink : t.lab }}>
-                    {k === 'own' ? 'yours' : k}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
             <Sec>clock</Sec>
-            <Seg items={CLOCKS.map(c => [c, c] as [Clock, string])} value={p.clock} onChange={p.onClock} />
+            <Seg items={CLOCKS.map(c => [c, c === 'flap' ? 'flip' : c] as [Clock, string])} value={p.clock} onChange={p.onClock} />
             <Sec>colours</Sec>
             <Seg
               items={[...(p.wallColours ? ([['wall', 'wallpaper', p.wallColours.wall], ['quiet', 'muted', p.wallColours.quiet]] as [Scheme, string, string][]) : []), ['fixed', 'one colour', p.acc] as [Scheme, string, string]]}
@@ -140,7 +131,20 @@ export function Options(p: Props) {
                 ))}
               </View>
             ) : null}
+            <Sec>apps in a row</Sec>
+            <Seg items={[['4', '4'], ['3', '3']]} value={String(p.cols)} onChange={v => p.onCols(v === '3' ? 3 : 4)} />
             <Switch name="show wallpaper" on={p.picture} onChange={p.onPicture} />
+            <Sec>ready-made widget layouts</Sec>
+            <View style={{ flexDirection: 'row', gap: 9 * s, marginTop: 4 * s }}>
+              {sets.map(k => (
+                <Pressable key={k} accessibilityRole="button" accessibilityLabel={`set ${k}`} accessibilityState={{ selected: p.set === k }} onPress={() => p.onSet(k)} style={{ flex: 1, alignItems: 'center', gap: 6 * s }}>
+                  <Thumb wid={k === 'own' ? p.own ?? [] : SETS[k]} on={p.set === k} t={t} />
+                  <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, fontWeight: p.set === k ? '700' : '400', color: p.set === k ? t.ink : t.lab }}>
+                    {k === 'own' ? 'yours' : k === 'base' ? 'default' : k === 'clean' ? 'none' : SETNAMES.indexOf(k) - 1}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           </>
         ) : (
           <>

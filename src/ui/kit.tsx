@@ -2,7 +2,7 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SANS, SERIF, type Theme } from '../lib/theme';
+import { SANS, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import type { IconPaths } from '../lib/dotIcons';
@@ -41,7 +41,7 @@ export const Ink = ({ children, style, ...p }: React.ComponentProps<typeof Text>
   );
 };
 
-/** the two-line headline: first line bold sans in ink, second line serif italic in grey */
+/** the two-line headline: first line bold in ink, second line regular in grey. no italics anywhere: the owner's call */
 export function Head({ a, b, size = 34, style }: { a: string; b: string; size?: number; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const { s } = useLayout();
@@ -56,7 +56,7 @@ export function Head({ a, b, size = 34, style }: { a: string; b: string; size?: 
     color: t.ink,
   };
   // the serif is drawn smaller than it looks, so it gets 12% more size to sit level with the sans
-  const second: TextStyle = { fontFamily: SERIF, fontStyle: 'italic', fontWeight: '400', fontSize: f * 1.12, lineHeight: f * 1.1, includeFontPadding: false, color: t.mut };
+  const second: TextStyle = { fontFamily: SANS, fontWeight: '400', fontSize: f, lineHeight: f * 1.1, includeFontPadding: false, color: t.mut };
   return (
     <View style={style} accessible accessibilityRole="header" accessibilityLabel={`${a}, ${b}`}>
       <Text numberOfLines={1} style={first}>
@@ -99,12 +99,23 @@ const P = {
   reply: 'M10 8L5 12l5 4M5 12h9a5 5 0 0 1 5 5v1',
   read: 'M2 13l4 4 8-9M10 16l1 1 9-10',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+  size: 'M4 10V4h6M20 14v6h-6M4 4l7 7M20 20l-7-7',
+  swap: 'M4 8h14l-4-4M20 16H6l4 4',
+  hide: 'M3 3l18 18M10.6 6.2A9.5 9.5 0 0 1 21 12a13 13 0 0 1-2.3 3M6.2 7.5A13 13 0 0 0 3 12a9.5 9.5 0 0 0 12 4.6',
+  open: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8',
+  picture: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
   palette: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 2-2s-.6-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.5h.01',
 };
 export type IconName = keyof typeof P;
 
 /** set while a widget is being dragged (a fader, a dial): the home then does not take the drag for its swipe up */
 export const gesture = { busy: false };
+/** where the screen was last touched: a card opened by a hold comes up beside that place */
+export const touch = { x: 0, y: 0 };
 
 export function Ic({ name, size = 24, color, w = 2 }: { name: keyof typeof P; size?: number; color?: string; w?: number }) {
   const t = useTheme();
@@ -131,11 +142,13 @@ type BtnProps = {
   flat?: boolean;
   held?: boolean;
   round?: boolean; // a round key, whatever shape the icon style gives buttons elsewhere
+  glyph?: number; // how big the icon itself is drawn, in units, whatever the size of the button: one icon size across the home
+  tile?: boolean; // a rounded square tile, as on the home: the owner's call, like the tiles of a handheld console
   children?: React.ReactNode;
   preview?: { ip: IconStyle; pack: 'dots' | 'plain' }; // the look sheet's draft, not yet saved
 };
 
-export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, round, children, preview }: BtnProps) {
+export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, round, tile, glyph, children, preview }: BtnProps) {
   const t = useTheme();
   const { s } = useLayout();
   const d = size * s;
@@ -152,9 +165,9 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const plainBg = ip.fill === 'solid' ? t.sf : look.tile;
   const plainGlyph =
     ip.fill === 'solid' ? look.tile : ip.fill === 'dim' ? mix(look.glyph, t.dark ? '#ffffff' : '#000000', t.dark ? 0.55 : 0.45) : look.glyph;
-  const bg = dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
+  const bg = tile && !plus ? t.sf : dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
   const fg = plus ? t.mut : t.ink;
-  const radius = plus || dotted || round ? d / 2 : look.radius;
+  const radius = round ? d / 2 : tile ? d * 0.3 : plus || dotted ? d / 2 : look.radius;
   return (
     <Pressable
       accessibilityRole="button"
@@ -175,7 +188,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
         (dotted || plus) && { borderWidth: 1, borderStyle: 'dotted', borderColor: inv ? t.ink : t.mut },
         inv && !(dotted || plus) && { borderWidth: 1.5, borderColor: t.ink },
       ]}>
-      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : plainGlyph }} pack={pack} />}
+      {plus ? <Ic name="plus" color={fg} size={26 * s} /> : children ?? <Glyph app={app} size={glyph && pack !== 'dots' ? (glyph * s) / 0.62 : d} look={{ ...look, glyph: pack === 'dots' ? look.glyph : plainGlyph }} pack={pack} />}
       {badge ? (
         <View
           style={{
