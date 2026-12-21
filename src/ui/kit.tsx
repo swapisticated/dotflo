@@ -116,6 +116,25 @@ export type IconName = keyof typeof P;
 export const gesture = { busy: false };
 /** where the screen was last touched: a card opened by a hold comes up beside that place */
 export const touch = { x: 0, y: 0 };
+/** the thing that was just held, in the window, and when: a card lines itself up with it. older than a moment, it is not used */
+export const heldAt = { x: 0, y: 0, w: 0, h: 0, t: 0 };
+/** note where a view is, then go on. used right before a hold opens its card */
+export const noteHeld = (view: unknown, then: () => void) => {
+  const v = view as { getBoundingClientRect?: () => { x: number; y: number; width: number; height: number }; measureInWindow?: (f: (x: number, y: number, w: number, h: number) => void) => void } | null;
+  const set = (x: number, y: number, w: number, h: number) => (w > 0 && h > 0 ? Object.assign(heldAt, { x, y, w, h, t: Date.now() }) : null);
+  if (v?.getBoundingClientRect) {
+    const r = v.getBoundingClientRect();
+    set(r.x, r.y, r.width, r.height);
+    return then();
+  }
+  if (!v?.measureInWindow) {
+    return then();
+  }
+  v.measureInWindow((x, y, w, h) => {
+    set(x, y, w, h);
+    then();
+  });
+};
 
 export function Ic({ name, size = 24, color, w = 2 }: { name: keyof typeof P; size?: number; color?: string; w?: number }) {
   const t = useTheme();
@@ -152,6 +171,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   const t = useTheme();
   const { s } = useLayout();
   const d = size * s;
+  const self = React.useRef<React.ComponentRef<typeof Pressable>>(null); // an event from a hold does not say which view it was
   const inv = invert || held;
   const savedIp = useStore(st => st.ip);
   const savedPack = useStore(st => st.icons);
@@ -173,7 +193,8 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
       accessibilityRole="button"
       accessibilityLabel={label ?? app?.name ?? 'add an app'}
       onPress={onPress}
-      onLongPress={onLongPress}
+      ref={self}
+      onLongPress={onLongPress ? e => noteHeld(self.current, () => onLongPress(e)) : undefined}
       delayLongPress={delay}
       style={({ pressed }) => [
         {

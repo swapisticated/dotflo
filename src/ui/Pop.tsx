@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { SANS } from '../lib/theme';
 import { Animated, Easing, PermissionsAndroid, Pressable, Text, Vibration, View } from 'react-native';
-import { Ic, touch, useLayout, useTheme, type IconName } from './kit';
+import { Ic, heldAt, touch, useLayout, useTheme, type IconName } from './kit';
 
 export type PopItem = { label: string; onPress: () => void; outline?: boolean };
 
@@ -44,6 +44,8 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
   const { s, w, h, top } = useLayout();
   const v = useRef(new Animated.Value(0)).current;
   const at = useRef({ x: touch.x, y: touch.y }).current; // the place stays where the hold was, whatever is touched next
+  // what was held, when it is known: the card lines up with its edge, 8 away, as ios and oxygenos do. otherwise it opens beside the finger
+  const box = useRef(Date.now() - heldAt.t < 3000 ? { ...heldAt } : null).current;
   useEffect(() => {
     if (canBuzz) {
       // 8 ms ran but could not be felt on a moto g34, whose touch strength is set low: its motor needs longer to get going
@@ -58,10 +60,13 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
   const keys = items.filter(it => keyName(it.label));
   const WIDTH = keys.length > 4 ? 248 : 232;
   const tall = (lines.length * ROW + (title ? 30 : 0) + (sizes.length ? 62 : 0) + (lines.length || title || sizes.length ? 12 : 0) + (keys.length ? KEY : 0)) * s;
-  const left = Math.max(12 * s, Math.min(w - (WIDTH + 12) * s, at.x - (WIDTH / 2) * s));
-  // above the finger when there is room, so the hand does not cover it. otherwise under it
-  const above = at.y - 40 * s - tall > top + 8 * s;
-  const y = above ? at.y - 40 * s - tall : Math.min(at.y + 40 * s, h - tall - 12 * s);
+  const edge = box ? (box.x + box.w / 2 < w / 2 ? box.x : box.x + box.w - WIDTH * s) : at.x - (WIDTH / 2) * s;
+  const left = Math.max(12 * s, Math.min(w - (WIDTH + 12) * s, edge));
+  // above it when there is room, so the hand does not cover the card. otherwise under it
+  const upper = box ? box.y - 8 * s : at.y - 40 * s;
+  const lower = box ? box.y + box.h + 8 * s : at.y + 40 * s;
+  const above = upper - tall > top + 8 * s;
+  const y = above ? upper - tall : Math.min(lower, h - tall - 12 * s);
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 5 }}>
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) }} />

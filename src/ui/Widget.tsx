@@ -4,7 +4,7 @@ import type { Data } from '../lib/instr';
 import { clr } from '../lib/timer';
 import { nameOf, type Wid } from '../lib/widgets';
 import { Instrument, drags, type Drag, type Tap } from './Instruments';
-import { gesture, useLayout, useTheme, LayoutCtx } from './kit';
+import { gesture, noteHeld, useLayout, useTheme, LayoutCtx } from './kit';
 
 // one cell is 76 units, gaps are 8
 // on the home a cell is 66 with gaps of 16 and margins of 24: room between things. every instrument is drawn for a cell of
@@ -26,6 +26,7 @@ type Props = {
   sel?: boolean; // its sheet is open
   moving?: boolean; // being moved by tap
   onDrop?: (i: number, dc: number, dr: number) => void; // cells moved by a drag
+  onCarry?: (i: number) => void; // held, then dragged: its card closes and the widget goes with the finger
 };
 
 /** does this movement belong to the instrument? the day scales take sideways drags, the dial only ones that start on its rim */
@@ -41,7 +42,7 @@ const claims = (x: Wid, g: Drag) => {
   return true;
 };
 
-function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel = false, moving = false, onDrop }: Props) {
+function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel = false, moving = false, onDrop, onCarry }: Props) {
   const t = useTheme();
   const layout = useLayout();
   const { s } = layout;
@@ -64,8 +65,10 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
   const mine = useRef(false); // this touch became a drag of the instrument
   const pos = useRef(new Animated.ValueXY()).current;
   const [lifted, setLifted] = useState(false);
-  const cb = useRef({ i, x, onTap, onHold, onSwipe, onDrag, onDrop, edit, s, k, ox, oy });
-  cb.current = { i, x, onTap, onHold, onSwipe, onDrag, onDrop, edit, s, k, ox, oy };
+  const cb = useRef({ i, x, onTap, onHold, onSwipe, onDrag, onDrop, onCarry, edit, s, k, ox, oy });
+  cb.current = { i, x, onTap, onHold, onSwipe, onDrag, onDrop, onCarry, edit, s, k, ox, oy };
+  const self = useRef<React.ComponentRef<typeof View>>(null);
+  const carry = useRef(false);
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -81,8 +84,9 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
         }
         hold.current = setTimeout(() => {
           held.current = true;
+          carry.current = false;
           setDown(false);
-          cb.current.onHold(cb.current.i);
+          noteHeld(self.current, () => cb.current.onHold(cb.current.i));
         }, 380);
       },
       onPanResponderMove: (_, g) => {
@@ -97,6 +101,15 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
           return;
         }
         if (held.current) {
+          // held and then moved: as on other launchers the card closes and the widget follows the finger
+          if (far > 16 * c.s) {
+            if (!carry.current) {
+              carry.current = true;
+              c.onCarry?.(c.i);
+              setLifted(true);
+            }
+            pos.setValue({ x: g.dx, y: g.dy });
+          }
           return;
         }
         const at: Drag = { x: start.current.x + g.dx / c.s / c.k, y: start.current.y + g.dy / c.s / c.k, x0: start.current.x, y0: start.current.y };
@@ -120,6 +133,13 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
         setDown(false);
         gesture.busy = false;
         if (held.current) {
+          if (carry.current) {
+            carry.current = false;
+            pos.setValue({ x: 0, y: 0 });
+            setLifted(false);
+            const step = (CELL + GAP) * c.s;
+            c.onDrop?.(c.i, Math.round(g.dx / step), Math.round(g.dy / step));
+          }
           return;
         }
         if (mine.current) {
@@ -160,6 +180,7 @@ function WidgetView({ i, x, d, onTap, onHold, onSwipe, onDrag, edit = false, sel
   const radius = (x.w === 4 ? 30 : x.w === 2 && x.h === 2 ? 36 : 38) * s;
   return (
     <Animated.View
+      ref={self}
       {...pan.panHandlers}
       accessible
       accessibilityRole="button"
