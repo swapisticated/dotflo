@@ -46,7 +46,8 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
   const at = useRef({ x: touch.x, y: touch.y }).current; // the place stays where the hold was, whatever is touched next
   useEffect(() => {
     if (canBuzz) {
-      Vibration.vibrate(8);
+      // 8 ms ran but could not be felt on a moto g34, whose touch strength is set low: its motor needs longer to get going
+      Vibration.vibrate(30);
     }
     Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
   }, [v]);
