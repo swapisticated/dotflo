@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Linking, PanResponder, Pressable, ScrollView, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useSharedValue } from 'react-native-reanimated';
-import { AppButton, Head, Ic, useLayout, useTheme } from './kit';
+import Re, { FadeIn, FadeInDown, ZoomIn, useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { AppButton, Ic, useLayout, useTheme } from './kit';
 import { SANS } from '../lib/theme';
 import { dotText } from '../lib/dots';
 import { allApps, mostUsed, nameOf, search, visible, type AppInfo } from '../lib/search';
@@ -236,6 +236,7 @@ function DrawerView(p: DrawerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.apps, p.names, ctx, hid, showHid, cellOf, per, lined]);
 
+  const drumKept = useRef<{ sig: string; cells: DialCell[] }>({ sig: '', cells: [] });
   // the dial view: every app as a name on the drum, the most used first
   const dial = view === 'dial';
   const drum: DialCell[] = useMemo(
@@ -244,8 +245,16 @@ function DrawerView(p: DrawerProps) {
         return [];
       }
       const one = (a: AppInfo, used: boolean): DialCell => ({ key: (used ? 'u' : '') + a.packageName, label: nameOf(a, p.names), app: a, used, badge: p.unreadPkg(a), onPress: () => (cur.current.pick ? cur.current.onPick(a) : cur.current.onOpenApp(a, NO_EVENT)), onLong: () => !cur.current.pick && setMenu(a) });
-      // every app a to z. the most used and the new ones are keys above the first name (dialTop), not names
-      return allApps(ctx).map(a => one(a, false));
+      // every app a to z. the most used and the new ones are keys above the first name (dialTop), not names.
+      // the same cells are handed on while they show the same, so the drum is not gone through again for a list
+      // that only became a new array
+      const next = allApps(ctx).map(a => one(a, false));
+      const sig = next.map(c => `${c.key}:${c.label}:${c.badge ? 1 : 0}:${c.app.updated}`).join('|');
+      if (sig === drumKept.current.sig) {
+        return drumKept.current.cells;
+      }
+      drumKept.current = { sig, cells: next };
+      return next;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dial, ctx, p.names, p.unreadPkg],
@@ -366,7 +375,21 @@ function DrawerView(p: DrawerProps) {
   const count = (l: string) => visible(ctx).filter(a => (/[a-z]/i.test(nameOf(a, p.names)[0] ?? '') ? nameOf(a, p.names)[0].toUpperCase() : '#') === l).length;
   const sub = scrub ? `${count(scrub)} ${count(scrub) === 1 ? 'app' : 'apps'}` : warn || (p.rename ? q.trim() || 'type a new name' : query ? (hits.length ? answers[0].label : 'nothing on this phone') : p.pick ? 'for this spot' : `${visible(ctx).length} installed`);
   // the keyboard's height is counted from above the gesture bar, the screen's from its very bottom
-  const barBottom = p.kb > 0 ? p.kb + bottom + 8 * s : Math.max(30 * s, bottom + 14 * s);
+  const barRest = Math.max(30 * s, bottom + 14 * s); // where the field stands with no keyboard
+  // the keyboard has to be taller than this before it reaches the field. android's height for it is counted from the
+  // very bottom of the screen, gesture bar included (measured: adding the bar again left the field 25 units too high)
+  const barGap = Math.max(1, barRest - 8 * s);
+  // the search field rides on the keyboard's own animation: android's frame-by-frame height of the keyboard, read on
+  // the ui thread (the way native apps and other launchers do it), so the two move as one thing, up and down.
+  // it used to wait for the height the keyboard settled on and jump; two tries at faking the motion were worse
+  const board = useAnimatedKeyboard({ isStatusBarTranslucentAndroid: true, isNavigationBarTranslucentAndroid: true });
+  const ride = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.max(0, board.height.value - barGap) }] }));
+  // nothing in the list is laid out again for the keyboard (CLAUDE.md 1b, 6): the lists keep the size they have
+  // without it and the keyboard simply stands over their lower part. it used to be otherwise: the drum was made
+  // short when the keyboard came and tall again 60 ms after it had gone, and until then the place under the
+  // keyboard was blank. the cover under the field rides with the field; the answers' box alone gives way, so its
+  // lowest answer stays on the field
+  const above = useAnimatedStyle(() => ({ marginBottom: Math.max(0, board.height.value - barGap) }));
   const wide = 360 - 2 * M - GUTTER; // the list leaves the rail its gutter at the right
   const cw = wide / per; // one column of the grid
 
@@ -381,6 +404,21 @@ function DrawerView(p: DrawerProps) {
     <Pressable key={c.key} onPress={c.onPress} onLongPress={c.onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={c.label} style={({ pressed }) => [{ opacity: c.dim ? 0.45 : 1, backgroundColor: pressed && lined ? t.sf : 'transparent' }, style]}>
       {children}
     </Pressable>
+  );
+  // the head's two lines, the same whatever it says (searching, or something about now): the name big, the line
+  // under it small, as in the mock the owner chose. the launcher's own headline has both lines big, and at that size
+  // the second ran under the number and was cut
+  const lines = (a: string, b: string, room: number) => (
+    <>
+      <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 30 * s, lineHeight: 32 * s, fontWeight: '700', letterSpacing: -1 * s, color: t.ink, includeFontPadding: false, paddingRight: room }}>
+        {a}
+      </Text>
+      {b ? (
+        <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 15 * s, lineHeight: 20 * s, marginTop: 4 * s, color: t.lab, includeFontPadding: false }}>
+          {b}
+        </Text>
+      ) : null}
+    </>
   );
   const drawRow = (item: Item) => {
     if (item.t === 'sec') {
@@ -451,9 +489,12 @@ function DrawerView(p: DrawerProps) {
     );
   };
   // the dial view: the keys of the list's own first sections (most used, new), set in the room above the first name
+  // drawn again only when what the keys show changes, not when the list merely became a new array
+  const topEnd = items.findIndex(it => it.t === 'sec' && it.go);
+  const topSig = items.slice(0, Math.max(0, topEnd)).map(it => (it.t === 'tiles' ? it.cells.map(c => `${c.key}:${c.badge ? 1 : 0}:${c.app?.updated ?? 0}`).join(',') : it.t === 'sec' ? it.text : '')).join('|');
   const dialTop = useMemo(
     () => {
-      const end = items.findIndex(it => it.t === 'sec' && it.go);
+      const end = topEnd;
       return dial && end > 0 ? (
         <View style={{ paddingLeft: M * s, paddingRight: (M + GUTTER) * s }}>
           {items.slice(0, end).map((it, i) => (
@@ -463,7 +504,7 @@ function DrawerView(p: DrawerProps) {
       ) : null;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dial, items, view, s, t],
+    [dial, topSig, view, s, t],
   );
 
   // ---------- the list is drawn once and kept ----------
@@ -515,19 +556,10 @@ function DrawerView(p: DrawerProps) {
           rail they say that; otherwise they say something about now (lib/between.ts). a display in coloured squares
           stood here for a day, after two desk timers the owner had shown: he threw it out as a bad copy of a good thing */}
       {query || p.rename || p.pick || scrub ? (
-        <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: M * s }} />
+        <Re.View key={'h' + title} entering={FadeIn.duration(180)} style={{ minHeight: 70 * s, paddingHorizontal: M * s }}>{lines(title, sub, 0)}</Re.View>
       ) : (
-        <View style={{ minHeight: 70 * s, paddingHorizontal: M * s }}>
-          {/* as in the mock the owner chose: the name big, the line under it small. the headline's own second line
-              is as big as the first, and at that size it ran under the number and was cut */}
-          <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 30 * s, lineHeight: 32 * s, fontWeight: '700', letterSpacing: -1 * s, color: t.ink, includeFontPadding: false, paddingRight: num ? (num.width + 60) * s : 0 }}>
-            {p.say.name}
-          </Text>
-          {p.say.small ? (
-            <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 15 * s, lineHeight: 20 * s, marginTop: 4 * s, color: t.lab, includeFontPadding: false }}>
-              {p.say.small}
-            </Text>
-          ) : null}
+        <Re.View key={'s' + p.say.name} entering={FadeIn.duration(220)} style={{ minHeight: 70 * s, paddingHorizontal: M * s }}>
+          {lines(p.say.name, p.say.small, num ? (num.width + 60) * s : 0)}
           {num ? (
             <View pointerEvents="none" accessible accessibilityLabel={`${p.say.num} ${p.say.unit ?? ''}`} style={{ position: 'absolute', right: M * s, top: 0, height: 32 * s, flexDirection: 'row', alignItems: 'center', gap: 8 * s }}>
               <Svg width={num.width * s} height={num.height * s} viewBox={`0 0 ${Math.max(1, num.width)} ${num.height}`}>
@@ -540,16 +572,16 @@ function DrawerView(p: DrawerProps) {
               ) : null}
             </View>
           ) : null}
-        </View>
+        </Re.View>
       )}
 
       {/* nothing typed: the whole list. it stays mounted under the answers, so going back to it costs nothing */}
       {/* the drum takes what is left between the head and the cover over the search field. the room is measured, not
           worked out: worked out, it came 30 px too tall on this phone and the last name went under the field */}
       {dialOn ? (
-        <View style={{ flex: 1, marginBottom: barBottom + 66 * s }} onLayout={e => setDialH(Math.round(e.nativeEvent.layout.height))}>
+        <Re.View entering={FadeIn.duration(200)} style={{ flex: 1, marginBottom: barRest + 66 * s }} onLayout={e => setDialH(Math.round(e.nativeEvent.layout.height))}>
           {dialH > 0 ? <Dial cells={drum} ctl={dialCtl} y={dialY} height={dialH} top={dialTop} /> : null}
-        </View>
+        </Re.View>
       ) : null}
       <ScrollView
         ref={list}
@@ -568,14 +600,21 @@ function DrawerView(p: DrawerProps) {
 
       {/* typed: the answers stand on the field, the best one lowest, where the thumb already is */}
       {query ? (
+        <Re.View entering={FadeInDown.duration(200)} style={[{ flex: 1 }, above]}>
         <FlatList
           inverted
           data={answers}
           keyExtractor={a => a.key}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: (M - 8) * s, paddingTop: barBottom + 64 * s }}
-          renderItem={({ item: a, index }) => (
+          contentContainerStyle={{ paddingHorizontal: (M - 8) * s, paddingTop: barRest + 64 * s }}
+          renderItem={({ item: a, index }) =>
+            dial && DOTTABLE.test(a.label) ? (
+              // in the dial view every answer is a name in dots, as on the drum: an app, a person, a thing to do. the
+              // best one bright and lowest, the others fainter the further up they are. only an answer with a sign the
+              // dot letters do not have (a sum's "=") stays in ordinary type
+              <DialAnswer label={a.label} sub={a.sub ?? (index === 0 ? 'open' : '')} app={a.app} glyph={a.glyph} far={index} onPress={a.onPress} onLong={a.onLong} />
+            ) : (
             <Pressable
               onPress={a.onPress}
               onLongPress={a.onLong}
@@ -595,7 +634,8 @@ function DrawerView(p: DrawerProps) {
               </Text>
               {a.sub || index === 0 ? <Text style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab }}>{a.sub ?? 'open'}</Text> : null}
             </Pressable>
-          )}
+            )
+          }
           ListHeaderComponent={
             p.open && !p.people && !p.pick ? (
               <Pressable onPress={async () => (await askContacts()) && p.onClose()} style={{ alignSelf: 'center', height: 32 * s, justifyContent: 'center' }}>
@@ -604,13 +644,14 @@ function DrawerView(p: DrawerProps) {
             ) : undefined
           }
         />
+        </Re.View>
       ) : null}
 
-      {letters.length > 1 && p.kb === 0 && !query && !p.rename && !dial ? <Rail kind={rail} letters={letters} cur={inView} onLetter={rail === 'dots' ? setUnder : noLetter} onKeys={openKeys} top={Math.max(dy + 136 * s, top + 100 * s)} bottom={barBottom + 66 * s} onJump={jumpTo} /> : null}
+      {letters.length > 1 && p.kb === 0 && !query && !p.rename && !dial ? <Rail kind={rail} letters={letters} cur={inView} onLetter={rail === 'dots' ? setUnder : noLetter} onKeys={openKeys} top={Math.max(dy + 136 * s, top + 100 * s)} bottom={barRest + 66 * s} onJump={jumpTo} /> : null}
 
       {/* the list ends above the field: nothing shows through or under it */}
-      {query ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: barBottom + 66 * s, backgroundColor: t.bg }} />}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: M * s, right: M * s, bottom: barBottom, flexDirection: 'row', alignItems: 'center', gap: 10 * s }}>
+      {query ? null : <Re.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: -h, height: barRest + 66 * s + h, backgroundColor: t.bg }, ride]} />}
+      <Re.View pointerEvents="box-none" style={[{ position: 'absolute', left: M * s, right: M * s, bottom: barRest, flexDirection: 'row', alignItems: 'center', gap: 10 * s }, ride]}>
         <View style={{ flex: 1, height: 54 * s, borderRadius: 27 * s, backgroundColor: t.sf, flexDirection: 'row', alignItems: 'center', gap: 10 * s, paddingHorizontal: 20 * s }}>
           <Ic name="search" size={20 * s} color={t.lab} />
           <TextInput
@@ -632,20 +673,23 @@ function DrawerView(p: DrawerProps) {
             selectionColor={t.acc}
             style={{ fontFamily: SANS, flex: 1, minWidth: 0, fontSize: 17 * s, color: t.ink, padding: 0 }}
           />
-          {q || dialOn ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={q ? 'clear' : 'close'} hitSlop={12} onPress={() => (q ? setQ('') : p.onClose())}>
-              <Ic name="close" size={16 * s} color={t.lab} />
-            </Pressable>
-          ) : null}
+          {/* no cross in the field (the owner's call). in the dial view, where the knob stands in place of the close
+              key, the list closes by pulling the head down, by back, or by home */}
         </View>
         {dialOn ? (
-          <Knob ctl={dialCtl} cells={drum} y={dialY} size={62} />
+          <Re.View key="knob" entering={ZoomIn.duration(180)}>
+            <Knob ctl={dialCtl} cells={drum} y={dialY} size={62} />
+          </Re.View>
         ) : (
-          <AppButton size={54} label="close" round tile onPress={p.onClose}>
-            <Ic name="close" size={20 * s} />
-          </AppButton>
+          // in the dial view this key stands where the knob was a moment ago (the knob gives way while something is
+          // typed), so it is the knob's size: the row and the field beside it do not move when the first letter comes
+          <Re.View key="close" entering={ZoomIn.duration(180)}>
+            <AppButton size={dial ? 62 : 54} label={q ? 'clear' : 'close'} round tile onPress={() => (q ? setQ('') : p.onClose())}>
+              <Ic name="close" size={20 * s} />
+            </AppButton>
+          </Re.View>
         )}
-      </View>
+      </Re.View>
 
       {keys && letters.length ? <LetterKeys letters={letters} onClose={() => setKeys(false)} onPick={row => (jumpTo(row), setKeys(false))} /> : null}
       {menu ? (
@@ -667,6 +711,38 @@ function DrawerView(p: DrawerProps) {
 }
 
 const BLOCK = 12; // rows in a block
+
+/** an app found by typing, drawn as the dial view draws apps: its name in dots, its icon small at the left */
+const DOTTABLE = /^[a-z0-9 :;?!.,+\-%/]+$/i; // what the dot letters can write
+const DialAnswer = React.memo(function DialAnswer({ label, sub, app, glyph, far, onPress, onLong }: { label: string; sub: string; app?: AppInfo; glyph?: string; far: number; onPress: (e: GestureResponderEvent) => void; onLong?: () => void }) {
+  const t = useTheme();
+  const { s } = useLayout();
+  const g = useMemo(() => dotText(label.slice(0, 13).trim(), 3, 1.2), [label]);
+  const mark = useMemo(() => dotText(DOTTABLE.test(glyph ?? '') ? (glyph ?? '') : label.slice(0, 1), 3, 1.2), [glyph, label]);
+  return (
+    <Pressable onPress={onPress} onLongPress={onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub}` : label} style={{ height: 44 * s, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 * s, paddingRight: 8 * s, opacity: [1, 0.66, 0.5, 0.4][Math.min(3, far)] }}>
+      <View pointerEvents="none" style={{ width: 56 * s }}>
+        {app ? (
+          <AppButton app={app} round size={40} glyph={28} label={label} flat />
+        ) : (
+          // not an app: its first letter in dots, in the colour and at the size the icons have. no filled circle:
+          // nothing else on this view has one
+          <View style={{ width: 40 * s, height: 40 * s, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={mark.width * s} height={mark.height * s} viewBox={`0 0 ${Math.max(1, mark.width)} ${mark.height}`}>
+              <Path d={mark.paths.join('')} fill={t.acc} />
+            </Svg>
+          </View>
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Svg width={g.width * s} height={g.height * s} viewBox={`0 0 ${Math.max(1, g.width)} ${g.height}`}>
+          <Path d={g.paths.join('')} fill={t.ink} />
+        </Svg>
+      </View>
+      {sub ? <Text style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab }}>{sub}</Text> : null}
+    </Pressable>
+  );
+});
 
 /** a block of rows. it is drawn again only when what its rows show, or the look of the list, changes */
 const Block = React.memo(

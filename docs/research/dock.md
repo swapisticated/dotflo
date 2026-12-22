@@ -151,3 +151,89 @@ ours has 1, 2, 3 and 5.
 **then: the look**, in a mock first: the 9 by 9 circle cut and to the edge with faint dots; the pill at the same pitch; the outer ring as a gauge.
 
 open, for the owner: tap opens the panel (ours, and android's way) or the app (apple's); whether codes stay, given android 15; what the pill is when nothing is live.
+
+## 7. the reasoning pass: what ours should be (a proposal, nothing here is built or decided)
+
+sections 1 to 6 say what others do and what is broken. this section is the answer to "feature rich, usable, informative": what the dock's display could be if it is to stand beside the island and the now bar and be the more layered one. every line is a proposal for the owner.
+
+### 7.1 where ours can be better than theirs, and why
+
+| theirs | the weakness | ours |
+|---|---|---|
+| island: at the top, round the camera | out of the thumb's reach; tap leaves for the app | in the dock, under the thumb: it can be worked, not only read |
+| now bar: at the foot of the lock screen | once unlocked it goes to the top left | it is on the home all the time |
+| android chips: 96 dp, seven characters | no controls at all without opening the notification | 26 columns of dots and a panel of keys |
+| all of them | one look for everything: an icon and text | a dot display: each kind can be drawn its own way (bars, a fill, a dial, running words) |
+
+so the three things to build on: **reach** (controls belong on it), **always there** (it can say what is next, not only what is now), **a display, not a label** (each kind has its own picture).
+
+### 7.2 five layers, each one step deeper
+
+1. **rest**: nothing is live. not an empty grille and not a dashboard. it says **what is next**, if something is within a few hours: the next event or alarm as a mark and a countdown ("14:30", "40m"). that is time-bound, so it is not the ambient information android and xiaomi keep out (weather, a share price). nothing next: the quiet grille, as now.
+2. **glance**: something is live. one mark and one value of seven characters or fewer. this is the pill today.
+3. **peek**: the moment something starts or changes in a way worth a look, the pill grows wide for about three seconds and says the long form once (the song's name, who is calling, "timer done", "charging · 1 h 20 to full"), then goes back to the glance. xiaomi does this on first appearance and not on updates; apple does it "briefly for updates". ours has it for a message only.
+4. **open**: a tap. the panel with the real controls of that one thing, and along its top **a row of everything live** (a small mark each) to go from one to another. this is oneplus's list of all cards, and it is the cure for "three things live and only a hidden swipe to reach them".
+5. **manage**: a hold. "hide this now", "never show this kind", then settings. every other system puts it there.
+
+gestures on the small pill, all optional on top of taps: sideways = the next live thing (exists); down = put this one away for now.
+
+### 7.3 what it can know, and how (android limits checked against section 1)
+
+| group | kinds | how the launcher learns it |
+|---|---|---|
+| **running** | timer, stopwatch, recording, screen recording, call, music, navigation, download, ride or delivery, hotspot | the notification listener: ongoing notifications with their clock, progress, category and buttons; media sessions in the system's own order |
+| **arriving** | a call coming in (answer, decline), a message, a code, an alarm ringing (snooze, stop), an event starting | the listener (call style gives the answer and decline actions; an alarm's notification has snooze and stop); the calendar we already read |
+| **passing** (three to five seconds, then gone) | plugged in with time to full, unplugged, low battery, silent or vibrate, do not disturb, torch, earbuds connected | the battery broadcast and `computeChargeTimeRemaining` (android 9 and later); the ringer-mode and interruption-filter broadcasts, which need no permission. earbuds: the name needs the nearby-devices permission, their battery has no public reading: **doubtful** |
+| **next** (rest only) | the next event, the next alarm | the calendar and the alarm clock we already read |
+
+not possible or not wise: reading the clipboard (android shows a "pasted from" notice every time: it would look like spying); codes on android 15 and later (hidden from listeners, section 2); weather and other ambient things as live items.
+
+### 7.4 each kind: glance, peek, open
+
+| kind | glance | peek (once) | open: controls |
+|---|---|---|---|
+| music | bars, bright up to where the song is | the title running past | back, play, next; **drag across the dots to seek**; which app; output |
+| call coming in | who, in running letters | the same, wide | answer, decline |
+| call | phone and the time | — | hang up, speaker, mute (the notification's own buttons) |
+| timer | the time left | "timer done" with the ring | pause, a minute more, stop |
+| stopwatch, recording | red dot and the time | — | pause, stop |
+| alarm soon / ringing | bell and minutes / bell, shaking | "alarm · 07:00" | skip this one / snooze, stop |
+| navigation | turn and distance | the street | open, end |
+| ride, delivery | stage and eta | the stage in words | open, call |
+| download | **the pill's own dots fill as it goes** | the name | cancel, open |
+| charging | **the field fills to the level** (samsung's idea, in dots) | "1 h 20 to full" | battery page |
+| low battery | battery and percent | "battery low" | battery saver, battery page |
+| silent, do not disturb | bell struck out, moon | the mode's name | — (passes) |
+| torch | torch, on | — | off |
+| message | who, then the words | — | reply here, read |
+| code | the code | — | copy |
+| next (rest) | mark and countdown | — | the event or alarm: open, skip |
+
+### 7.5 two at once, three at once
+
+- the first is the pill, the second the round one, and the round one **carries a value** wherever one exists (minutes, a ring that fills), never a bare picture where a number could be.
+- from three on: the round one shows the second, and a small count beside it says how many more. a tap on either opens the panel, whose top row has all of them.
+- order, most pressing first (a reading of what the systems agree on): a call coming in, a call, an alarm ringing, a code, a timer in its last minute, navigation, recording, a message arriving, a timer, a ride, music, a download, charging.
+- the passing group never takes the round one for more than its few seconds.
+
+### 7.6 the look and the motion (to be tried in a mock first)
+
+- the round display: 9 by 9 cut by the circle, to the edge, unlit dots faint (section 4). the pill at the same pitch.
+- one signature change between states: **the display is written again**, a bright column running across once (a board being rewritten), not a cross-fade. one moving view.
+- the split as now built (one motion, no scale). a neck between the two shapes that stretches and lets go is the next step, if the plain one still looks flat.
+- peek: the pill's real width grows, the words run once, it returns.
+
+### 7.7 what this costs, honestly
+
+- layers 2, 4 and 5 are mostly there or small: days of work, javascript only.
+- peek for every kind, the row of all live things, the fill for charging and downloads, seek by dragging: a week or so, javascript only.
+- the passing group and a call coming in: kotlin (two broadcast receivers and the call-style actions) and a rebuild.
+- the new round display and the pill at its pitch: every picture and digit is laid out again for 9 rows. the largest single piece.
+
+### 7.8 for the owner to decide
+
+1. rest: "what is next" (proposed), the quiet grille, or nothing at all.
+2. tap: opens the panel (proposed, android's way) or the app (apple's).
+3. peek on every start and change (proposed), or only for messages as now.
+4. codes: keep as best effort, or drop.
+5. messages in the pill at all: android keeps them out of live surfaces; ours shows them once and lets go.

@@ -178,6 +178,12 @@ export async function refreshApps(): Promise<void> {
 /** an app was installed, removed or updated: swap only its entry (kvaesitso does the same) */
 async function patchApp(pkg: string, kind: string) {
   const fresh = kind === 'removed' ? [] : ((await Sys.getAppsOf(pkg)) ?? []);
+  // most of these are about packages with nothing in the list (a system part updating itself), or leave the app as
+  // it was. those change nothing on screen, so nobody is told: telling cost a third of a second of redrawing each time,
+  // and they come in bursts of eight
+  if (same(fresh, appList.filter(a => a.packageName === pkg))) {
+    return;
+  }
   appList = [...appList.filter(a => a.packageName !== pkg), ...fresh];
   [...iconMap.keys()].filter(k => k.startsWith(pkg + '|')).forEach(k => iconMap.delete(k));
   log(`app ${kind}: ${pkg}`);

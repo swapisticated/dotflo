@@ -55,6 +55,11 @@ The owner had to say "it is laggy", "it shows blanks", "things are placed anywhe
 7. **An icon is an image, not hundreds of shapes**, wherever there is a choice.
 8. **Measure on the phone, and write the numbers in the report.** `adb shell dumpsys gfxinfo com.dotflo reset`, do the gesture, read it back. On the dev build: plain scrolling under 5% slow frames with a median near 10 ms; anything under a finger under about 15%. When it is worse, switch parts off one at a time to find the one that costs, instead of guessing.
 
+8a. **Anything that moves is checked in a recording, not a screenshot.** A still shows where a thing ends up, never how it got there. `adb shell screenrecord`, pull it, `ffmpeg -vf fps=30`, and measure the frames (where the thing is in each one). Take the number BEFORE changing anything too, so there is something to compare with. On 2026-12-22 the search field over the keyboard was "fixed" three times from stills and from a guess about what android sends; the fourth time it was recorded first and was right.
+8b. **A guess is not written as a fact.** "android sends this every frame", "android recreated the screen": both were said without looking and both were wrong. Look (log it, count it), or say it is a guess.
+8c. **One change at a time when the complaint is about feel**, or nobody can tell which change helped or hurt.
+8d. **Fix the kind, not the one.** When one thing on a screen waits for a state it should not wait for, look for every other thing on that screen that waits for the same state, before answering.
+
 **One way of doing each thing**
 9. **A kind of control looks the same and stands in the same place everywhere.** A choice is one bar under its name; a switch is at the right; a row that leads on has a chevron at the right. No second variant "for short ones".
 10. **A setting exists once.** One list of settings feeds the page, the groups and the search.
