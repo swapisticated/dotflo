@@ -64,6 +64,7 @@ export type Persisted = {
   clock: Clock;
   scheme: Scheme; // where the colours come from
   wall: boolean; // the wallpaper shows behind the home
+  plain: string; // not empty: the launcher keeps the phone's own wallpaper one plain colour, and this is the colour of the picture that was there, which the tones are still made from
   line: 'date' | 'own'; // the serif line under the clock: the date, or the user's own words
   words: string;
   fav: (Fav | null)[]; // the four people on keys
@@ -100,6 +101,7 @@ export const DEFAULTS: Persisted = {
   clock: 'dots',
   scheme: 'wall',
   wall: true,
+  plain: '',
   line: 'date',
   words: '',
   fav: [null, null, null, null],
@@ -200,6 +202,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.clock = CLOCKS.includes(raw.clock as Clock) ? (raw.clock as Clock) : 'dots';
   o.scheme = SCHEMES.includes(raw.scheme as Scheme) ? (raw.scheme as Scheme) : 'wall';
   o.wall = raw.wall !== false;
+  o.plain = typeof raw.plain === 'string' && /^#[0-9a-f]{6}$/i.test(raw.plain) ? raw.plain : '';
   o.line = raw.line === 'own' ? 'own' : 'date';
   o.words = typeof raw.words === 'string' ? raw.words.slice(0, 80) : '';
   o.fav = Array.isArray(raw.fav) && raw.fav.length === 4 ? raw.fav.map(okFav) : [null, null, null, null];

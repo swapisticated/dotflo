@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { AppInfo } from './search';
@@ -39,6 +39,8 @@ type Apps = {
   openBattery?(): void;
   pickWallpaper?(): void;
   setBackdrop?(color: string, wall: boolean): void;
+  setPlainWallpaper?(color: string): void;
+  forgetPlainWallpaper?(): void;
   openShade?(): void;
   lockScreen?(): Promise<boolean>;
   screenTime?(): Promise<number>; // minutes today, -1 when usage access is not given
@@ -359,17 +361,28 @@ export function useStatus(): Status {
 }
 
 // ---------- the wallpaper's colours ----------
-export function useWall(): WallColors | null {
+/** kept: a colour to make the tones from in place of the picture's own. used while the launcher has made the phone's wallpaper plain: that plain colour would otherwise be the picture's main colour, and the tones would go grey */
+export function useWall(kept = ''): WallColors | null {
   const [w, setW] = useState<WallColors | null>(null);
+  const k = useRef(kept);
+  const again = useRef(() => {});
+  useEffect(() => {
+    k.current = kept;
+    again.current();
+  }, [kept]);
   useEffect(() => {
     // android's own colour sets (its material colours) reached the app stale after a wallpaper change, and on some phones
     // follow the lock screen's picture. so when android gives the picture's main colour (`seed`), the tones are made here
     const pull = () =>
       Sys.getWallColors?.()
-        .then(v => (okWall(v) && typeof (v as { seed?: unknown }).seed === 'string' ? { ...v, ...fromSeed((v as unknown as { seed: string }).seed) } : v))
+        .then(v => {
+          const seed = k.current || (v as { seed?: unknown } | null)?.seed;
+          return okWall(v) && typeof seed === 'string' ? { ...v, ...fromSeed(seed), seed } : v;
+        })
         .then(v => setW(o => (okWall(v) ? (JSON.stringify(o) === JSON.stringify(v) ? o : v) : null)))
         .catch(() => {});
     pull();
+    again.current = pull;
     const e = DeviceEventEmitter.addListener('wallChanged', () => pull());
     const a = AppState.addEventListener('change', st => st === 'active' && pull());
     return () => {

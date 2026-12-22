@@ -641,6 +641,33 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         if (runCatching { a.startActivityForResult(gallery, 4712) }.isFailure) runCatching { a.startActivityForResult(files, 4712) }
     }
 
+    /**
+     * the phone's own home wallpaper replaced by one plain colour, the launcher's background (the owner's idea,
+     * 2026-12-23). with the wallpaper hidden the picture still showed for a moment behind an app shrinking on the way
+     * home: that part is drawn by the phone, not by us. if the picture is our own colour, there is nothing to see.
+     * only the home's picture (the lock screen keeps its own). the picture that was there is not kept: the settings
+     * row says so. set once for a colour: it is remembered, and not written again at every start
+     */
+    @ReactMethod
+    fun setPlainWallpaper(color: String) {
+        val c = runCatching { android.graphics.Color.parseColor(color) }.getOrNull() ?: return
+        val prefs = ctx.getSharedPreferences("dotflo", Context.MODE_PRIVATE)
+        if (prefs.getInt("plainWall", 1) == c) return
+        io.execute {
+            runCatching {
+                val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
+                WallpaperManager.getInstance(ctx).setBitmap(bmp, null, false, WallpaperManager.FLAG_SYSTEM)
+                prefs.edit().putInt("plainWall", c).apply()
+            }
+        }
+    }
+
+    /** the launcher no longer keeps the wallpaper plain: the next time it is asked to, it writes it again */
+    @ReactMethod
+    fun forgetPlainWallpaper() {
+        ctx.getSharedPreferences("dotflo", Context.MODE_PRIVATE).edit().remove("plainWall").apply()
+    }
+
     /** what is behind the home: a colour (#aarrggbb), and whether the wallpaper shows under it. see MainActivity.backdrop */
     @ReactMethod
     fun setBackdrop(color: String, wall: Boolean) {

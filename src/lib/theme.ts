@@ -58,7 +58,7 @@ export type Roles = {
   onsec: string;
 };
 /** lum: how bright the wallpaper is, 0 to 1. a brighter picture is dimmed more behind the home */
-export type WallColors = { dark: Roles; light: Roles; lum: number };
+export type WallColors = { dark: Roles; light: Roles; lum: number; seed?: string }; // seed: the picture's main colour, when android gives it
 
 /**
  * key: a tone above sf, for round keys that sit on a surface or straight on the wallpaper.

@@ -74,7 +74,7 @@ function useKeyboard() {
 
 function Launcher() {
   const st = store.useAll();
-  const wallC = useWall();
+  const wallC = useWall(st.plain);
   const theme = useMemo(() => makeTheme(st.dark, st.acc, st.scheme, wallC, st.wall), [st.dark, st.acc, st.scheme, wallC, st.wall]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const edgeRef = useRef(760); // below this line a touch belongs to android's gesture bar
@@ -699,6 +699,20 @@ function Launcher() {
     const a = Math.round(theme.dim * 255).toString(16).padStart(2, '0');
     Sys.setBackdrop?.(theme.pic ? `#${a}${theme.dark ? '000000' : 'ffffff'}` : theme.bg, theme.pic);
   }, [ready, theme.pic, theme.dim, theme.dark, theme.bg]);
+  // the phone's own wallpaper kept plain, in the background colour of the theme in use: written when the user switches
+  // that on, and again when the colour changes (dark to light). android remembers the last colour and does nothing
+  // when it is the same
+  // a home that already had the wallpaper hidden before this existed: the picture's colour is taken once, here
+  useEffect(() => {
+    if (ready && !st.wall && !st.plain && wallC?.seed) {
+      store.set({ plain: wallC.seed });
+    }
+  }, [ready, st.wall, st.plain, wallC?.seed]);
+  useEffect(() => {
+    if (ready && st.plain && !st.wall) {
+      Sys.setPlainWallpaper?.(theme.bg);
+    }
+  }, [ready, st.plain, st.wall, theme.bg]);
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
@@ -924,7 +938,12 @@ function Launcher() {
             onClose={() => setSheet(null)}
             onLayout={applySet}
             onEdit={() => (setSheet(null), enterEdit())}
-            onWallpaper={pickWallpaper}
+            onWallpaper={() => {
+              // a picture of the user's own again: the launcher stops keeping the wallpaper plain
+              st.plain && (store.set({ plain: '' }), Sys.forgetPlainWallpaper?.());
+              pickWallpaper();
+            }}
+            wallSeed={wallC?.seed ?? ''}
             onSetup={() => (setSheet(null), store.set({ done: false }))}
             onMsg={v => {
               store.set({ msg: v });

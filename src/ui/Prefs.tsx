@@ -69,6 +69,7 @@ export type PrefsProps = {
   onLayout: (s: SetName | 'own') => void;
   onEdit: () => void;
   onWallpaper: () => void;
+  wallSeed?: string; // the wallpaper's main colour, '' or absent when android does not give it
   onSetup: () => void;
   onMsg: (v: boolean) => void;
   onPeople: (v: boolean) => void;
@@ -251,7 +252,14 @@ export function Prefs(p: PrefsProps) {
       { id: 'dark', cat: 'look', sec: 'colours', icon: 'moon', title: 'dark or light', kind: 'choice', value: st.dark ? 'dark' : 'light', opts: [['dark', 'dark'], ['light', 'light']], set: x => save({ dark: x === 'dark' }) },
       { id: 'scheme', cat: 'look', sec: 'colours', icon: 'palette', title: 'where the colours come from', help: 'the wallpaper, a calmer tone of it, or one colour you choose.', hide: !p.wallColours, kind: 'choice', value: st.scheme, opts: [['wall', 'wallpaper', p.wallColours?.wall], ['quiet', 'muted', p.wallColours?.quiet], ['fixed', 'one colour', st.acc]], set: x => save({ scheme: x as Scheme }) },
       { id: 'acc', cat: 'look', sec: 'colours', icon: 'palette', title: 'the one colour', hide: !fixed, kind: 'swatch', value: st.acc, colours: ACCENTS, set: x => save({ acc: x }) },
-      { id: 'wall', cat: 'look', sec: 'wallpaper', icon: 'picture', title: 'show the wallpaper', help: 'off: a plain background behind the home screen.', kind: 'switch', on: st.wall, set: x => save({ wall: x }) },
+      // off also makes the phone's own home wallpaper plain, by itself (the owner's call: no second switch). the colour of
+      // the picture that was there is kept in `plain`, and the tones are still made from it
+      {
+        id: 'wall', cat: 'look', sec: 'wallpaper', icon: 'picture', title: 'show the wallpaper',
+        help: 'off: a plain background, and your home wallpaper is replaced by that colour so no picture flashes on the way home. the picture is not kept; choose one again below.',
+        kind: 'switch', on: st.wall,
+        set: x => (save({ wall: x, plain: x ? '' : p.wallSeed ?? '' }), x && Sys.forgetPlainWallpaper?.()),
+      },
       { id: 'wallpick', cat: 'look', sec: 'wallpaper', icon: 'picture', title: 'change the wallpaper', kind: 'action', go: p.onWallpaper },
       // icons
       { id: 'icons', cat: 'icons', sec: 'style', icon: 'grid', title: 'kind of icon', help: 'dot icons are drawn by the launcher. they are heavier to draw than one-colour icons.', kind: 'choice', value: st.icons, opts: [['plain', 'one colour'], ['dots', 'dot matrix']], set: x => save({ icons: x as 'dots' | 'plain' }) },
