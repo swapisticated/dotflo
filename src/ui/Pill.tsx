@@ -11,10 +11,11 @@ import type { MsgStyle } from '../lib/store';
 import type { PillOpt } from '../lib/store';
 import { SANS } from '../lib/theme';
 import { clr } from '../lib/timer';
-import { DISC, PAIRED, ROWS, TONES, face, pick, power, wxOf, type RestName, type Tone } from '../lib/rest';
-import { CONTROLS, FINE, FINE_DISC, LCOLS, LONG, LROWS, NOTE, cellsOf, fineCols, spots } from '../lib/field';
-import { MARK, tone } from '../lib/colour';
+import { DISC, PAIRED, ROWS, face, pick, power, wxOf, type RestName } from '../lib/rest';
+import { CONTROLS, FINE, FINE_DISC, LCOLS, LONG, LROWS, NOTE, cellsOf, fineCols } from '../lib/field';
+import { DOCK, RestDots } from './Field';
 import { log } from '../lib/perf';
+export { DOCK, RestDots };
 export { FINE_DISC, fineCols };
 import { Ic, gesture, useLayout, useTheme } from './kit';
 
@@ -48,27 +49,7 @@ const PITCH = 9.6;
 // the picture itself (still drawn for 7 rows, or 9 by 9 for the circle) stands in the middle of that field.
 const NO_CELLS = new Map<number, string>();
 /** a live display's frame as cells for the field: ink, the quieter tone, the accent */
-export const DOCK = 60; // the one height of the dock: its two keys, the pill, the round display
 export const FINE_ROWS = 17; // DOCK units of pill
-
-/** k: the picture's dots are drawn k times as large (a 7 by 7 mark on the round display is doubled). cells may be empty: then it is only the field */
-export const RestDots = React.memo(function RestDots({ cells, cols, rows, w, h, round, k = 1 }: { cells: Map<number, string>; cols: number; rows: number; w: number; h: number; round?: boolean; k?: number }) {
-  const t = useTheme();
-  const { s } = useLayout();
-  const { pitch, list } = spots({ cols, rows, w, h, round, k });
-  const paths: Record<string, string> = {};
-  for (const p of list) {
-    const tone = (p.cell >= 0 ? cells.get(p.cell) : undefined) ?? 'off';
-    paths[tone] = (paths[tone] ?? '') + dot(p.cx, p.cy, pitch * (tone === 'off' ? 0.23 : 0.37));
-  }
-  return (
-    <Svg width={w * s} height={h * s} viewBox={`0 0 ${w} ${h}`}>
-      {paths.off ? <Path d={paths.off} fill={t.lab + '30'} /> : null}
-      {/* the pastels of a face at rest, and the launcher's own three for whatever is live: ink, a quieter one, the accent */}
-      {Object.keys(paths).map(key => (key === 'off' ? null : <Path key={key} d={paths[key]} fill={key === 'i' ? t.ink : key === 'm' ? t.lab : key === 'a' ? t.acc : t.dark ? TONES[key as Tone] : key === 'c' ? t.ink : tone(TONES[key as Tone], MARK.light, 1.8)} />))}
-    </Svg>
-  );
-});
 const PANEL = 252; // how tall the open panel is
 const RED = '#e5484d'; // only the key that ends a call
 const EMPTY = { kind: '', num: '', unit: '', name: '', sub: '', strip: 'line' as const, part: -1 };

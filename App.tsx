@@ -29,7 +29,7 @@ import { LivePill } from './src/ui/Pill';
 import type { Mark } from './src/ui/Clock';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
-import { type Choices } from './src/lib/setup';
+import { LAYOUTS, colours, type Choices } from './src/lib/setup';
 import { MessageSheet, Sheet, TasksSheet } from './src/ui/Sheets';
 import { Picker, WidgetSheet } from './src/ui/Edit';
 
@@ -258,21 +258,30 @@ function Launcher() {
   };
 
   // ----- first run: put the system's own dock and camera in the dock -----
-  const finish = useCallback(async (c: Choices) => {
-    const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
-    store.set({
-      done: true,
-      tray: Array.from({ length: 16 }, (_, i) => c.tray[i] ?? null),
-      dock: [ph ?? null, cam ?? null],
-      acc: c.acc,
-      scheme: 'wall',
-      auto: c.auto,
-      icons: c.icons,
-      msg: c.notif === true,
-      people: c.contacts === true,
-      loc: c.loc === true,
-    });
-  }, []);
+  const finish = useCallback(
+    async (c: Choices) => {
+      const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
+      const list = colours(!!wallC);
+      const col = list[Math.min(c.colour, list.length - 1)];
+      const wid = copySet(LAYOUTS[c.layout][0]);
+      store.set({
+        done: true,
+        tray: Array.from({ length: 16 }, (_, i) => c.tray[i] ?? null),
+        dock: [ph ?? null, cam ?? null],
+        dark: c.dark,
+        acc: col.acc,
+        scheme: col.scheme,
+        icons: c.icons,
+        wid,
+        own: null,
+        msg: c.msg,
+        people: c.people,
+        loc: c.loc,
+        cal: c.cal,
+      });
+    },
+    [wallC],
+  );
 
   // ----- actions -----
   const closeAll = useCallback(() => {
@@ -1008,7 +1017,7 @@ function Launcher() {
               onAdd={t => st.tasks.length < 5 && store.set(s => ({ tasks: [...s.tasks, [t.replace(/\s+/g, ' ').slice(0, 40), false] as Task] }))}
             />
           </Sheet>
-          {!st.done ? <Onboarding apps={apps} access={notif.access} onFinish={finish} /> : null}
+          {!st.done ? <Onboarding apps={apps} access={notif.access} wall={wallC} onFinish={finish} /> : null}
         </View>
       </LayoutCtx.Provider>
     </ThemeCtx.Provider>

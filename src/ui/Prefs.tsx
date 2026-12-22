@@ -5,7 +5,7 @@ import { Sys, useIconPacks } from '../lib/native';
 import { CLOCKS, MSG_STYLES, PILL_SHOW, set as store, useStore, type Clock, type MsgStyle, type Persisted, type PillShow, type Rail } from '../lib/store';
 import { REST, REST_WORDS, TIMED, type RestName } from '../lib/rest';
 import { RestPeek } from './Pill';
-import { ACCENTS, SANS, type Scheme } from '../lib/theme';
+import { ACCENTS, INK, SANS, type Scheme } from '../lib/theme';
 import type { Data } from '../lib/instr';
 import { ABOUT, ROWS, SETNAMES, SETS, type SetName, type Wid } from '../lib/widgets';
 import { Instrument } from './Instruments';
@@ -251,7 +251,7 @@ export function Prefs(p: PrefsProps) {
       // look
       { id: 'dark', cat: 'look', sec: 'colours', icon: 'moon', title: 'dark or light', kind: 'choice', value: st.dark ? 'dark' : 'light', opts: [['dark', 'dark'], ['light', 'light']], set: x => save({ dark: x === 'dark' }) },
       { id: 'scheme', cat: 'look', sec: 'colours', icon: 'palette', title: 'where the colours come from', help: 'the wallpaper, a calmer tone of it, or one colour you choose.', hide: !p.wallColours, kind: 'choice', value: st.scheme, opts: [['wall', 'wallpaper', p.wallColours?.wall], ['quiet', 'muted', p.wallColours?.quiet], ['fixed', 'one colour', st.acc]], set: x => save({ scheme: x as Scheme }) },
-      { id: 'acc', cat: 'look', sec: 'colours', icon: 'palette', title: 'the one colour', hide: !fixed, kind: 'swatch', value: st.acc, colours: ACCENTS, set: x => save({ acc: x }) },
+      { id: 'acc', cat: 'look', sec: 'colours', icon: 'palette', title: 'the one colour', hide: !fixed, kind: 'swatch', value: st.acc, colours: [INK, ...ACCENTS], set: x => save({ acc: x }) },
       // off also makes the phone's own home wallpaper plain, by itself (the owner's call: no second switch). the colour of
       // the picture that was there is kept in `plain`, and the tones are still made from it
       {
@@ -417,7 +417,7 @@ export function Prefs(p: PrefsProps) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 * s, paddingLeft: 38 * s }}>
             {r.colours.map(c => (
               // the chosen one changes shape as well as getting a ring
-              <Pressable key={c} accessibilityRole="radio" accessibilityLabel={`colour ${c}`} accessibilityState={{ selected: c === r.value }} hitSlop={4} onPress={() => r.set(c)} style={{ width: 34 * s, height: 34 * s, borderRadius: (c === r.value ? 11 : 17) * s, backgroundColor: c, borderWidth: c === r.value ? 2 : 0, borderColor: t.ink }} />
+              <Pressable key={c} accessibilityRole="radio" accessibilityLabel={`colour ${c}`} accessibilityState={{ selected: c === r.value }} hitSlop={4} onPress={() => r.set(c)} style={{ width: 34 * s, height: 34 * s, borderRadius: (c === r.value ? 11 : 17) * s, backgroundColor: c === INK ? t.ink : c, borderWidth: c === r.value ? 2 : 0, borderColor: c === INK ? t.lab : t.ink }} />
             ))}
           </View>
         ) : null}

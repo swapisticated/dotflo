@@ -34,6 +34,8 @@ export const LIGHT: Palette = {
 };
 
 export const ACCENTS = ['#ff5a1f', '#f2b01e', '#9fb58a', '#e0bfb9', '#6aa9ff'];
+/** no colour at all: the accent is the ink itself, white on dark and black on light. asked for by the owner as a choice beside the five */
+export const INK = 'ink';
 
 /**
  * how the home is coloured. the owner's rule: every variant is a choice for the user.
@@ -115,7 +117,7 @@ export function makeTheme(dark: boolean, acc: string, scheme: Scheme = 'fixed', 
   const p: Palette = r ? { bg: r.bg, sf: r.sf, tray: r.key, ink: r.ink, mut: r.faint, lab: r.soft, mid: r.faint, dot: r.key } : base;
   // a fixed accent was chosen on the dark theme and stays as it is there. on the light one it is the same colour at
   // the tone that reads there (all five were under 3 to 1 on light)
-  const fixed = dark ? acc : mark(acc, false);
+  const fixed = acc === INK ? p.ink : dark ? acc : mark(acc, false);
   const a = !r || scheme === 'fixed' ? fixed : scheme === 'wall' ? r.pri : r.sec;
   const on = !r || scheme === 'fixed' ? onColour(fixed) : scheme === 'wall' ? r.onpri : r.onsec;
   // nothing is laid over the wallpaper: the owner wants the picture as it is (it was darkened by a quarter to a half)
