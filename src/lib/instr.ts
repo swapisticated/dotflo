@@ -10,7 +10,7 @@ export type Day = { lo: number; hi: number; text: string; sky: Sky };
 export type Wx = Day & { temp: number; tomorrow: Day | null };
 /** one of the four people on keys */
 export type Fav = { name: string; number: string };
-export type Song = { title: string; artist: string; playing: boolean; duration: number; position: number; age: number; speed: number; at: number };
+export type Song = { title: string; artist: string; playing: boolean; duration: number; position: number; age: number; speed: number; at: number; art?: string };
 
 export type Data = {
   now: Date;

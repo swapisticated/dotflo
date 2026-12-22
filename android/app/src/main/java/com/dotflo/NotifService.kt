@@ -88,8 +88,26 @@ class NotifService : NotificationListenerService() {
             putDouble("position", (ps?.position ?: 0L).toDouble())
             putDouble("age", age.toDouble())
             putDouble("speed", (ps?.playbackSpeed ?: 1f).toDouble())
+            art(md, title)?.let { putString("art", it) }
         }
     }
+
+    /**
+     * the song's cover as a small file in the cache, for the panel to show behind itself. written once for each song
+     * (the name is made from the song's title and artist), and the one before it is deleted, so there is only ever one.
+     */
+    private fun art(md: MediaMetadata, title: String): String? = runCatching {
+        val bmp = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: return null
+        val name = "art_" + Integer.toHexString((title + "|" + (md.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "")).hashCode()) + ".jpg"
+        val f = java.io.File(cacheDir, name)
+        if (!f.exists()) {
+            cacheDir.listFiles { x -> x.name.startsWith("art_") }?.forEach { it.delete() }
+            val k = 480f / maxOf(bmp.width, bmp.height)
+            val small = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true) else bmp
+            java.io.FileOutputStream(f).use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, it) }
+        }
+        "file://" + f.absolutePath
+    }.getOrNull()
 
     fun togglePlay() {
         val c = controller() ?: return

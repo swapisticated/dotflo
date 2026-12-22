@@ -752,6 +752,42 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         cm.setPrimaryClip(ClipData.newPlainText("dotflo", text))
     }
 
+    /**
+     * minutes the phone has been in use today (every app's time in front, added up). android gives this only to an
+     * app the owner has allowed under "usage access"; without that the answer is -1.
+     */
+    @ReactMethod
+    fun screenTime(promise: Promise) {
+        runCatching {
+            val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            val mode = ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+            if (mode != android.app.AppOpsManager.MODE_ALLOWED) return promise.resolve(-1)
+            val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            // counted from the day's own events, so yesterday's use does not leak in: an app is in front from its
+            // "resumed" to its "paused"
+            val ev = usm.queryEvents(cal.timeInMillis, System.currentTimeMillis())
+            val e = android.app.usage.UsageEvents.Event()
+            var total = 0L
+            var since = 0L
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                when (e.eventType) {
+                    android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED -> if (since == 0L) since = e.timeStamp
+                    android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED, android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE -> if (since != 0L) { total += e.timeStamp - since; since = 0L }
+                }
+            }
+            if (since != 0L) total += System.currentTimeMillis() - since
+            promise.resolve((total / 60000).toInt())
+        }.onFailure { promise.resolve(-1) }
+    }
+
+    /** the phone's page where "usage access" is given */
+    @ReactMethod
+    fun openUsageAccess() {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
     /** turns the screen off, as the power key does. false when the lock service is not switched on yet (see LockService) */
     @ReactMethod
     fun lockScreen(promise: Promise) = promise.resolve(LockService.lock())

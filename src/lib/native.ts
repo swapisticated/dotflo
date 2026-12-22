@@ -41,6 +41,8 @@ type Apps = {
   setBackdrop?(color: string, wall: boolean): void;
   openShade?(): void;
   lockScreen?(): Promise<boolean>;
+  screenTime?(): Promise<number>; // minutes today, -1 when usage access is not given
+  openUsageAccess?(): void;
   openAccessibilitySettings?(): void;
 };
 
@@ -83,6 +85,7 @@ export type Media = {
   age: number;
   speed: number;
   at: number; // when this state reached js
+  art?: string; // the cover as a small file, when the player gives one
 };
 
 type NotifState = { access: boolean; messages: Msg[]; media: (Omit<Media, 'at'> & { at?: number }) | null; live?: Live[] };
