@@ -6,6 +6,7 @@ import type { IconStyle } from './iconStyle';
 import type { Task } from './faces';
 import { DEFAULT_WID, sanitizeWid, withClock, type Wid } from './widgets';
 import type { Fav } from './instr';
+import { REST, REST_DEFAULT, type RestName } from './rest';
 
 // the choices of the instruments home. the owner's rule: every variant is a choice for the user, not something he picks one of
 /** the alphabet at the edge of the app list: dots that turn into letters, letters on a scale, or a grid of letter keys */
@@ -23,12 +24,14 @@ export type PillOpt = {
   msg: MsgStyle; // a message comes one word at a time, as a running line, or in a pill as wide as the dock
   split: boolean; // with two live things the second sits beside the pill in a small round display
   ring: boolean; // a ring of dots when something finishes
+  rest: RestName[]; // what it may show when nothing is live (lib/rest.ts)
 };
 export const PILL_DEFAULTS: PillOpt = {
   show: { messages: true, codes: true, calls: true, apps: true, timer: true, alarm: true, torch: true, battery: true, music: true },
   msg: 'words',
   split: true,
   ring: true,
+  rest: REST_DEFAULT,
 };
 
 const KEY = 'dotflo.v1';
@@ -61,6 +64,7 @@ export type Persisted = {
   clock: Clock;
   scheme: Scheme; // where the colours come from
   wall: boolean; // the wallpaper shows behind the home
+  plain: string; // not empty: the launcher keeps the phone's own wallpaper one plain colour, and this is the colour of the picture that was there, which the tones are still made from
   line: 'date' | 'own'; // the serif line under the clock: the date, or the user's own words
   words: string;
   fav: (Fav | null)[]; // the four people on keys
@@ -97,6 +101,7 @@ export const DEFAULTS: Persisted = {
   clock: 'dots',
   scheme: 'wall',
   wall: true,
+  plain: '',
   line: 'date',
   words: '',
   fav: [null, null, null, null],
@@ -136,6 +141,7 @@ export function sanitizePill(v: unknown): PillOpt {
   o.msg = MSG_STYLES.includes(v.msg as MsgStyle) ? (v.msg as MsgStyle) : 'words';
   o.split = v.split !== false;
   o.ring = v.ring !== false;
+  o.rest = Array.isArray(v.rest) ? REST.filter(n => (v.rest as unknown[]).includes(n)) : [...REST_DEFAULT];
   return o;
 }
 
@@ -196,6 +202,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.clock = CLOCKS.includes(raw.clock as Clock) ? (raw.clock as Clock) : 'dots';
   o.scheme = SCHEMES.includes(raw.scheme as Scheme) ? (raw.scheme as Scheme) : 'wall';
   o.wall = raw.wall !== false;
+  o.plain = typeof raw.plain === 'string' && /^#[0-9a-f]{6}$/i.test(raw.plain) ? raw.plain : '';
   o.line = raw.line === 'own' ? 'own' : 'date';
   o.words = typeof raw.words === 'string' ? raw.words.slice(0, 80) : '';
   o.fav = Array.isArray(raw.fav) && raw.fav.length === 4 ? raw.fav.map(okFav) : [null, null, null, null];

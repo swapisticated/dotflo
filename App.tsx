@@ -29,7 +29,7 @@ import { LivePill } from './src/ui/Pill';
 import type { Mark } from './src/ui/Clock';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
-import { type Choices } from './src/lib/setup';
+import { LAYOUTS, colours, type Choices } from './src/lib/setup';
 import { MessageSheet, Sheet, TasksSheet } from './src/ui/Sheets';
 import { Picker, WidgetSheet } from './src/ui/Edit';
 
@@ -74,7 +74,7 @@ function useKeyboard() {
 
 function Launcher() {
   const st = store.useAll();
-  const wallC = useWall();
+  const wallC = useWall(st.plain);
   const theme = useMemo(() => makeTheme(st.dark, st.acc, st.scheme, wallC, st.wall), [st.dark, st.acc, st.scheme, wallC, st.wall]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const edgeRef = useRef(760); // below this line a touch belongs to android's gesture bar
@@ -258,21 +258,30 @@ function Launcher() {
   };
 
   // ----- first run: put the system's own dock and camera in the dock -----
-  const finish = useCallback(async (c: Choices) => {
-    const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
-    store.set({
-      done: true,
-      tray: Array.from({ length: 16 }, (_, i) => c.tray[i] ?? null),
-      dock: [ph ?? null, cam ?? null],
-      acc: c.acc,
-      scheme: 'wall',
-      auto: c.auto,
-      icons: c.icons,
-      msg: c.notif === true,
-      people: c.contacts === true,
-      loc: c.loc === true,
-    });
-  }, []);
+  const finish = useCallback(
+    async (c: Choices) => {
+      const [ph, cam] = await Promise.all([Sys.defaultApp('phone'), Sys.defaultApp('camera')]);
+      const list = colours(!!wallC);
+      const col = list[Math.min(c.colour, list.length - 1)];
+      const wid = copySet(LAYOUTS[c.layout][0]);
+      store.set({
+        done: true,
+        tray: Array.from({ length: 16 }, (_, i) => c.tray[i] ?? null),
+        dock: [ph ?? null, cam ?? null],
+        dark: c.dark,
+        acc: col.acc,
+        scheme: col.scheme,
+        icons: c.icons,
+        wid,
+        own: null,
+        msg: c.msg,
+        people: c.people,
+        loc: c.loc,
+        cal: c.cal,
+      });
+    },
+    [wallC],
+  );
 
   // ----- actions -----
   const closeAll = useCallback(() => {
@@ -643,6 +652,18 @@ function Launcher() {
     }),
   ).current;
 
+  // how long the phone has been used today, for the face that shows it. asked when the home comes to the front
+  const [used, setUsed] = useState(-1);
+  const wantsUsed = st.pill.rest.includes('used');
+  useEffect(() => {
+    if (!wantsUsed) {
+      return;
+    }
+    const pull = () => Sys.screenTime?.().then(v => setUsed(typeof v === 'number' ? v : -1)).catch(() => {});
+    pull();
+    const a = AppState.addEventListener('change', x => x === 'active' && pull());
+    return () => a.remove();
+  }, [wantsUsed]);
   // ----- back and home buttons -----
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -687,11 +708,29 @@ function Launcher() {
     const a = Math.round(theme.dim * 255).toString(16).padStart(2, '0');
     Sys.setBackdrop?.(theme.pic ? `#${a}${theme.dark ? '000000' : 'ffffff'}` : theme.bg, theme.pic);
   }, [ready, theme.pic, theme.dim, theme.dark, theme.bg]);
+  // the phone's own wallpaper kept plain, in the background colour of the theme in use: written when the user switches
+  // that on, and again when the colour changes (dark to light). android remembers the last colour and does nothing
+  // when it is the same
+  // a home that already had the wallpaper hidden before this existed: the picture's colour is taken once, here
+  useEffect(() => {
+    if (ready && !st.wall && !st.plain && wallC?.seed) {
+      store.set({ plain: wallC.seed });
+    }
+  }, [ready, st.wall, st.plain, wallC?.seed]);
+  useEffect(() => {
+    if (ready && st.plain && !st.wall) {
+      Sys.setPlainWallpaper?.(theme.bg);
+    }
+  }, [ready, st.plain, st.wall, theme.bg]);
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
   }
 
+  // the next thing with a time on it today: the alarm or the next event that has not begun, whichever is sooner
+  const nowMs = now.getTime();
+  const evAt = d.cal ? d.events.find(e => !e.allDay && e.t > nowMs)?.t ?? 0 : 0;
+  const nextAt = [status.alarm, evAt].filter(x => x > nowMs).sort((x, y) => x - y)[0] ?? 0;
   const trayApps = st.tray.map(get);
   const dockApps = st.dock.map(get);
   const slotName = (a: Slot) => a.kind + a.i;
@@ -761,7 +800,7 @@ function Launcher() {
                 input={{
                   otp: access ? otp : null,
                   tick: access ? tickMsg : null,
-                  msg: msg ? { from: msg.sender, text: msg.lines.at(-1) ?? '' } : null,
+                  msg: msg ? { from: msg.sender, text: msg.lines.at(-1) ?? '', at: msg.time } : null,
                   unread,
                   low,
                   level: status.level,
@@ -770,6 +809,10 @@ function Launcher() {
                   alarm: status.alarm,
                   torch,
                   lives: access ? notif.live : [],
+                  wx: d.weather?.text ?? '',
+                  deg: d.weather ? [d.weather.temp, d.weather.lo, d.weather.hi] : undefined,
+                  nextAt: nextAt,
+                  used,
                 }}
                 media={media}
                 opt={st.pill}
@@ -904,7 +947,12 @@ function Launcher() {
             onClose={() => setSheet(null)}
             onLayout={applySet}
             onEdit={() => (setSheet(null), enterEdit())}
-            onWallpaper={pickWallpaper}
+            onWallpaper={() => {
+              // a picture of the user's own again: the launcher stops keeping the wallpaper plain
+              st.plain && (store.set({ plain: '' }), Sys.forgetPlainWallpaper?.());
+              pickWallpaper();
+            }}
+            wallSeed={wallC?.seed ?? ''}
             onSetup={() => (setSheet(null), store.set({ done: false }))}
             onMsg={v => {
               store.set({ msg: v });
@@ -969,7 +1017,7 @@ function Launcher() {
               onAdd={t => st.tasks.length < 5 && store.set(s => ({ tasks: [...s.tasks, [t.replace(/\s+/g, ' ').slice(0, 40), false] as Task] }))}
             />
           </Sheet>
-          {!st.done ? <Onboarding apps={apps} access={notif.access} onFinish={finish} /> : null}
+          {!st.done ? <Onboarding apps={apps} access={notif.access} wall={wallC} onFinish={finish} /> : null}
         </View>
       </LayoutCtx.Provider>
     </ThemeCtx.Provider>

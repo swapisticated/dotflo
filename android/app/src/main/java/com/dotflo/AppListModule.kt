@@ -641,6 +641,33 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         if (runCatching { a.startActivityForResult(gallery, 4712) }.isFailure) runCatching { a.startActivityForResult(files, 4712) }
     }
 
+    /**
+     * the phone's own home wallpaper replaced by one plain colour, the launcher's background (the owner's idea,
+     * 2026-12-23). with the wallpaper hidden the picture still showed for a moment behind an app shrinking on the way
+     * home: that part is drawn by the phone, not by us. if the picture is our own colour, there is nothing to see.
+     * only the home's picture (the lock screen keeps its own). the picture that was there is not kept: the settings
+     * row says so. set once for a colour: it is remembered, and not written again at every start
+     */
+    @ReactMethod
+    fun setPlainWallpaper(color: String) {
+        val c = runCatching { android.graphics.Color.parseColor(color) }.getOrNull() ?: return
+        val prefs = ctx.getSharedPreferences("dotflo", Context.MODE_PRIVATE)
+        if (prefs.getInt("plainWall", 1) == c) return
+        io.execute {
+            runCatching {
+                val bmp = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
+                WallpaperManager.getInstance(ctx).setBitmap(bmp, null, false, WallpaperManager.FLAG_SYSTEM)
+                prefs.edit().putInt("plainWall", c).apply()
+            }
+        }
+    }
+
+    /** the launcher no longer keeps the wallpaper plain: the next time it is asked to, it writes it again */
+    @ReactMethod
+    fun forgetPlainWallpaper() {
+        ctx.getSharedPreferences("dotflo", Context.MODE_PRIVATE).edit().remove("plainWall").apply()
+    }
+
     /** what is behind the home: a colour (#aarrggbb), and whether the wallpaper shows under it. see MainActivity.backdrop */
     @ReactMethod
     fun setBackdrop(color: String, wall: Boolean) {
@@ -750,6 +777,42 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun copy(text: String) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("dotflo", text))
+    }
+
+    /**
+     * minutes the phone has been in use today (every app's time in front, added up). android gives this only to an
+     * app the owner has allowed under "usage access"; without that the answer is -1.
+     */
+    @ReactMethod
+    fun screenTime(promise: Promise) {
+        runCatching {
+            val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            val mode = ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+            if (mode != android.app.AppOpsManager.MODE_ALLOWED) return promise.resolve(-1)
+            val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+            val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            // counted from the day's own events, so yesterday's use does not leak in: an app is in front from its
+            // "resumed" to its "paused"
+            val ev = usm.queryEvents(cal.timeInMillis, System.currentTimeMillis())
+            val e = android.app.usage.UsageEvents.Event()
+            var total = 0L
+            var since = 0L
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e)
+                when (e.eventType) {
+                    android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED -> if (since == 0L) since = e.timeStamp
+                    android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED, android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE -> if (since != 0L) { total += e.timeStamp - since; since = 0L }
+                }
+            }
+            if (since != 0L) total += System.currentTimeMillis() - since
+            promise.resolve((total / 60000).toInt())
+        }.onFailure { promise.resolve(-1) }
+    }
+
+    /** the phone's page where "usage access" is given */
+    @ReactMethod
+    fun openUsageAccess() {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** turns the screen off, as the power key does. false when the lock service is not switched on yet (see LockService) */

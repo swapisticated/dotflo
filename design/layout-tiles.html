@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>dotflo: a layout of tiles under the wallpaper</title>
+<!-- a mock, not the app. drawn on 2026-12-23 as a first run and thrown out for that ("the opposite of a minimal
+     launcher"). kept by the owner as a concept for another home layout: the wallpaper at the top with one card on it,
+     and tiles edge to edge under it.
+     drawn after the two references the owner named (2026-12-23):
+       refs/ui/home-wallpaper-top-dark-tiles-below.png   a picture at the top with a dark card on it that holds one very
+         large word and small labels in its corners, a two-part switch under the card, a block of small spaced-out
+         text on the picture; under the picture, dark tiles edge to edge with hair gaps, each with a tiny label and a
+         very large number; a row of small pills where one is in the accent
+       refs/dotmatrix/dot-widgets-*.png   a card is: a name and a grey line under it at the top left, the value in
+         large dots, a small pill of marks at the right, a tiny chart with its ends labelled along the foot
+     three earlier tries were thrown out: a form on a black page, large tiles of my own invention, and one copied from
+     the wrong reference (a record player). all data is made up. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #e9e9e7; color: #55534e; font: 13px/1.5 "Inter Tight", Inter, system-ui, sans-serif; padding: 30px 28px 60px; }
+  h1 { font-size: 19px; color: #111110; letter-spacing: -.3px; }
+  .lead { max-width: 760px; margin: 6px 0 26px; }
+  .row { display: flex; gap: 44px; flex-wrap: wrap; align-items: flex-start; }
+  .col { width: 360px; }
+  .note { margin-top: 12px; font-size: 12.5px; }
+  .note b { color: #111110; font-weight: 600; }
+
+  .p { --bg: #0a0a0a; --sf: #1a1a19; --key: #2c2c2a; --ink: #f2f0eb; --lab: #a3a19b; --mut: #6f6d68; --acc: #ff5a1f; --on: #fff;
+       width: 360px; height: 760px; border-radius: 44px; background: var(--bg); color: var(--ink); position: relative; overflow: hidden;
+       font-family: "Inter Tight", Inter, system-ui, sans-serif; }
+  .p.light { --bg: #cfcdc8; --sf: #e8e6e1; --key: #c2c0ba; --ink: #111110; --lab: #5d5b56; --mut: #8a8882; }
+  .p, .p * { transition: background-color .3s, color .3s, fill .3s; }
+  .a { position: absolute; }
+  /* small spaced-out print, as on the reference's picture and tiles */
+  .mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace; font-size: 9.5px; letter-spacing: 1.1px; text-transform: uppercase; }
+  .tiny { font-size: 10.5px; color: var(--lab); }
+  /* the picture: stands in for the user's own wallpaper, which is what the app will show here */
+  .pic { left: 6px; top: 6px; width: 348px; border-radius: 40px 40px 34px 34px; overflow: hidden;
+         background: radial-gradient(120% 70% at 6% 128%, #0b1522 0 46%, transparent 46.4%), radial-gradient(150% 95% at 8% 124%, #dfe8f0 0 44%, #9bb3c8 47%, #5b7b98 52%, #2d4660 60%, #14212f 74%, #070b10 100%); }
+  .pic::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 40% at 82% 8%, rgba(255,255,255,.16), transparent 70%); }
+  .card { background: rgba(10, 10, 10, .93); border-radius: 18px; color: #f2f0eb; }
+  .word { font-weight: 400; letter-spacing: -3.4px; color: #f6f4ef; line-height: 1; }
+  .tag { background: var(--acc); color: #fff; border-radius: 5px; padding: 2px 6px; font-size: 9px; font-weight: 700; letter-spacing: .4px; }
+  .seg { background: rgba(10, 10, 10, .9); border-radius: 19px; padding: 4px; display: flex; gap: 3px; }
+  .seg span { height: 30px; padding: 0 15px; border-radius: 15px; display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: #c9c7c1; cursor: pointer; white-space: nowrap; }
+  .seg span.on { background: #3a3a38; color: #fff; }
+  .t { background: var(--sf); border-radius: 18px; overflow: hidden; }
+  .hit { cursor: pointer; }
+  .name { font-size: 21px; font-weight: 400; letter-spacing: -.6px; line-height: 22px; color: var(--ink); }
+  .sub { font-size: 12px; color: var(--mut); line-height: 15px; }
+  .huge { font-size: 64px; font-weight: 300; letter-spacing: -3px; line-height: 1; color: var(--ink); }
+  .marks { width: 26px; border-radius: 13px; background: var(--key); padding: 7px 0; display: grid; gap: 5px; place-items: center; font-size: 9.5px; color: var(--ink); }
+  .pillrow span { height: 22px; border-radius: 11px; background: var(--key); color: var(--lab); display: grid; place-items: center; cursor: pointer; }
+</style>
+
+<h1>first run: two screens, after the two references you named</h1>
+<p class="lead">a mock, not the app. the picture at the top stands in for the user's own wallpaper. on the second phone everything works: dark or light under the card, the row of colours, and each tile moves to its next setting when tapped.</p>
+
+<div class="row">
+  <div class="col"><div class="p" id="p1"></div><div class="note"><b>hello.</b> the picture with a dark card on it: one very large word, small labels in the corners, a tag in the accent. the two-part switch under the card is start and skip. small spaced-out print on the picture says what this is. under the picture, the launcher's own displays as tiles, with made-up readings: this is what the home will be made of.</div></div>
+  <div class="col"><div class="p" id="p2"></div><div class="note"><b>yours.</b> the same card, smaller. the switch under it is dark or light. the row of pills is the colour, the chosen one filled. the tiles are the other choices, each drawn as a dot card: a name, a grey line, the value, a small scale along the foot that shows which of its settings it is on. the last two tiles are the way back and the way on, with the number of the step very large.</div></div>
+</div>
+
+<script>
+const G = {'0':'3E5149453E','1':'00427F4000','2':'4261514946','3':'2141454B31','4':'1814127F10','5':'2745454539','6':'3C4A494930','7':'0171090503','8':'3649494936','9':'064949291E',':':'14',' ':'0000'};
+/** digits as dots. p: from one dot to the next */
+function dots(text, p, fill, r = .4) {
+  const c = []; for (const ch of text) { const g = G[ch] || G[' ']; for (let i = 0; i < g.length; i += 2) c.push(parseInt(g.substr(i, 2), 16)); c.push(0); } c.pop();
+  let s = `<svg width="${c.length * p}" height="${7 * p}">`;
+  c.forEach((b, x) => { for (let y = 0; y < 7; y++) if ((b >> y) & 1) s += `<circle cx="${x * p + p / 2}" cy="${y * p + p / 2}" r="${p * r}" fill="${fill}"/>`; });
+  return s + '</svg>';
+}
+const ic = (d, col = 'var(--ink)', w = 16) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = { phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>' };
+/** the foot of a dot card: a row of marks with its two ends labelled. at: which mark is "now", in the accent */
+const scale = (n, at, a, b, w, y) => `<div class="a" style="left:14px;${y == null ? 'bottom:11px' : `top:${y}px`}"><svg width="${w}" height="8">${[...Array(n)].map((_, i) => `<rect x="${(i / (n - 1)) * (w - 3)}" y="${i === at ? 0 : 3}" width="${i === at ? 3 : 1.2}" height="${i === at ? 8 : 3}" rx=".6" fill="${i === at ? 'var(--acc)' : 'var(--mut)'}"/>`).join('')}</svg><div class="mono" style="display:flex;justify-content:space-between;width:${w}px;color:var(--mut);margin-top:3px;font-size:8.5px"><span>${a}</span><span>${b}</span></div></div>`;
+const card = (step, word, size, bl, br, tag, top, h) => `
+  <div class="a card" style="left:12px;top:${top}px;width:336px;height:${h}px">
+    <div class="a tiny" style="left:14px;top:11px;color:#b9b7b1">dotflo</div>${tag ? `<div class="a tag" style="right:12px;top:11px">${tag}</div>` : ''}
+    <div class="a word" style="left:0;right:0;top:${(h - size) / 2 - 4}px;text-align:center;font-size:${size}px">${word}</div>
+    <div class="a tiny" style="left:14px;bottom:10px;color:#f2f0eb">${bl}</div><div class="a tiny" style="right:14px;bottom:10px;color:#f2f0eb">${br}</div>
+    <div class="a" style="left:100px;bottom:13px;display:flex;gap:3px">${[1, 2, 3, 4].map(i => `<i style="width:${i === step ? 22 : 9}px;height:9px;border-radius:5px;background:${i <= step ? '#f2f0eb' : '#3a3a38'};opacity:${i === step ? 1 : .55}"></i>`).join('')}</div>
+  </div>`;
+
+const st = { dark: true, acc: 2, icons: 0, set: 0, apps: 0 };
+// 'white' is no colour: the accent is the ink itself
+const ACC = [['white', '#f2f0eb', '#111110'], ['wall', '#9bb3c8', '#3f6282'], ['orange', '#ff5a1f', '#ce3f00'], ['yellow', '#f2b01e', '#966b00'], ['sage', '#9fb58a', '#647850'], ['blush', '#e0bfb9', '#896c66'], ['blue', '#6aa9ff', '#3573c4']];
+const SETS = [['two widgets', [[0, 0, 2, 2], [2, 0, 2, 2]]], ['only the clock', []], ['radio', [[0, 0, 4, 1], [0, 1, 2, 2], [2, 1, 2, 1], [2, 2, 1, 1], [3, 2, 1, 1]]], ['desk', [[0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 2, 1], [0, 1, 2, 2], [2, 1, 2, 2]]], ['board', [[0, 0, 4, 2], [0, 2, 2, 1], [2, 2, 2, 1]]]];
+const ICONS = ['one colour', 'dots'];
+const APPS = ['the four you use most', 'four you choose'];
+const turn = (k, n) => { st[k] = (st[k] + 1) % n; draw(); };
+const set = (k, v) => { st[k] = v; draw(); };
+
+function draw() {
+  const a = ACC[st.acc], acc = st.dark ? a[1] : a[2];
+  document.querySelectorAll('.p').forEach(p => { p.classList.toggle('light', !st.dark); p.style.setProperty('--acc', acc); });
+  const glyph = (n, w) => st.icons ? dots({ phone: '1', chat: '2', globe: '3', cam: '4' }[n], w / 9, 'var(--acc)') : ic(I[n], 'var(--acc)', w);
+
+  // ---- 1: hello ----
+  p1.innerHTML = `
+    <div class="a pic" style="height:436px"></div>
+    ${card(1, 'Hello', 84, 'step 1 of 4', 'about a minute', 'FIRST RUN', 46, 124)}
+    <div class="a seg" style="left:104px;top:182px"><span class="on">start ${ic(I.arrow, '#fff', 12)}</span><span>skip</span></div>
+    <div class="a mono" style="left:188px;top:250px;color:#e8eef4;line-height:16px">
+      <div style="opacity:.75;margin-bottom:10px">what this is</div>
+      a home screen<br>made of dots<br>apps, search, settings<br>where you expect them
+      <div style="margin-top:12px"><span style="opacity:.6">made for</span> one thumb</div>
+      <div style="margin-top:14px;font-size:8.5px;opacity:.9">⌜ start ⌟ &nbsp; ⌜ skip ⌟</div>
+    </div>
+
+    <div class="a t" style="left:6px;top:448px;width:348px;height:132px">
+      <div class="a" style="left:14px;top:12px"><div class="name">Time</div><div class="sub">wed 23 dec</div></div>
+      <div class="a" style="right:50px;top:16px">${dots('09:41', 6.2, 'var(--ink)', .41)}</div>
+      <div class="a marks" style="right:12px;top:14px">${ic(I.clock, 'var(--ink)', 12)}<span>24h</span></div>
+      ${scale(25, 10, '00', '24', 320)}
+    </div>
+    <div class="a t" style="left:6px;top:584px;width:172px;height:200px">
+      <div class="a" style="left:14px;top:12px"><div class="name">Weather</div><div class="sub">clear</div></div>
+      <div class="a" style="left:14px;top:62px">${dots('16', 6.2, 'var(--ink)', .41)}</div>
+      <div class="a marks" style="right:12px;top:58px">${ic(I.sun, 'var(--ink)', 12)}<span>°</span></div>
+      ${scale(13, 5, '14°', '26°', 144, 126)}
+    </div>
+    <div class="a t" style="left:182px;top:584px;width:172px;height:200px">
+      <div class="a" style="left:14px;top:12px"><div class="name">Battery</div><div class="sub">charging</div></div>
+      <div class="a" style="left:14px;top:62px">${dots('64', 6.2, 'var(--ink)', .41)}</div>
+      <div class="a marks" style="right:12px;top:58px">${ic(I.bolt, 'var(--ink)', 12)}<span>%</span></div>
+      ${scale(11, 6, '0', '100', 144, 126)}
+    </div>`;
+
+  // ---- 2: yours ----
+  const [setName, blocks] = SETS[st.set];
+  const lay = `<svg width="74" height="60" viewBox="0 0 74 60">${[...Array(16)].map((_, i) => `<circle cx="${9 + (i % 4) * 18.6}" cy="${7 + (i >> 2) * 15.4}" r="1.1" fill="var(--mut)"/>`).join('')}${blocks.map(([c, r, w, h]) => `<rect x="${c * 18.6 + 1}" y="${r * 15.4}" width="${w * 18.6 - 3}" height="${h * 15.4 - 3}" rx="3.5" fill="var(--ink)"/>`).join('')}</svg>`;
+  p2.innerHTML = `
+    <div class="a pic" style="height:214px"></div>
+    ${card(2, 'Yours', 62, 'step 2 of 4', 'change any of it later', '', 40, 96)}
+    <div class="a seg" style="left:122px;top:150px"><span class="${st.dark ? 'on' : ''}" onclick="set('dark',true)">dark</span><span class="${st.dark ? '' : 'on'}" onclick="set('dark',false)">light</span></div>
+
+    <div class="a pillrow mono" style="left:6px;top:226px;width:348px;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:8.5px;letter-spacing:.5px">
+      ${ACC.map((c, i) => `<span onclick="set('acc',${i})" style="${i === st.acc ? `background:${i ? (st.dark ? c[1] : c[2]) : 'var(--ink)'};color:${i === 0 ? 'var(--bg)' : i === 2 || i === 6 || !st.dark ? '#fff' : '#111110'};font-weight:700` : ''}">${c[0]}</span>`).join('')}
+    </div>
+
+    <div class="a t hit" onclick="turn('set',${SETS.length})" style="left:6px;top:254px;width:348px;height:132px">
+      <div class="a" style="left:14px;top:12px"><div class="name">Home</div><div class="sub">${setName}</div></div>
+      <div class="a" style="right:50px;top:16px">${lay}</div>
+      <div class="a marks" style="right:12px;top:14px"><span>${st.set + 1}</span><span style="color:var(--mut)">${SETS.length}</span></div>
+      ${scale(SETS.length, st.set, 'two widgets', 'board', 320)}
+    </div>
+    <div class="a t hit" onclick="turn('icons',2)" style="left:6px;top:390px;width:172px;height:150px">
+      <div class="a" style="left:14px;top:12px"><div class="name">Icons</div><div class="sub">${ICONS[st.icons]}</div></div>
+      <div class="a" style="left:14px;top:66px;display:flex;gap:11px;align-items:center;height:30px">${glyph('phone', 22)}${glyph('chat', 22)}${glyph('cam', 22)}</div>
+      ${scale(2, st.icons, 'one colour', 'dots', 144)}
+    </div>
+    <div class="a t hit" onclick="turn('apps',2)" style="left:182px;top:390px;width:172px;height:150px">
+      <div class="a" style="left:14px;top:12px"><div class="name">Apps</div><div class="sub">${APPS[st.apps]}</div></div>
+      <div class="a" style="left:14px;top:62px">${dots('4', 5.4, 'var(--ink)', .41)}</div>
+      <div class="a" style="right:12px;top:62px;display:grid;grid-template-columns:22px 22px;gap:4px">${['phone', 'chat', 'globe', 'cam'].map(n => `<div style="width:22px;height:22px;border-radius:7px;background:var(--key);display:grid;place-items:center">${glyph(n, 12)}</div>`).join('')}</div>
+      ${scale(2, st.apps, 'most used', 'you choose', 144)}
+    </div>
+
+    <div class="a t hit" style="left:6px;top:544px;width:172px;height:230px">
+      <div class="a tiny" style="left:14px;top:12px;color:var(--ink)">back</div><div class="a" style="left:14px;top:34px">${ic(I.back, 'var(--mut)', 18)}</div>
+      <div class="a huge" style="right:16px;top:92px;color:var(--mut)">1</div></div>
+    <div class="a t hit" style="left:182px;top:544px;width:172px;height:230px">
+      <div class="a tiny" style="left:14px;top:12px;color:var(--ink)">next: what it may read</div><div class="a" style="left:14px;top:34px">${ic(I.arrow, 'var(--acc)', 18)}</div>
+      <div class="a huge" style="right:16px;top:92px">3</div></div>`;
+}
+draw();
+</script>
+</html>

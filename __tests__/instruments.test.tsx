@@ -138,6 +138,14 @@ describe('the pill', () => {
   const base: PillIn = { now: 1000000, otp: null, tick: null, msg: null, unread: 0, low: 0, level: 84, charging: false, timerEnd: 0, alarm: 0, torch: false, song: null, lives: [], eq: Array(26).fill(3) };
   const live = (o: Partial<Live>): Live => ({ key: 'k', pkg: 'p', kind: 'progress', title: 'browser', text: 'report.pdf', short: '', progress: 0.5, base: 0, down: false, actions: [], ...o });
 
+  test('an unanswered message stays on the display for half an hour, then lets go', () => {
+    const waits = { ...base, unread: 1, msg: { from: 'maya', text: 'are we still on for 7?', at: base.now - 5 * 60000 } };
+    expect(kinds(waits, PILL_DEFAULTS).map(x => x.kind)).toEqual(['ticker']);
+    expect(show(kinds(waits, PILL_DEFAULTS)[0], waits, 'words', false).on.size).toBeGreaterThan(8);
+    expect(kinds({ ...waits, unread: 0 }, PILL_DEFAULTS)).toEqual([]);
+    expect(kinds({ ...waits, msg: { ...waits.msg, at: base.now - 31 * 60000 } }, PILL_DEFAULTS)).toEqual([]);
+    expect(kinds({ ...waits, torch: true }, PILL_DEFAULTS).map(x => x.kind)).toEqual(['torch', 'ticker']);
+  });
   test('the clock app\'s countdown and our timer are one thing, with the clock app\'s buttons', () => {
     const note = { key: 'k', pkg: 'clock', kind: 'clock' as const, title: 'Timer', text: '', short: '', progress: -1, base: base.now + 90000, down: true, actions: ['Pause', 'Add 1 min', 'Cancel'] };
     const both = kinds({ ...base, timerEnd: base.now + 60000, lives: [note] }, PILL_DEFAULTS);
@@ -358,4 +366,13 @@ describe('what is drawn', () => {
     const drawn = await draw(<Thumb wid={SETS.pocket} on t={theme} />);
     expect(drawn.toJSON()).not.toBeNull();
   });
+});
+
+test('a message that has arrived and only waits asks for no redraw', () => {
+  const { wait, span } = require('../src/lib/pill');
+  const tick = { from: 'maya', text: 'are we still on for 7?', t0: 0 };
+  const i = { now: Math.max(span(tick, 'words'), span(tick, 'scroll')) + 5000, tick, msg: { from: 'Maya', text: 'x' }, unread: 1 } as any;
+  expect(wait({ kind: 'ticker' }, i, 'words', false)).toBe(0);
+  expect(wait({ kind: 'ticker' }, i, 'scroll', false)).toBe(0);
+  expect(wait({ kind: 'ticker' }, { ...i, now: 100 }, 'words', false)).toBeGreaterThan(0);
 });

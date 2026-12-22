@@ -32,8 +32,8 @@ import { Rail, placeOf, type Letters } from './Rail';
 
 export type DialCell = { key: string; label: string; app: AppInfo; badge?: boolean; used?: boolean; onPress: () => void; onLong?: () => void };
 /** what the knob can ask of the drum. the app list holds it and hands it to both */
-export type DialCtl = { turn: (rows: number) => void; settle: () => void; open: () => void; hold: () => void; seen: (i: number) => void };
-export const newDialCtl = (): DialCtl => ({ turn: () => {}, settle: () => {}, open: () => {}, hold: () => {}, seen: () => {} });
+export type DialCtl = { turn: (rows: number) => void; settle: () => void; open: () => void; hold: () => void; seen: (i: number) => void; spin: () => void };
+export const newDialCtl = (): DialCtl => ({ turn: () => {}, settle: () => {}, open: () => {}, hold: () => {}, seen: () => {}, spin: () => {} });
 
 const ROW = 44; // from one name to the next
 // the fade of one half of the drum, from its far end (0) to the middle name (1): where, for `n` names shown, and how dark
@@ -79,7 +79,7 @@ const Mid = React.forwardRef(function Mid({ cells, top }: { cells: DialCell[]; t
 });
 
 /** `y` is how far the drum has rolled. the app list holds it and the knob reads it, so the knob's mark turns with the drum */
-export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { cells: DialCell[]; height: number; ctl: DialCtl; y: SharedValue<number>; top?: React.ReactNode }) {
+export const Dial = React.memo(function Dial({ cells, height, ctl, y, top, foot }: { cells: DialCell[]; height: number; ctl: DialCtl; y: SharedValue<number>; top?: React.ReactNode; foot?: React.ReactNode }) {
   const t = useTheme();
   const { s } = useLayout();
   const rail = useStore(st => st.rail);
@@ -130,6 +130,9 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { c
     ctl.seen(0);
   }, [y, ctl]);
   const upper = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, y.value / (2 * row))) }));
+  // the same at the other end: under the last name is the foot, and it must not be dimmed either
+  const end = (n - 1) * row;
+  const lower = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, (end - y.value) / (2 * row))) }));
   const onScroll = useAnimatedScrollHandler(e => {
     y.value = e.contentOffset.y;
   });
@@ -148,6 +151,8 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { c
     from.current = null;
     to(Math.round(y.value / live.current.row), true);
   };
+  // to a name picked by chance, for the one who cannot pick (Foot.tsx)
+  ctl.spin = () => to(Math.floor(Math.random() * live.current.n), true);
   ctl.open = () => live.current.cells[live.current.at]?.onPress();
   ctl.hold = () => live.current.cells[live.current.at]?.onLong?.();
   const tap = useRef((i: number) => (i === live.current.at ? live.current.cells[i]?.onPress() : to(i, true))).current;
@@ -176,8 +181,7 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { c
           decelerationRate="fast"
           scrollEventThrottle={16}
           onScroll={onScroll}
-          overScrollMode="never"
-          contentContainerStyle={{ paddingBottom: pad }}>
+          overScrollMode="never">
           {/* the room above the first name is not left empty: the app list puts its keys there (most used, new).
               they are part of the drum's page, so they roll away with the first turn */}
           <View style={{ height: pad, overflow: 'hidden' }}>{top}</View>
@@ -185,6 +189,8 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { c
             <Name key={c.key} label={c.label} color={t.ink} s={s} i={i} tap={tap} row={row} />
           ))}
           {drawn < n ? <View style={{ height: (n - drawn) * row }} /> : null}
+          {/* the room under the last name, the same way: the app list puts something small there to look at */}
+          <View style={{ height: pad, overflow: 'hidden' }}>{foot}</View>
         </Animated.ScrollView>
         {/* the fading: fixed shades in the page's own colour over the drum, one above the middle name and one under it.
             the middle name is clear, its neighbours are a third dimmer across a soft edge (so the middle one is plainly
@@ -203,7 +209,8 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { c
             <Rect x={0} y={0} width={360 * s} height={tall / 2} fill="url(#dialUp)" />
           </Svg>
         </Animated.View>
-        <Svg pointerEvents="none" width={360 * s} height={tall / 2} style={{ position: 'absolute', left: 0, top: tall / 2 }}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: tall / 2 }, lower]}>
+        <Svg width={360 * s} height={tall / 2}>
           <Defs>
             <LinearGradient id="dialDown" x1="0" y1="1" x2="0" y2="0">
               {FADE.map(([at, o], k) => (
@@ -213,6 +220,7 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { c
           </Defs>
           <Rect x={0} y={0} width={360 * s} height={tall / 2} fill="url(#dialDown)" />
         </Svg>
+        </Animated.View>
         <Mid ref={mid} cells={cells} top={half * row + (row - 40 * s) * 0.5} />
         {letters.length > 1 ? <Rail kind={rail === 'keys' ? 'dots' : rail} letters={letters} cur={inView} top={0} bottom={0} within={tall} onJump={i => to(i, false)} onLetter={noop} onKeys={noop} /> : null}
       </View>

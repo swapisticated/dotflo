@@ -1,5 +1,6 @@
 // how the icon pack looks: shape, colour, fill, dot size, glow. the person picks these, so the
 // pack can be calm and mono or colourful per app. nothing here touches the dots themselves.
+import { readable } from './colour';
 import type { Theme } from './theme';
 
 export type IconStyle = {
@@ -59,7 +60,7 @@ export function hsl(h: number, s: number, l: number): string {
 
 export const withAlpha = (hex: string, a: number) => hex + h2(a * 255);
 
-/** a colour moved part of the way (0 to 1) towards another: towards white for a pastel, towards black for a deep tone */
+/** a colour moved part of the way (0 to 1) towards another */
 export function mix(hex: string, to: string, amount: number): string {
   const a = parseInt(hex.slice(1, 7), 16);
   const b = parseInt(to.slice(1, 7), 16);
@@ -104,8 +105,10 @@ export type Look = { tile: string; glyph: string; ghost: string; dotR: number; g
 
 /** everything one icon needs to draw: colour of the tile dots, of the glyph dots, of the dots outside the tile */
 export function lookFor(style: IconStyle, t: Theme, pkg: string, name: string, d: number): Look {
+  // a colour that is not the theme's own (a hue the user picked, an app's own colour) is moved only as far as it
+  // must be to read on this theme's surface: whatsapp's green was 1.5 to 1 on light, uber's grey 1.9 on dark
   const base =
-    style.tone === 'ink' ? t.ink : style.tone === 'accent' ? t.acc : style.tone === 'custom' ? hsl(style.hue, 62, t.dark ? 52 : 46) : brandColor(pkg, name);
+    style.tone === 'ink' ? t.ink : style.tone === 'accent' ? t.acc : readable(style.tone === 'custom' ? hsl(style.hue, 62, 50) : brandColor(pkg, name), t.dark);
   let tile = withAlpha(base, 0.24);
   let glyph = base;
   if (style.fill === 'solid') {

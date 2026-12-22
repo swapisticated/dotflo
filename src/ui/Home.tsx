@@ -132,7 +132,7 @@ export function Home(p: Props) {
           {p.edit ? freeCells(p.wid).filter(([, r]) => r < rowsFor(shown, p.cols)).map(([c, r]) => <FreeCell key={`${c}${r}`} c={c} r={r} moving={p.mv != null} onPress={() => p.onCell(c, r)} />) : null}
         </View>
         {/* the apps: tiles in a grid, stacked up from the dock. the first row is the bottom one, so a new row never moves the others */}
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 24 * s, bottom: dockBottom + 54 * s + 22 * s, width: 312 * s + 1, flexDirection: 'row', flexWrap: 'wrap-reverse', gap: APP_GAP * s }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 24 * s, bottom: dockBottom + 60 * s + 22 * s, width: 312 * s + 1, flexDirection: 'row', flexWrap: 'wrap-reverse', gap: APP_GAP * s }}>
           {p.tray.slice(0, shown).map((a, i) =>
             a || p.edit ? (
               <View key={i} pointerEvents={a && p.edit ? 'none' : 'auto'} style={{ width: tile * s - 0.5, alignItems: 'center', opacity: a && p.edit ? 0.2 : 1 }}>
@@ -152,10 +152,10 @@ export function Home(p: Props) {
       {p.edit ? <EditBar onSettings={p.onEditSettings} onDone={p.onDone} onAdd={p.onAddWidget} /> : null}
       <View
         pointerEvents="box-none"
-        style={{ display: p.edit ? 'none' : 'flex', position: 'absolute', left: 24 * s, right: 24 * s, bottom: dockBottom - 5 * s, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        {/* 64 beside tiles of 76: at 54 the two keys looked small under the apps. centred on the pill, which stays 54 high */}
-        {slotBtn(p.dock[0], { kind: 'd', i: 0 }, 64, true)}
-        {slotBtn(p.dock[1], { kind: 'd', i: 1 }, 64, true)}
+        style={{ display: p.edit ? 'none' : 'flex', position: 'absolute', left: 24 * s, right: 24 * s, bottom: dockBottom, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* 60: the one height of the dock (the pill and its round display are the same, see ui/Pill.tsx DOCK). they were 64 beside a pill of 54 */}
+        {slotBtn(p.dock[0], { kind: 'd', i: 0 }, 60, true)}
+        {slotBtn(p.dock[1], { kind: 'd', i: 1 }, 60, true)}
       </View>
       {p.tip && !p.edit ? (
         <Text pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: dockBottom + 64 * s, textAlign: 'center', fontFamily: SANS, fontSize: 12 * s, color: t.mut }}>

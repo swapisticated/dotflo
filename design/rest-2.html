@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>the dock at rest, second round: flat pastel, two or three tones</title>
+<!-- mock only, nothing here is in the app. fake data.
+     the first try at this round was a rainbow with a glow on every light. the owner threw it out: colour yes, but flat,
+     two tones or three, pastel, and small pictures ("emojis") in dots. so:
+       a light is one flat colour. no glow, no gradients, no brightness tricks
+       a face uses the cream of the text and at most two pastels
+       pictures are small sprites of seven by seven or five by five, drawn dot by dot
+     sizes as the app would have them: a strip of 22 by 7 dots, and where it helps a disc of 9 by 9 cut by its circle.
+     the first round is in rest.html. what was learnt from nothing's disc: docs/research/glyph.md. -->
+<style>
+  body { margin:0; background:#0b0d0d; color:#93a09f; font:13px/1.45 "Inter Tight", system-ui, sans-serif; padding:28px; }
+  h1 { font-size:17px; color:#e6ecec; margin:0 0 6px; }
+  p { margin:0 0 18px; max-width:860px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, 372px); gap:18px; }
+  .card { background:#121616; border-radius:22px; padding:18px 18px 14px; }
+  .n { color:#e6ecec; font-weight:600; font-size:14px; }
+  .w { margin:3px 0 12px; min-height:56px; }
+  .dock { display:flex; align-items:center; justify-content:center; gap:10px; height:66px; }
+  .key { width:54px; height:54px; border-radius:27px; background:#1c2222; flex:none; }
+  .pill { height:54px; border-radius:27px; background:#1c2222; display:grid; place-items:center; padding:0 10px; }
+  .disc { width:54px; height:54px; border-radius:27px; background:#1c2222; display:grid; place-items:center; flex:none; }
+  .tones { display:flex; gap:5px; margin-top:10px; align-items:center; font-size:11px; color:#5d6968; }
+  .tones i { width:10px; height:10px; border-radius:5px; display:block; }
+  canvas { display:block; }
+</style>
+<body>
+<h1>the dock at rest, second round</h1>
+<p>fourteen, in flat pastel. every light is one flat colour: no glow, no gradient. each uses the cream of the text and one or two pastels, shown under it. the pictures are small ones drawn dot by dot. they would be a list to choose from; the tones would follow the wallpaper.</p>
+<div class="grid" id="out"></div>
+<script>
+const W=22,H=7,P=6.6,D=9;
+// cream for text; the pastels; `k` is a hole (an eye, a mouth) kept dark inside a shape
+const T={c:'#efe6d2',b:'#f0d58a',p:'#f0b59a',r:'#ecaec0',l:'#c3b6e6',s:'#a9c8e6',g:'#a8ccb0',k:null};
+const OFF='#2a3232';
+const F={0:'111101101101111',1:'010110010010111',2:'110001010100111',3:'110001010001110',4:'101101111001001',5:'111100110001110',6:'011100110101010',7:'111001010010010',8:'010101010101010',9:'010101011001110',
+ A:'010101111101101',P:'110101110100100',B:'110101110101110',D:'110101101101110',E:'111100110100111',G:'011100101101011',H:'101101111101101',I:'111010010010111',L:'100100100100111',M:'101111111101101',N:'110101101101101',O:'010101101101010',R:'110101110101101',T:'111010010010010',U:'101101101101111',Y:'101101010010010',Z:'111001010100111',' ':'000000000000000'};
+const S={
+ sun:['...b...','.b...b.','..bbb..','b.bbb.b','..bbb..','.b...b.','...b...'],
+ moon:['..ccc..','.cc....','cc...b.','cc.....','cc.....','.cc....','..ccc..'],
+ cloud:['.......','..cc...','.ccccc.','ccccccc','ccccccc','.......','.......'],
+ heart:['.......','.rr.rr.','rrrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'],
+ cup:['..c.c..','...c...','ppppp..','ppppppp','ppppp.p','ppppp..','.ppp...'],
+ bell:['...p...','..ppp..','.ppppp.','.ppppp.','ppppppp','.......','...p...'],
+ ghost:['..lll..','.lllll.','.lklkl.','.lklkl.','lllllll','.lllll.','.l.l.l.'],
+ cup5:['.c.c.','pppp.','ppppp','pppp.','.pp..'], sun5:['b.b.b','.bbb.','bbbbb','.bbb.','b.b.b'], moon5:['.ccc.','cc...','cc..b','cc...','.ccc.'],
+ happy:['.bbbbb.','bbbbbbb','bkbbbkb','bbbbbbb','bkbbbkb','bbkkkbb','.bbbbb.'],
+ sleep:['.sssss.','sssssss','sssssss','skksskk','sssssss','ssskkss','.sssss.'],
+ plant1:['.......','.......','.......','...g...','..gg...','.ppppp.','..ppp..'],
+ plant2:['.......','...g...','.g.g...','..gg.g.','...gg..','.ppppp.','..ppp..'],
+ plant3:['...r...','..rrr..','.g.r.g.','..ggg..','...g...','.ppppp.','..ppp..'],
+ h5:['.r.r.','rrrrr','rrrrr','.rrr.','..r..'], bolt5:['..bb.','.bb..','bbbbb','..bb.','.bb..'], bell5:['..p..','.ppp.','.ppp.','ppppp','..p..'],
+};
+function surface(cols,rows,round){const m=new Map();return{cols,rows,round,m,
+  set(x,y,t){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=cols||y>=rows)return;m.set(x+','+y,t);},
+  text(s,x0,y0,t='c'){let x=x0;for(const ch of s){const g=F[ch]||F[' '];for(let i=0;i<15;i++)if(g[i]==='1')this.set(x+i%3,y0+Math.floor(i/3),t);x+=4;}return x;},
+  sprite(name,x0,y0){S[name].forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch!=='.')this.set(x0+x,y0+y,ch);}));}};}
+const wid=s=>s.length*4-1;
+function paint(cv,sf){const ctx=cv.getContext('2d');const k=2;cv.width=sf.cols*P*k;cv.height=sf.rows*P*k;cv.style.width=sf.cols*P+'px';cv.style.height=sf.rows*P+'px';ctx.scale(k,k);
+  const cx=(sf.cols-1)/2,cy=(sf.rows-1)/2;
+  for(let y=0;y<sf.rows;y++)for(let x=0;x<sf.cols;x++){if(sf.round&&Math.hypot(x-cx,y-cy)>sf.cols/2)continue;const t=sf.m.get(x+','+y);const col=t&&T[t];
+    ctx.beginPath();ctx.arc(x*P+P/2,y*P+P/2,col?P*0.39:P*0.27,0,7);ctx.fillStyle=col||OFF;ctx.fill();}}
+
+const IDEAS=[
+['a picture for the hour','one small picture that fits the time, and the hour beside it. a cup in the morning, the sun at noon, the moon at night. it changes a few times a day and is still in between.','cream · peach · butter','cpb',(t,s)=>{const k=Math.floor(t/3)%3;const w=['7AM','NOON','9PM'][k];const x0=Math.floor((W-(5+2+wid(w)))/2);s.sprite(['cup5','sun5','moon5'][k],x0,1);s.text(w,x0+7,1);}],
+['the weather, as a picture','the sun, or a cloud, or a cloud with rain falling out of it in a second tone. no number: that is in the weather widget.','cream · sky · butter','csb',(t,s)=>{const k=Math.floor(t/3.5)%3;if(k===0){s.sprite('sun',8,0);}else{s.sprite('cloud',7,0);if(k===2)for(let i=0;i<4;i++){const y=5+Math.floor((t*4+i*1.5)%2);s.set(8+i*2-(y-5),y,'s');}}
+  if(k!==0)for(let i=0;i<3;i++)s.set(1+i*8+((t*1.2)%8),0,'s');}],
+['the day as a line','a low line of sage for the ground and one butter dot for the sun on its arc. at night the dot is cream and lower. it moves one dot in half an hour.','sage · butter · cream','gbc',(t,s)=>{const h=(t*1.6)%24;for(let x=0;x<W;x++)s.set(x,6,'g');if(h>6&&h<18){const u=(h-6)/12;s.set(u*(W-1),5-Math.sin(u*Math.PI)*4.6,'b');}else{const u=((h+6)%24)/12;s.set(u*(W-1),4-Math.sin(u*Math.PI)*2.4,'c');s.set((u*(W-1)+8)%W,1,'c');}}],
+['today, in three marks','three small pictures, each with a row of dots under it for how much: people who wrote, the battery, the next thing. a tap on one opens that.','rose · butter · peach','rbp',(t,s)=>{[['h5','r',2],['bolt5','b',4],['bell5','p',3]].forEach(([n,tone,amt],i)=>{const x0=1+i*8;s.sprite(n,x0,0);const a=i===1?1+Math.floor((t*0.8)%5):amt;for(let k=0;k<a;k++)s.set(x0+k,6,tone);});}],
+['a tape','two reels in cream and the label between them in peach. the reels turn one step when you come home, and with the song when one plays.','cream · peach','cp',(t,s)=>{const a=Math.floor(t*3)%6;[[3,3],[18,3]].forEach(([cx,cy])=>{[[0,-2],[2,-1],[2,1],[0,2],[-2,1],[-2,-1]].forEach(([dx,dy],i)=>{if(i%3===a%3)s.set(cx+dx,cy+dy,'c');});s.set(cx,cy,'c');});for(let x=8;x<14;x++){s.set(x,2,'p');s.set(x,3,'p');}for(let x=6;x<16;x++)s.set(x,6,'c');}],
+['the hours','twenty-two marks for the day, the long ones at six, noon and six. the hours gone are cream, this hour is rose.','cream · rose','cr',(t,s)=>{const now=Math.floor((8+t*1.2)%22);for(let i=0;i<22;i++){const tall=[5,11,16].includes(i);if(i<=now)for(let y=tall?2:4;y<6;y++)s.set(i,y,i===now?'r':'c');else s.set(i,5,'c');}}],
+['someone who lives there','a small lilac ghost that walks the strip, its feet going, and turns at the ends. the disc is its face up close: awake by day, asleep at night.','lilac · sky · butter','lsb',(t,s,d)=>{const p=Math.abs(((t*2)%30)-15);const step=Math.floor(t*3)%2;S.ghost.slice(0,6).forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch!=='.')s.set(Math.round(p)+x,y,ch);}));[1,3,5].forEach((x,i)=>{if((i+step)%2===0)s.set(Math.round(p)+x,6,'l');});if(d)d.sprite(Math.floor(t/4)%2?'sleep':'happy',1,1);},true],
+['a plant','it is a seedling in the morning, has leaves by the afternoon and a flower in the evening. miss a day and it stays small. the pot is peach, the leaves sage, the flower rose.','sage · rose · peach','grp',(t,s)=>{const k=Math.floor(t/2.5)%3;s.sprite(['plant1','plant2','plant3'][k],7,0);s.text(['AM','NOON','EVE'][k].slice(0,2),15,1,'c');}],
+['a heart','it beats: small, then large, slowly, once for every person who wrote and has not been answered. nobody waiting: it stays small and still.','rose · cream','rc',(t,s)=>{const big=Math.sin(t*3)>0.3;if(big)s.sprite('heart',4,0);else s.sprite('h5',5,1);s.text('2',14,1);}],
+['the meters','the bars of a hi-fi at idle, in sage, each with a cream light resting on top of it. with a song they are its bars.','sage · cream','gc',(t,s)=>{for(let x=0;x<W;x++){const h=Math.max(1,Math.min(5,Math.round(2.4+1.3*Math.sin(t*1.2+x*0.6)+1.0*Math.sin(t*0.7+x*1.7))));for(let i=0;i<h;i++)s.set(x,6-i,'g');s.set(x,6-h-(Math.sin(t*0.9+x)>0.5?1:0),'c');}}],
+['a planet','the disc is a small lilac planet with a cream moon going round it. the strip is the sky it goes through: a few cream stars drifting, now and then a butter one crossing.','lilac · cream · butter','lcb',(t,s,d)=>{for(let i=0;i<9;i++){const sp=[0.5,1.1,2][i%3];s.set(((i*7.3-t*sp)%W+W)%W,(i*5)%7,'c');}const cm=(t*6)%50;if(cm<W+2){s.set(W-cm,2,'b');s.set(W-cm+1,2,'b');}
+  if(d){for(let y=2;y<7;y++)for(let x=2;x<7;x++)if(Math.hypot(x-4,y-4)<2.5)d.set(x,y,'l');const an=t*1.1;if(Math.sin(an)>-0.3||Math.abs(Math.cos(an))>0.75)d.set(4+Math.cos(an)*3.8,4+Math.sin(an)*1.4,'c');}},true],
+['what is next','the agreed one, in this manner: a peach bell, the minutes in cream, and a sage line along the foot that shortens as the time comes.','peach · cream · sage','pcg',(t,s)=>{const left=40-Math.floor((t*3)%40);s.sprite('bell5',1,0);s.text(String(left).padStart(2,' ')+'M',8,0);const n=Math.round(left/40*W);for(let x=0;x<n;x++)s.set(x,6,'g');}],
+['the hours you have used','how long the phone has been used today: the number in cream, and a bar that is sage up to the limit you set and peach beyond it.','cream · sage · peach','cgp',(t,s)=>{const f=0.25+0.7*(0.5+0.5*Math.sin(t*0.45));const n=Math.round(f*13);s.text(String(Math.floor(f*6))+'H',0,1);for(let i=0;i<n;i++){s.set(9+i,3,i<8?'g':'p');s.set(9+i,4,i<8?'g':'p');}s.set(9+8,1,'c');}],
+['good night','late, the strip says so and nothing else: a cream moon, and two sky letters that drift up. the disc is a face with its eyes shut.','cream · sky · butter','csb',(t,s,d)=>{s.sprite('moon',2,0);const y=Math.round(1-((t*0.8)%2));s.text('Z',12,y+1,'s');s.text('Z',17,y,'s');if(d)d.sprite('sleep',1,1);},true],
+];
+const out=document.getElementById('out');
+out.innerHTML=IDEAS.map((x,i)=>`<div class="card"><div class="n">${i+1}. ${x[0]}</div><div class="w">${x[1]}</div><div class="dock"><div class="key"></div><div class="pill"><canvas id="s${i}"></canvas></div>${x[5]?`<div class="disc"><canvas id="d${i}"></canvas></div>`:''}<div class="key"></div></div><div class="tones">${[...x[3]].map(c=>`<i style="background:${T[c]}"></i>`).join('')}<span>${x[2]}</span></div></div>`).join('');
+const still=location.hash==='#still';
+function tick(now){const t=still?7.3:now/1000;IDEAS.forEach((x,i)=>{const s=surface(W,H,false),d=x[5]?surface(D,D,true):null;x[4](t,s,d);paint(document.getElementById('s'+i),s);if(d)paint(document.getElementById('d'+i),d);});if(!still)setTimeout(()=>requestAnimationFrame(tick),110);}
+requestAnimationFrame(tick);
+</script>

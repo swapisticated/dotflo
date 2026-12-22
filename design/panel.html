@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>the open panel of the dock, drawn again</title>
+<!-- mock only, nothing here is in the app. fake data (maya, a song, a timer).
+     the owner, on the panel a call opened (a big CALL in dots, a grey line, three text pills and a dotted cross):
+     "fine but trash looking, give it a good ui". what was wrong with it: the biggest thing on it was a label, not
+     information; the one line that mattered was small and grey; the keys were words of three widths.
+     the rules here, from the references he saved (refs/dotmatrix/dot-widgets-health-cards.png, refs/ui/bank-app..., coffee-app...):
+       dots only for the live number            the name is large, in the ordinary type
+       one strip of dots that is this thing's own picture (a wave, the song, the time running out)
+       keys are round, the same size, an icon each with its word under it. one is filled: the main one
+       red only for the key that ends something
+       no cross: a tap outside closes, a tap on the panel itself opens the app -->
+<style>
+  :root { --bg:#0e1211; --panel:#19201e; --key:#242d2a; --off:#2b3532; --ink:#eaf2ef; --lab:#9aaaa5; --mut:#62706c; --acc:#9fe0cf; --red:#e5484d; }
+  body { margin:0; background:#080a0a; color:var(--lab); font:13px/1.45 "Inter Tight", system-ui, sans-serif; padding:28px; }
+  h1 { font-size:17px; color:var(--ink); margin:0 0 6px; }
+  p { margin:0 0 20px; max-width:860px; }
+  .grid { display:flex; flex-wrap:wrap; gap:22px; }
+  .col { width:360px; }
+  .cap { font-size:12px; margin:0 4px 8px; color:var(--mut); }
+  .cap b { color:var(--ink); font-weight:600; }
+  .ph { width:360px; height:330px; background:linear-gradient(#1c2a26,#0f1514); border-radius:22px; position:relative; overflow:hidden; }
+  .panel { position:absolute; left:18px; right:18px; bottom:30px; background:var(--panel); border-radius:30px; padding:18px 20px 16px; }
+  .top { display:flex; justify-content:space-between; align-items:center; height:28px; }
+  .kind { display:flex; align-items:center; gap:8px; font-size:12px; letter-spacing:.4px; color:var(--lab); }
+  .kind i { width:7px; height:7px; border-radius:4px; background:var(--acc); display:block; }
+  .kind i.red { background:var(--red); }
+  .num { display:flex; align-items:center; gap:7px; }
+  .unit { font-size:10.5px; color:var(--ink); background:var(--key); border-radius:8px; padding:3px 6px; }
+  .name { font-size:27px; font-weight:700; letter-spacing:-.8px; color:var(--ink); line-height:1.05; margin-top:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub { font-size:14px; color:var(--lab); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .strip { margin:14px 0 14px; height:30px; display:flex; align-items:center; }
+  .keys { display:flex; justify-content:space-between; }
+  .k { width:60px; text-align:center; font-size:11px; color:var(--lab); }
+  .k span { width:52px; height:52px; border-radius:26px; background:var(--key); display:grid; place-items:center; margin:0 auto 5px; color:var(--ink); }
+  .k.main span { background:var(--ink); color:var(--bg); }
+  .k.end span { background:var(--red); color:#fff; }
+  .k.wide { width:128px; } .k.wide span { width:128px; }
+  svg { display:block; }
+  .old { position:absolute; left:18px; right:18px; bottom:30px; height:232px; background:var(--panel); border-radius:34px; padding:22px 18px 18px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; }
+  .old .l { font-size:12px; color:var(--mut); margin-top:12px; }
+  .old .r { margin-top:auto; display:flex; gap:10px; }
+  .old .b { height:48px; border-radius:24px; padding:0 13px; display:grid; place-items:center; font-weight:700; font-size:13px; background:var(--bg); color:var(--ink); }
+  .old .b.p { background:var(--ink); color:var(--bg); } .old .b.x { width:48px; padding:0; border:1px dotted var(--lab); background:none; }
+</style>
+<body>
+<h1>the open panel</h1>
+<p>what a tap on the dock opens. first the one in the app now, for a call. then the same panel drawn again, for five things, all on one plan: a small line that says what it is with the live number at its right in dots; the name, large; one strip of dots that is that thing's own picture; round keys of one size. a tap outside closes it, a tap on the panel opens the app, so there is no cross.</p>
+<div class="grid" id="out"></div>
+<script>
+const D={0:'111101101101111',1:'010110010010111',2:'110001010100111',3:'110001010001110',4:'101101111001001',5:'111100110001110',6:'011100110101010',7:'111001010010010',8:'010101010101010',9:'010101011001110',':':'0101'};
+// a number in dots, 3 by 5
+function dots(txt,p=4.2,col='var(--ink)'){let x=0,s='';for(const ch of String(txt)){if(ch===':'){s+=`<circle cx="${x*p+p/2}" cy="${1*p+p/2}" r="${p*.36}" fill="${col}"/><circle cx="${x*p+p/2}" cy="${3*p+p/2}" r="${p*.36}" fill="${col}"/>`;x+=2;continue;}const g=D[ch];for(let i=0;i<15;i++)if(g[i]==='1')s+=`<circle cx="${(x+i%3)*p+p/2}" cy="${Math.floor(i/3)*p+p/2}" r="${p*.36}" fill="${col}"/>`;x+=4;}return `<svg width="${(x-1)*p}" height="${5*p}">${s}</svg>`;}
+// the strip: n columns of up to 5 dots. heights 0..5; lit up to `upto`, the one at `upto` is the accent
+function strip(hs,upto=-1,one=false){const p=6.4,n=hs.length;let s='';for(let x=0;x<n;x++)for(let y=0;y<5;y++){const on=one?y===2:(4-y)<hs[x];const pass=x<upto,now=x===upto;s+=`<circle cx="${x*p+p/2}" cy="${y*p+p/2}" r="${on?p*.36:p*.24}" fill="${on?(now?'var(--acc)':'var(--ink)'):'var(--off)'}" opacity="${on?(pass||now||upto<0?1:.38):.8}"/>`;}return `<svg width="${n*p}" height="${5*p}">${s}</svg>`;}
+const wave=n=>Array.from({length:n},(_,i)=>1+Math.round(2+2*Math.sin(i*.9)*Math.sin(i*.37+1)));
+const flat=(n,h)=>Array.from({length:n},()=>h);
+const I={
+ hang:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 14.5c5-4.6 12-4.6 17 0l-2.2 2.3-3-1.3v-2.2a9 9 0 0 0-6.6 0v2.200l-3 1.300z"/></svg>',
+ mute:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.500V21M4 4l16 16"/></svg>',
+ spk:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500l4.5 4v-13l-4.5 4zM15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11"/></svg>',
+ pad:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="6" r="1.7"/><circle cx="12" cy="6" r="1.7"/><circle cx="18" cy="6" r="1.7"/><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/><circle cx="12" cy="18" r="1.7"/></svg>',
+ prev:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5v14l-10-7zM5 5h2.200v14H5z"/></svg>',
+ next:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l10-7zM16.8 5H19v14h-2.200z"/></svg>',
+ pause:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+ out:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14" r="3"/><circle cx="12" cy="7.5" r=".600" fill="currentColor"/></svg>',
+ plus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+ stop:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+ reply:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7L5 12l5 5M5 12h9a5 5 0 0 1 5 5v1"/></svg>',
+ read:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.5 4.500L19 7.5"/></svg>',
+ save:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10l-1 9a4 4 0 0 1-8 0zM9.5 17v3h5v-3"/></svg>',
+};
+const k=(icon,word,cls='')=>`<div class="k ${cls}"><span>${I[icon]}</span>${word}</div>`;
+const panel=(x)=>`<div class="panel"><div class="top"><div class="kind"><i class="${x.red?'red':''}"></i>${x.kind}</div><div class="num">${dots(x.num)}${x.unit?`<div class="unit">${x.unit}</div>`:''}</div></div>
+  <div class="name">${x.name}</div><div class="sub">${x.sub}</div><div class="strip">${x.strip}</div><div class="keys">${x.keys}</div></div>`;
+const NEW=[
+ ['a call','the name is the big thing, the time runs in dots. the strip is a small wave that moves while anyone speaks. the one red key ends it.',{kind:'call',num:'0:42',name:'Maya',sub:'mobile · airtel',strip:strip(wave(46)),keys:k('mute','mute')+k('spk','speaker')+k('pad','keypad')+k('hang','hang up','end')}],
+ ['a call coming in','two keys only, both large. nothing else to read.',{kind:'calling you',num:'',name:'Maya',sub:'mobile',strip:strip(wave(46)),keys:`<div class="k wide end"><span>${I.hang}</span>decline</div><div class="k wide main"><span><i style="display:block;transform:rotate(-135deg)">${I.hang}</i></span>answer</div>`}],
+ ['music','the strip is the song: the bars up to where it has got are bright, the accent is now, and dragging along it goes to another place in the song. the fourth key says where it plays and changes it.',{kind:'playing · spotify',num:'1:48',unit:'of 3:52',name:'Paper Planes',sub:'the night drive',strip:strip(wave(46),21),keys:k('prev','back')+k('pause','pause','main')+k('next','next')+k('out','phone')}],
+ ['a timer','the strip empties from the right as the time goes. the keys are the clock app\'s own.',{kind:'timer',num:'4:10',unit:'left',name:'Tea',sub:'ends at 00:31',strip:strip(flat(46,5),30),keys:k('pause','pause','main')+k('plus','1 min')+k('stop','stop')+k('out','clock')}],
+ ['a message','the words themselves are the big thing, two lines of them. reply opens the keyboard here.',{kind:'whatsapp · 2 new',num:'2',unit:'new',name:'are we still on for 7?',sub:'maya · 2 minutes ago',strip:strip(flat(46,1),-1,true),keys:k('reply','reply','main')+k('read','read')+k('save','later')+k('out','open')}],
+ ['charging','the strip fills to the level; the number is what you came for, the line under it says when it is full.',{kind:'charging · fast',num:'64',unit:'%',name:'Full at 01:20',sub:'about 50 minutes',strip:strip(flat(46,5),29),keys:k('save','saver')+k('out','battery')+'<div class="k"></div><div class="k"></div>'}],
+];
+const old=`<div class="col"><div class="cap"><b>in the app now</b> · a call</div><div class="ph"><div class="old">${`<svg width="262" height="71">${(()=>{let s='';const g={C:'01110100001000010000100001000001110',A:'01110100011000111111100011000110001',L:'10000100001000010000100001000011111'};let x=0;for(const ch of 'CALL'){for(let i=0;i<35;i++)s+=`<circle cx="${(x+i%5)*10+5}" cy="${Math.floor(i/5)*10+5}" r="${g[ch][i]==='1'?3.8:1.7}" fill="${g[ch][i]==='1'?'var(--ink)':'var(--off)'}"/>`;x+=6;}return s;})()}</svg>`}<div class="l">maya · calling via airtel</div><div class="r"><div class="b p">hang up</div><div class="b">mute</div><div class="b">open</div><div class="b x">×</div></div></div></div></div>`;
+document.getElementById('out').innerHTML=old+NEW.map(([n,why,x])=>`<div class="col"><div class="cap"><b>${n}</b> · ${why}</div><div class="ph">${panel(x)}</div></div>`).join('');
+</script>

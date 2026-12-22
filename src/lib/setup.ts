@@ -1,142 +1,58 @@
-// the first-run journey: what each step says and shows, and what the recap reports.
-// the screen (src/ui/Onboarding.tsx) only draws this and calls android.
-import type { FaceName } from './faces';
-import { ACCENTS } from './theme';
+// the first run: four screens (design/onboarding.html, the owner's choice of 2026-12-23).
+//   hello   one word
+//   yours   dark or light, the colour, the icons, what is on the home
+//   allow   what the launcher may read, all of it optional
+//   home    android's own question about the home app, opened by itself; then the home, whatever was answered
+// this file holds what can be chosen; the screen (src/ui/Onboarding.tsx) draws it and calls android.
+// (before this it was nine steps of an older idea of the launcher: one display, four apps, dark only.)
+import { ACCENTS, INK, type Scheme } from './theme';
+import type { SetName } from './widgets';
 
-export type StepId = 'hello' | 'home' | 'notif' | 'contacts' | 'loc' | 'accent' | 'display' | 'apps' | 'done';
-export type SetupFace = FaceName | 'people' | 'cycle' | null;
+export const STEPS = ['Hello', 'Yours', 'Allow', 'Home'] as const;
 
-export type Step = {
-  id: StepId;
-  face: SetupFace;
-  head: [string, string];
-  body: string;
-  /** what you get, and what you lose, for a permission step */
-  why?: [string, string];
-  cta: string;
-  skip?: string;
-};
-
-export const STEPS: Step[] = [
-  {
-    id: 'hello',
-    face: 'time',
-    head: ['Hello.', "let's set up dotflo"],
-    body: 'One calm display, four apps and a search, instead of a wall of icons. It takes about a minute.',
-    cta: "let's go",
-  },
-  {
-    id: 'home',
-    face: 'day',
-    head: ['Make it home', 'so it opens on home'],
-    body: 'Android will ask which home app to use. Choose dotflo, then tap Always.',
-    why: ['dotflo opens whenever you press home', 'your old home screen stays as it was'],
-    cta: 'make dotflo home',
-  },
-  {
-    id: 'notif',
-    face: 'message',
-    head: ['Messages', 'and music'],
-    body: 'See who just wrote and what is playing, and reply without opening the app. This needs notification access. It never leaves your phone.',
-    why: ['the sender and last message, reply from home, the song, play and pause', 'time, weather, day, month and tasks still work'],
-    cta: 'allow access',
-    skip: 'not now',
-  },
-  {
-    id: 'contacts',
-    face: 'people',
-    head: ['People', 'in search'],
-    body: 'Type "ma" and call maya in two taps. dotflo reads names only while you search and keeps nothing.',
-    why: ['people next to apps in search', 'search finds apps and sums only'],
-    cta: 'allow contacts',
-    skip: 'not now',
-  },
-  {
-    id: 'loc',
-    face: 'weather',
-    head: ['Weather', 'where you are'],
-    body: 'The weather face needs your rough location, a few kilometres wide, and only while dotflo is open.',
-    why: ['the temperature and sky for your place', 'the weather face stays out of the way'],
-    cta: 'allow location',
-    skip: 'not now',
-  },
-  {
-    id: 'accent',
-    face: 'time',
-    head: ['Your look', 'colour and icons'],
-    body: 'The accent marks what is happening now: the current minute, today, an unread message. Dot matrix draws every app in dots, like the display.',
-    cta: 'continue',
-  },
-  {
-    id: 'display',
-    face: 'cycle',
-    head: ['The display', 'what the dots show'],
-    body: '',
-    cta: 'continue',
-  },
-  {
-    id: 'apps',
-    face: null,
-    head: ['Pick four apps', 'for the tray'],
-    body: 'The four you open most. Hold one on home later to swap it.',
-    cta: 'continue',
-  },
-  {
-    id: 'done',
-    face: null,
-    head: ['All set', 'tap a row to change it'],
-    body: '',
-    cta: 'open dotflo',
-  },
+/** a colour that can be chosen: where the colours come from, and the one colour when it is a fixed one */
+export type Colour = { name: string; scheme: Scheme; acc: string };
+const NAMES = ['orange', 'yellow', 'sage', 'blush', 'blue'];
+/** white is no colour: the accent is the ink itself. the wallpaper's own is offered only when android gives it */
+export const colours = (wall: boolean): Colour[] => [
+  { name: 'white', scheme: 'fixed', acc: INK },
+  ...(wall ? [{ name: 'from your wallpaper', scheme: 'wall' as Scheme, acc: ACCENTS[0] }] : []),
+  ...ACCENTS.map((acc, i) => ({ name: NAMES[i] ?? `colour ${i + 1}`, scheme: 'fixed' as Scheme, acc })),
 ];
 
-export const stepIndex = (id: StepId): number => STEPS.findIndex(s => s.id === id);
+/** the ready-made layouts offered at the start, with the words for them. the rest are in settings */
+export const LAYOUTS: [SetName, string][] = [['base', 'two widgets'], ['clean', 'only the clock'], ['radio', 'radio'], ['desk', 'desk'], ['board', 'board']];
+
+export type Allow = 'msg' | 'loc' | 'cal' | 'people';
+export const ALLOW: Record<Allow, [string, string]> = {
+  msg: ['messages and music', 'who wrote, and what is playing'],
+  loc: ['location', 'the weather where you are'],
+  cal: ['calendar', 'what is next today'],
+  people: ['contacts', 'people in search and on the home'],
+};
 
 export type Choices = {
-  home: boolean | null;
-  notif: boolean | null;
-  contacts: boolean | null;
-  loc: boolean | null;
-  acc: string;
-  auto: boolean;
+  dark: boolean;
+  colour: number; // which of colours()
   icons: 'dots' | 'plain';
+  layout: number; // which of LAYOUTS
   tray: string[]; // package names
-};
+} & Record<Allow, boolean>;
 
-export const emptyChoices = (): Choices => ({ home: null, notif: null, contacts: null, loc: null, acc: ACCENTS[0], auto: true, icons: 'plain', tray: [] });
+/** where it starts: dark, the second colour (the wallpaper's own when there is one, else orange), one-colour icons, two widgets, nothing allowed */
+export const emptyChoices = (_wall: boolean): Choices => ({ dark: true, colour: 1, icons: 'plain', layout: 0, tray: [], msg: false, loc: false, cal: false, people: false });
+
+/** one tap on a key moves its choice on by one, round again after the last */
+export const turn = (c: Choices, k: 'dark' | 'colour' | 'icons' | 'layout', wall: boolean): Choices =>
+  k === 'dark' ? { ...c, dark: !c.dark } : k === 'icons' ? { ...c, icons: c.icons === 'plain' ? 'dots' : 'plain' } : k === 'colour' ? { ...c, colour: (c.colour + 1) % colours(wall).length } : { ...c, layout: (c.layout + 1) % LAYOUTS.length };
+
+/** what the line under the keys says for a choice: its name, and what it is set to */
+export function said(c: Choices, k: 'dark' | 'colour' | 'icons' | 'layout', wall: boolean): [string, string] {
+  const col = colours(wall)[c.colour];
+  return k === 'dark' ? ['dark or light', c.dark ? 'dark' : 'light'] : k === 'colour' ? ['colour', col.name === 'white' && !c.dark ? 'black' : col.name] : k === 'icons' ? ['icons', c.icons === 'dots' ? 'dots' : 'one colour'] : ['on the home', LAYOUTS[c.layout][1]];
+}
 
 export const TRAY_SIZE = 4;
-
-/** the label of the main button; the tray step counts what is missing */
-export const ctaFor = (s: Step, c: Choices): string =>
-  s.id === 'apps' && c.tray.length < TRAY_SIZE ? `pick ${TRAY_SIZE - c.tray.length} more` : s.cta;
-
-export const canContinue = (s: Step, c: Choices): boolean => s.id !== 'apps' || c.tray.length === TRAY_SIZE;
-
-/** toggle an app in the tray choice: at most four */
-export const toggleTray = (tray: string[], pkg: string): string[] =>
-  tray.includes(pkg) ? tray.filter(x => x !== pkg) : tray.length < TRAY_SIZE ? [...tray, pkg] : tray;
-
-/** which faces the display step cycles through, and how */
-export const cycleFaces = (auto: boolean, notif: boolean | null): FaceName[] =>
-  !auto ? ['time'] : notif === true ? ['message', 'music', 'time'] : ['time', 'day', 'month'];
-
-/** apps worth suggesting for the tray, if they are installed */
+/** apps worth putting on the home to begin with, if they are installed */
 const LIKELY = ['com.whatsapp', 'com.android.chrome', 'com.google.android.gm', 'com.google.android.apps.maps', 'com.spotify.music', 'com.google.android.youtube'];
 export const suggestTray = (installed: string[]): string[] => LIKELY.filter(p => installed.includes(p)).slice(0, TRAY_SIZE);
-
-export type RecapRow = { label: string; value: string; off?: boolean; step: StepId };
-
-export const recap = (c: Choices, appName: (pkg: string) => string): RecapRow[] => {
-  const perm = (v: boolean | null) => (v === true ? { value: 'on' } : { value: 'off', off: true });
-  return [
-    { label: 'home app', step: 'home', ...(c.home ? { value: 'dotflo' } : { value: 'not set', off: true }) },
-    { label: 'messages and music', step: 'notif', ...perm(c.notif) },
-    { label: 'people in search', step: 'contacts', ...perm(c.contacts) },
-    { label: 'weather', step: 'loc', ...perm(c.loc) },
-    { label: 'accent', step: 'accent', value: `${ACCENTS.indexOf(c.acc) + 1} of ${ACCENTS.length}` },
-    { label: 'app icons', step: 'accent', value: c.icons === 'dots' ? 'dot matrix' : 'plain' },
-    { label: 'display', step: 'display', value: c.auto ? 'changes by itself' : 'stays put' },
-    { label: 'tray', step: 'apps', value: c.tray.map(appName).join(' · ') || 'empty' },
-  ];
-};

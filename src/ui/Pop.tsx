@@ -21,6 +21,9 @@ const ICONS: [RegExp, IconName][] = [
 const iconFor = (label: string): IconName => ICONS.find(([r]) => r.test(label))?.[1] ?? 'open';
 /** these take something away. they stand apart at the end, quieter */
 const away = (label: string) => /^(remove|uninstall|hide)/.test(label);
+/** the one action that cannot be taken back. it alone is red (the owner's call, 2026-12-23): red means only this in the launcher */
+const gone = (label: string) => /^uninstall/.test(label);
+const RED = '#e5484d';
 
 /** the same few things every app and widget can do. they share one row of small keys at the foot of the card; what is the thing's own stays a line */
 const KEYS: [RegExp, string][] = [[/^add to home/, 'add'], [/^change app$/, 'change'], [/^rename$/, 'rename'], [/^app info$/, 'info'], [/^move$/, 'move'], [/^hide$/, 'hide'], [/^uninstall$/, 'uninstall'], [/^remove$/, 'remove']];
@@ -90,8 +93,8 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
             accessibilityLabel={it.label}
             onPress={it.onPress}
             style={({ pressed }) => ({ height: ROW * s, paddingHorizontal: 12 * s, borderRadius: 18 * s, flexDirection: 'row', alignItems: 'center', gap: 13 * s, backgroundColor: pressed ? t.key : 'transparent' })}>
-            <Ic name={iconFor(it.label)} size={20 * s} w={1.5} color={t.lab} />
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: SANS, fontSize: 14 * s, color: t.ink }}>
+            <Ic name={iconFor(it.label)} size={20 * s} w={1.5} color={gone(it.label) ? RED : t.lab} />
+            <Text numberOfLines={1} style={{ flex: 1, fontFamily: SANS, fontSize: 14 * s, color: gone(it.label) ? RED : t.ink }}>
               {it.label}
             </Text>
           </Pressable>
@@ -119,8 +122,8 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
                 accessibilityLabel={it.label}
                 onPress={it.onPress}
                 style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 * s, opacity: pressed ? 0.5 : 1 })}>
-                <Ic name={iconFor(it.label)} size={19 * s} w={1.6} color={away(it.label) ? t.lab : t.ink} />
-                <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, color: t.lab }}>
+                <Ic name={iconFor(it.label)} size={19 * s} w={1.6} color={gone(it.label) ? RED : away(it.label) ? t.lab : t.ink} />
+                <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, color: gone(it.label) ? RED : t.lab }}>
                   {keyName(it.label)}
                 </Text>
               </Pressable>

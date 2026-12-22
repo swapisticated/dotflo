@@ -9,6 +9,7 @@
   <!-- a normal permission, no prompt: one short tick when a hold opens its card -->
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
+  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <!-- read only, asked for when the day scale or the board is tapped: the names and times of events -->
   <uses-permission android:name="android.permission.READ_CALENDAR"/>

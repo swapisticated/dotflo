@@ -29,6 +29,7 @@ const daysInYear = (y: number) => ((y % 4 === 0 && y % 100 !== 0) || y % 400 ===
 export const fit = (s: string, n: number) => s.toUpperCase().replace(/[^A-Z0-9:.%+\-/ ]/g, '').trim().slice(0, n).trim();
 const two = (n: number) => String(n).padStart(2, '0');
 
+
 /**
  * what to say this time. anything that needs attention always comes first, most pressing first. otherwise the turn
  * `n` (it goes up by one each time the list is opened) walks through numbers about today and lines of words.
@@ -61,8 +62,8 @@ export function between(d: Data, n: number, apps: number, mostUsed: string): Bet
   const turns: Between[] = [
     { tag: 'DAY', big: String(day), sub: `OF ${all}`, tone: 'calm', small: `${all - day} left in ${y}`, bar: day / all, name: 'Day', num: String(day), unit: `of ${all}` },
     own.length ? { tag: 'YOU', big: fit(own[0], 6), sub: fit(own[1] ?? '', 6), tone: 'calm', small: '', name: cap(d.words.trim()) } : line(n),
-    { tag: 'APPS', big: String(apps), sub: 'HERE', tone: 'calm', small: mostUsed ? `you open ${mostUsed} most` : 'on this phone', name: 'Apps', num: String(apps), unit: 'here' },
-    ...(d.level >= 0 ? [{ tag: 'BATT', big: `${d.level}%`, sub: d.charging ? 'CHARGE' : 'LEFT', tone: d.charging ? ('go' as const) : ('calm' as const), small: d.charging ? 'charging' : 'left', bar: d.level / 100, name: 'Battery', num: String(d.level), unit: '%' }] : []),
+    { tag: 'APPS', big: String(apps), sub: 'HERE', tone: 'calm', small: mostUsed ? `you open ${mostUsed} most` : 'on this phone', name: 'Apps', num: String(apps), unit: 'apps' },
+    ...(d.level >= 0 ? [{ tag: 'BATT', big: `${d.level}%`, sub: d.charging ? 'CHARGE' : 'LEFT', tone: d.charging ? ('go' as const) : ('calm' as const), small: d.charging ? 'charging' : 'on battery', bar: d.level / 100, name: 'Battery', num: String(d.level), unit: '%' }] : []),
     ...(d.weather ? [{ tag: 'NOW', big: `${Math.round(d.weather.temp)}`, sub: fit(d.weather.text.split(' ').pop() ?? '', 6), tone: 'calm' as const, small: `${d.weather.text.toLowerCase()}, ${Math.round(d.weather.lo)} to ${Math.round(d.weather.hi)}`, name: 'Now', num: String(Math.round(d.weather.temp)), unit: '°' }] : []),
     line(n + 2),
   ];

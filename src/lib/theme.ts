@@ -1,3 +1,4 @@
+import { MARK, mark, tone } from './colour';
 import { hsl } from './iconStyle';
 export type Palette = {
   bg: string;
@@ -26,13 +27,15 @@ export const LIGHT: Palette = {
   sf: '#e8e6e1',
   tray: '#cac8c2',
   ink: '#111110',
-  mut: '#93918b',
+  mut: '#75736e', // was #93918b: 2.5 to 1 on the surface, too faint for the small labels it is used for
   lab: '#5d5b56',
   mid: '#7a7872',
   dot: '#bcbab4',
 };
 
 export const ACCENTS = ['#ff5a1f', '#f2b01e', '#9fb58a', '#e0bfb9', '#6aa9ff'];
+/** no colour at all: the accent is the ink itself, white on dark and black on light. asked for by the owner as a choice beside the five */
+export const INK = 'ink';
 
 /**
  * how the home is coloured. the owner's rule: every variant is a choice for the user.
@@ -57,7 +60,7 @@ export type Roles = {
   onsec: string;
 };
 /** lum: how bright the wallpaper is, 0 to 1. a brighter picture is dimmed more behind the home */
-export type WallColors = { dark: Roles; light: Roles; lum: number };
+export type WallColors = { dark: Roles; light: Roles; lum: number; seed?: string }; // seed: the picture's main colour, when android gives it
 
 /**
  * key: a tone above sf, for round keys that sit on a surface or straight on the wallpaper.
@@ -86,7 +89,9 @@ export const okWall = (w: unknown): w is WallColors => {
 
 /**
  * both sets of tones from one colour of the wallpaper: its hue everywhere, almost grey for the surfaces and the text,
- * more of it for the accent. a grey picture gives greys. lightness by eye from android's own sets, so the look is the same
+ * more of it for the accent. a grey picture gives greys. lightness by eye from android's own sets, so the look is the same.
+ * the two accents are then put at one tone (lib/colour.ts): hsl's lightness is not how light a colour looks, and at the
+ * same number a yellow wallpaper gave an accent of 3.2 to 1 on the light theme where a blue one gave 8.4
  */
 export function fromSeed(seed: string): { dark: Roles; light: Roles } {
   const n = parseInt(seed.slice(1, 7), 16);
@@ -98,9 +103,10 @@ export function fromSeed(seed: string): { dark: Roles; light: Roles } {
   const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
   const k = Math.min(1, sat / 0.2); // how much colour the picture has at all
   const c = (s: number, li: number) => hsl(h, s * k, li);
+  const a = (s: number, li: number, t: number) => tone(c(s, li), t);
   return {
-    dark: { bg: c(10, 7), sf: c(9, 12), key: c(9, 21), ink: c(12, 89), soft: c(10, 78), faint: c(8, 57), pri: c(42, 78), onpri: c(35, 17), sec: c(16, 77), onsec: c(16, 17) },
-    light: { bg: c(22, 95), sf: c(18, 90), key: c(16, 84), ink: c(14, 10), soft: c(10, 28), faint: c(8, 46), pri: c(45, 36), onpri: c(30, 97), sec: c(16, 38), onsec: c(16, 97) },
+    dark: { bg: c(10, 7), sf: c(9, 12), key: c(9, 21), ink: c(12, 89), soft: c(10, 78), faint: c(8, 57), pri: a(42, 78, MARK.dark), onpri: c(35, 17), sec: a(16, 77, MARK.dark), onsec: c(16, 17) },
+    light: { bg: c(22, 95), sf: c(18, 90), key: c(16, 84), ink: c(14, 10), soft: c(10, 28), faint: c(8, 40), pri: a(45, 36, MARK.light), onpri: c(30, 97), sec: a(16, 38, MARK.light), onsec: c(16, 97) },
   };
 }
 
@@ -109,8 +115,11 @@ export function makeTheme(dark: boolean, acc: string, scheme: Scheme = 'fixed', 
   // without the wallpaper's colours, or with the wallpaper hidden and a fixed accent, the app's own two tones
   const r = wall && (scheme !== 'fixed' || pic) ? (dark ? wall.dark : wall.light) : null;
   const p: Palette = r ? { bg: r.bg, sf: r.sf, tray: r.key, ink: r.ink, mut: r.faint, lab: r.soft, mid: r.faint, dot: r.key } : base;
-  const a = !r || scheme === 'fixed' ? acc : scheme === 'wall' ? r.pri : r.sec;
-  const on = !r || scheme === 'fixed' ? onColour(acc) : scheme === 'wall' ? r.onpri : r.onsec;
+  // a fixed accent was chosen on the dark theme and stays as it is there. on the light one it is the same colour at
+  // the tone that reads there (all five were under 3 to 1 on light)
+  const fixed = acc === INK ? p.ink : dark ? acc : mark(acc, false);
+  const a = !r || scheme === 'fixed' ? fixed : scheme === 'wall' ? r.pri : r.sec;
+  const on = !r || scheme === 'fixed' ? onColour(fixed) : scheme === 'wall' ? r.onpri : r.onsec;
   // nothing is laid over the wallpaper: the owner wants the picture as it is (it was darkened by a quarter to a half)
   const dim = 0;
   return { ...p, acc: a, on, key: r ? r.key : base.dot, dark, pic, dim };
