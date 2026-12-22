@@ -643,6 +643,18 @@ function Launcher() {
     }),
   ).current;
 
+  // how long the phone has been used today, for the face that shows it. asked when the home comes to the front
+  const [used, setUsed] = useState(-1);
+  const wantsUsed = st.pill.rest.includes('used');
+  useEffect(() => {
+    if (!wantsUsed) {
+      return;
+    }
+    const pull = () => Sys.screenTime?.().then(v => setUsed(typeof v === 'number' ? v : -1)).catch(() => {});
+    pull();
+    const a = AppState.addEventListener('change', x => x === 'active' && pull());
+    return () => a.remove();
+  }, [wantsUsed]);
   // ----- back and home buttons -----
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -692,6 +704,10 @@ function Launcher() {
     return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
   }
 
+  // the next thing with a time on it today: the alarm or the next event that has not begun, whichever is sooner
+  const nowMs = now.getTime();
+  const evAt = d.cal ? d.events.find(e => !e.allDay && e.t > nowMs)?.t ?? 0 : 0;
+  const nextAt = [status.alarm, evAt].filter(x => x > nowMs).sort((x, y) => x - y)[0] ?? 0;
   const trayApps = st.tray.map(get);
   const dockApps = st.dock.map(get);
   const slotName = (a: Slot) => a.kind + a.i;
@@ -761,7 +777,7 @@ function Launcher() {
                 input={{
                   otp: access ? otp : null,
                   tick: access ? tickMsg : null,
-                  msg: msg ? { from: msg.sender, text: msg.lines.at(-1) ?? '' } : null,
+                  msg: msg ? { from: msg.sender, text: msg.lines.at(-1) ?? '', at: msg.time } : null,
                   unread,
                   low,
                   level: status.level,
@@ -770,6 +786,10 @@ function Launcher() {
                   alarm: status.alarm,
                   torch,
                   lives: access ? notif.live : [],
+                  wx: d.weather?.text ?? '',
+                  deg: d.weather ? [d.weather.temp, d.weather.lo, d.weather.hi] : undefined,
+                  nextAt: nextAt,
+                  used,
                 }}
                 media={media}
                 opt={st.pill}

@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { HUES, SHAPES, hsl, type IconStyle } from '../lib/iconStyle';
-import { useIconPacks } from '../lib/native';
+import { Sys, useIconPacks } from '../lib/native';
 import { CLOCKS, MSG_STYLES, PILL_SHOW, set as store, useStore, type Clock, type MsgStyle, type Persisted, type PillShow, type Rail } from '../lib/store';
+import { REST, REST_WORDS, TIMED, type RestName } from '../lib/rest';
+import { RestPeek } from './Pill';
 import { ACCENTS, SANS, type Scheme } from '../lib/theme';
 import type { Data } from '../lib/instr';
 import { ABOUT, ROWS, SETNAMES, SETS, type SetName, type Wid } from '../lib/widgets';
@@ -44,6 +46,7 @@ type Row = {
   title: string;
   help?: string;
   hide?: boolean;
+  peek?: React.ReactNode; // a small still picture of what this choice looks like, under its words
 } & (
   | { kind: 'switch'; on: boolean; set: (v: boolean) => void }
   | { kind: 'choice'; value: string; opts: Opt[]; set: (v: string) => void }
@@ -73,6 +76,7 @@ export type PrefsProps = {
   onLoc: (v: boolean) => void;
 };
 
+const REST_ICON: Record<RestName, IconName> = { next: 'alarm', hour: 'picture', weather: 'picture', day: 'arrow', today: 'grid', tape: 'play', hours: 'timer', ghost: 'person', plant: 'picture', heart: 'reply', meters: 'bolt', planet: 'moon', used: 'timer', night: 'moon' };
 const DOCK: Record<PillShow, [string, IconName]> = {
   messages: ['messages', 'reply'],
   codes: ['one-time codes', 'check'],
@@ -268,6 +272,26 @@ export function Prefs(p: PrefsProps) {
       { id: 'msgstyle', cat: 'dock', sec: 'how it shows', icon: 'reply', title: 'a new message', help: 'words: who wrote. scroll: the text runs past. wide: the display opens for a moment.', kind: 'choice', value: st.pill.msg, opts: MSG_STYLES.map(m => [m, m] as Opt), set: x => pill({ msg: x as MsgStyle }) },
       { id: 'split', cat: 'dock', sec: 'how it shows', icon: 'grid', title: 'two things at once', help: 'the second one gets a small round display beside it.', kind: 'switch', on: st.pill.split, set: x => pill({ split: x }) },
       { id: 'ring', cat: 'dock', sec: 'how it shows', icon: 'bolt', title: 'animation when something finishes', kind: 'switch', on: st.pill.ring, set: x => pill({ ring: x }) },
+      // what the display is when nothing is live, in two groups whose names say the whole rule: the two that come at
+      // their own time, then the ones that take turns. no other switch
+      ...[...TIMED, ...REST.filter(n => !TIMED.includes(n))].map((k): Row => ({
+        id: 'rest-' + k,
+        cat: 'dock',
+        sec: k === 'next' ? 'shows by itself in the three hours before an alarm' : k === 'night' ? 'shows by itself late at night' : 'when nothing is going on: the ones you switch on take turns',
+        icon: REST_ICON[k],
+        title: REST_WORDS[k][0],
+        help: REST_WORDS[k][1],
+        peek: <RestPeek name={k} />,
+        kind: 'switch',
+        on: st.pill.rest.includes(k),
+        set: x => {
+          pill({ rest: REST.filter(n => (n === k ? x : st.pill.rest.includes(n))) });
+          if (k === 'used' && x) {
+            // android gives the hours used only after the owner allows it on its own page
+            Sys.screenTime?.().then(v => typeof v === 'number' && v < 0 && Sys.openUsageAccess?.());
+          }
+        },
+      })),
       // access
       { id: 'msg', cat: 'access', sec: 'what the launcher may read', icon: 'reply', title: 'messages and music', help: st.msg && !p.msgAllowed ? 'switched on here, but android has not given notification access yet. tap to open it.' : 'notification access: the newest message, and what is playing.', kind: 'switch', on: st.msg, set: p.onMsg },
       { id: 'people2', cat: 'access', sec: 'what the launcher may read', icon: 'person', title: 'contacts', help: 'for people in search and the contact keys.', kind: 'switch', on: st.people, set: p.onPeople },
@@ -327,6 +351,7 @@ export function Prefs(p: PrefsProps) {
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text style={{ fontFamily: SANS, fontSize: 16 * s, color: t.ink, includeFontPadding: false }}>{r.title}</Text>
       {r.help ? <Text style={{ fontFamily: SANS, fontSize: 12.5 * s, lineHeight: 17 * s, color: t.lab, marginTop: 3 * s }}>{r.help}</Text> : null}
+      {r.peek ?? null}
     </View>
   );
   // one row. its corners say where it stands in its group: big outside, small between rows, a pill when alone

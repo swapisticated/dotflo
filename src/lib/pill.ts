@@ -5,7 +5,7 @@ import { centre, frame, lead, pic, put, strip, strip3, type Col, type Frame, typ
 import type { Live } from './native';
 import type { MsgStyle, PillOpt, PillShow } from './store';
 
-export const PC = 26; // columns of the pill
+export const PC = 30; // columns of the pill. it was 26, from when the dots were coarser: four letters did not fit beside a picture, so a name or a word was cut to three (MAY, TUR)
 export const PW = 62; // columns while it is as wide as the dock, for a message
 
 export type Kind = 'otp' | 'call' | 'ticker' | 'low' | 'nav' | 'live' | 'timer' | 'alarm' | 'clock' | 'progress' | 'torch' | 'charge' | 'music';
@@ -16,7 +16,7 @@ export type PillIn = {
   now: number;
   otp: { code: string; from: string; until: number } | null;
   tick: Tick | null; // shown once, then the pill goes back
-  msg: { from: string; text: string } | null; // the newest unread message, for the open panel
+  msg: { from: string; text: string; at?: number } | null; // the newest unread message, and when it came
   unread: number;
   low: number; // when the battery ran low, 0 otherwise. said once for a few seconds
   level: number;
@@ -24,9 +24,13 @@ export type PillIn = {
   timerEnd: number;
   alarm: number; // when the next alarm rings, 0 for none
   torch: boolean;
-  song: { title: string; artist: string; playing: boolean; frac: number } | null;
+  song: { title: string; artist: string; playing: boolean; frac: number; since?: number } | null; // since: when it last changed between playing and not
   lives: Live[]; // what other apps are doing, from their ongoing notifications
   eq: number[]; // 26 bar heights, 1 to 7, for the music
+  wx?: string; // the weather in words, for the faces at rest
+  deg?: [number, number, number]; // now, today's lowest, today's highest
+  nextAt?: number; // when the next alarm or event is, for the faces at rest
+  used?: number; // minutes the phone has been used today, under 0 when android has not been allowed to say
 };
 export type Item = { kind: Kind; live?: Live };
 
@@ -36,6 +40,8 @@ const GROUP: Record<Kind, PillShow> = {
   timer: 'timer', alarm: 'alarm', torch: 'torch', charge: 'battery', music: 'music',
 };
 export const LOW_MS = 4500; // how long low battery is said
+export const PAUSED_MS = 60000; // how long a paused song stays on the display. it was ten minutes and looked stuck
+export const WAITS_MS = 30 * 60000; // how long an unanswered message stays on the display
 export const SOON_MS = 15 * 60000; // an alarm shows when it is this close
 const LIVE_KIND: Record<Live['kind'], Kind> = { call: 'call', nav: 'nav', progress: 'progress', clock: 'clock', live: 'live' };
 
@@ -49,11 +55,12 @@ export function kinds(i: PillIn, opt: PillOpt): Item[] {
   // two are one thing in the pill (they used to stand there twice), and that one has the notice's buttons: pause,
   // a minute more, stop. a timer started in the clock app itself shows the same way
   const down = timerNote(i);
+  const arriving = !!i.tick && i.now - i.tick.t0 < span(i.tick, opt.msg);
   const of = (k: Live['kind']) => i.lives.filter(l => l.kind === k && l !== down).map(l => ({ kind: LIVE_KIND[k], live: l }));
   const all: (Item | false | null)[] = [
     i.otp && i.otp.until > i.now && { kind: 'otp' },
     ...of('call'),
-    i.tick && i.now - i.tick.t0 < span(i.tick, opt.msg) && { kind: 'ticker' },
+    arriving && { kind: 'ticker' },
     i.low > 0 && i.now - i.low < LOW_MS && { kind: 'low' },
     ...of('nav'),
     ...of('live'),
@@ -63,7 +70,12 @@ export function kinds(i: PillIn, opt: PillOpt): Item[] {
     ...of('progress'),
     i.torch && { kind: 'torch' },
     i.charging && i.level >= 0 && { kind: 'charge' },
-    !!i.song?.playing && { kind: 'music' },
+    // a song stays for a minute after it is paused, so it can be started again from the dock
+    !!i.song && (i.song.playing || (!!i.song.since && i.now - i.song.since < PAUSED_MS)) && { kind: 'music' },
+    // a message nobody has answered stays, last in line but before the faces at rest, until it is read or replied to,
+    // for half an hour at most (the owner: a message matters more than a resting face). while it is arriving it is
+    // the running words above; after that it is who it is from, standing still
+    !arriving && !!i.msg && i.unread > 0 && (!i.msg.at || i.now - i.msg.at < WAITS_MS) && { kind: 'ticker' },
   ];
   return all.filter((x): x is Item => !!x && opt.show[GROUP[x.kind]]);
 }
@@ -133,9 +145,15 @@ function fit(text: string, max: number): Col[] {
   if (/^[\d/]+$/.test(t) && strip([[t, false]]).length > max) {
     return strip3(t).slice(0, max);
   }
-  let s = t;
+  // whole words as long as they fit; a first word that is too long by itself is cut ("A VERY LONG NAME" used to
+  // come out as "A V", "1 HR 24 MIN" as "1 H")
+  const words = t.split(/\s+/);
+  let s = words[0];
+  for (let n = 1; n < words.length && strip([[s + ' ' + words[n], false]]).length <= max; n++) {
+    s += ' ' + words[n];
+  }
   while (s.length > 1 && strip([[s, false]]).length > max) {
-    s = s.slice(0, -1).trimEnd();
+    s = s.slice(0, -1);
   }
   return strip([[s, false]]);
 }
@@ -186,7 +204,8 @@ export function show(x: Item, i: PillIn, mode: MsgStyle, open: boolean): Frame {
     case 'otp':
       return centre(strip3(i.otp?.code ?? '', true), frame(), PC);
     case 'ticker':
-      return i.tick ? tickFrame(i.tick, i.now, open ? 'words' : mode === 'wide' ? 'scroll' : mode, PC, open) : frame();
+      // arriving: its words. after that, waiting: a mark in the accent and who it is from, still
+      return i.tick ? tickFrame(i.tick, i.now, open ? 'words' : mode === 'wide' ? 'scroll' : mode, PC, open) : i.msg ? centre(withPic('dot', fit(i.msg.from, VAL)), frame(), PC) : frame();
     case 'low':
       return battery(i.level, i.now, true);
     case 'charge':
@@ -297,18 +316,108 @@ export function minimal(x: Item, i: PillIn): Frame {
     case 'clock':
       return picture('rec');
     case 'music': {
+      // two notes on one beam. it was three thin bars of no particular height, which said nothing
       const f = frame();
-      [1, 3, 5].forEach((c, n) => {
-        for (let j = 7 - Math.min(6, Math.max(1, i.eq[n * 5] ?? 1)); j < 7; j++) {
-          f.on.add(j * 7 + c);
-        }
-      });
+      ['..#####', '..#...#', '..#...#', '..#...#', '.##..##', '###.###', '.#...#.'].forEach((r, j) => [...r].forEach((ch, c) => ch === '#' && f.on.add(j * 7 + c)));
       return f;
     }
   }
 }
 
-// ---------- the open panel: one line of words, and keys ----------
+// ---------- the open panel ----------
+// drawn again on 2026-12-23 (design/panel.html) after the owner called the first one "trash looking": its biggest
+// thing was a label in dots (CALL) and the line that mattered was small and grey. now, for every kind:
+//   kind   a small line that says what it is            num, unit   the live number, in dots, at the right
+//   name   the thing itself, large (who, which song)    sub         one more line
+//   strip  a row of dots that is this thing's own picture: a wave, a bar that has got so far, or a plain line
+export type Card = { kind: string; num: string; unit: string; name: string; sub: string; strip: 'wave' | 'fill' | 'line'; part: number };
+const hm = (ms: number) => {
+  const d = new Date(ms);
+  return two(d.getHours()) + ':' + two(d.getMinutes());
+};
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+export function card(x: Item, i: PillIn): Card {
+  const l = x.live;
+  const base = { num: '', unit: '', sub: '', strip: 'line' as const, part: -1 };
+  switch (x.kind) {
+    case 'music':
+      return { ...base, kind: i.song?.playing ? 'playing' : 'paused', name: i.song?.title || 'Music', sub: (i.song?.artist ?? '').toLowerCase(), strip: 'line', part: i.song?.frac ?? 0 };
+    case 'call':
+      return { ...base, kind: 'call', num: l?.base ? clock(ran(l, i.now)) : '', name: l?.title || 'Call', sub: (l?.text ?? '').toLowerCase(), strip: 'wave' };
+    case 'timer': {
+      const end = timerEnds(x, i);
+      const t = Math.max(0, Math.ceil((end - i.now) / 1000));
+      return end > i.now ? { ...base, kind: 'timer', num: clock(t), unit: 'left', name: 'Timer', sub: `ends at ${hm(end)}` } : { ...base, kind: 'timer', name: 'Timer', sub: 'running' };
+    }
+    case 'alarm':
+      return { ...base, kind: 'alarm', num: String(mins(i.alarm - i.now)), unit: 'min', name: `Rings at ${hm(i.alarm)}`, sub: 'the next alarm' };
+    case 'ticker':
+      return { ...base, kind: i.unread > 1 ? `${i.unread} new` : 'message', num: i.unread > 0 ? String(i.unread) : '', unit: i.unread > 0 ? 'new' : '', name: i.msg?.text || 'Message', sub: (i.msg?.from ?? '').toLowerCase() };
+    case 'otp':
+      return { ...base, kind: 'code', num: i.otp ? String(Math.max(0, Math.ceil((i.otp.until - i.now) / 1000))) : '', unit: 's', name: i.otp?.code ?? '', sub: i.otp ? `from ${i.otp.from.toLowerCase()}` : '' };
+    case 'torch':
+      return { ...base, kind: 'torch', name: 'Torch is on', sub: 'tap the key to turn it off' };
+    case 'charge':
+      return { ...base, kind: 'charging', num: String(i.level), unit: '%', name: 'Charging', sub: '', strip: 'fill', part: i.level / 100 };
+    case 'low':
+      return { ...base, kind: 'battery', num: String(i.level), unit: '%', name: 'Battery is low', sub: '', strip: 'fill', part: i.level / 100 };
+    default: {
+      const p = l ? l.progress : -1;
+      return {
+        ...base,
+        kind: x.kind === 'nav' ? 'navigation' : x.kind === 'clock' ? 'running' : x.kind === 'progress' ? 'progress' : 'live',
+        num: l?.base ? clock(ran(l, i.now)) : p >= 0 ? String(Math.round(p * 100)) : '',
+        unit: l?.base ? '' : p >= 0 ? '%' : '',
+        name: cap(l?.title || x.kind),
+        sub: (l?.text ?? '').toLowerCase(),
+        strip: p >= 0 ? 'fill' : 'line',
+        part: p,
+      };
+    }
+  }
+}
+
+/** what a tap on the panel itself does: it goes to the thing (the owner: first the panel, then a tap on it opens the app) */
+export function through(x: Item): PillKey | null {
+  switch (x.kind) {
+    case 'timer':
+      return { label: 'clock', act: 'clock' };
+    case 'alarm':
+      return { label: 'clock', act: 'alarms' };
+    case 'ticker':
+      return { label: 'reply', act: 'reply' };
+    case 'music':
+    case 'otp':
+    case 'torch':
+    case 'charge':
+    case 'low':
+      return null;
+    default:
+      return x.live ? { label: 'open', act: 'open' } : null;
+  }
+}
+
+/** the picture on a key, from its word: the buttons of other apps' notifications come as words only */
+export type KeyMark = 'pause' | 'play' | 'plus' | 'stop' | 'hang' | 'mute' | 'speaker' | 'check' | 'reply' | 'read' | 'prev' | 'next' | 'open' | 'bolt' | 'torch' | 'timer';
+const MARKS: [RegExp, KeyMark][] = [
+  [/hang|decline|end call|reject/i, 'hang'],
+  [/answer|accept/i, 'check'],
+  [/mute/i, 'mute'],
+  [/speaker/i, 'speaker'],
+  [/pause/i, 'pause'],
+  [/resume|play|start/i, 'play'],
+  [/add|\+|min\b/i, 'plus'],
+  [/stop|cancel|reset|dismiss|delete|off/i, 'stop'],
+  [/reply/i, 'reply'],
+  [/read|done/i, 'read'],
+  [/copy/i, 'check'],
+  [/clock/i, 'timer'],
+];
+export const markOf = (k: PillKey): KeyMark => (k.icon as KeyMark | undefined) ?? MARKS.find(([r]) => r.test(k.label))?.[1] ?? 'open';
+/** the one kind of key that is red: it ends a call */
+export const ends = (k: PillKey) => /hang|decline|end call|reject/i.test(k.label);
+
+// ---------- the open panel: its keys ----------
 export type KeyIcon = 'prev' | 'play' | 'pause' | 'next' | 'reply' | 'read';
 /** act: what the key does. n: which of the notification's own buttons, for a thing from another app */
 export type PillKey = { label: string; icon?: KeyIcon; act: 'prev' | 'toggle' | 'next' | 'reply' | 'read' | 'copy' | 'torch' | 'clock' | 'alarms' | 'action' | 'open'; n?: number; primary?: boolean };
@@ -398,6 +507,11 @@ export function wait(x: Item | undefined, i: PillIn, mode: MsgStyle, open: boole
       }
       const e = i.now - i.tick.t0;
       const left = span(i.tick, mode) - e;
+      if (left <= 0 && !open) {
+        // it has arrived and now only waits, standing still. without this line the answer below was "in 20 ms" for
+        // as long as the message waited: the home was drawn again eight times a second (measured 2026-12-23)
+        return 0;
+      }
       if (mode !== 'words' && !open) {
         return Math.max(20, left + 20); // only its end
       }

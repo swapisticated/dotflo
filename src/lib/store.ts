@@ -6,6 +6,7 @@ import type { IconStyle } from './iconStyle';
 import type { Task } from './faces';
 import { DEFAULT_WID, sanitizeWid, withClock, type Wid } from './widgets';
 import type { Fav } from './instr';
+import { REST, REST_DEFAULT, type RestName } from './rest';
 
 // the choices of the instruments home. the owner's rule: every variant is a choice for the user, not something he picks one of
 /** the alphabet at the edge of the app list: dots that turn into letters, letters on a scale, or a grid of letter keys */
@@ -23,12 +24,14 @@ export type PillOpt = {
   msg: MsgStyle; // a message comes one word at a time, as a running line, or in a pill as wide as the dock
   split: boolean; // with two live things the second sits beside the pill in a small round display
   ring: boolean; // a ring of dots when something finishes
+  rest: RestName[]; // what it may show when nothing is live (lib/rest.ts)
 };
 export const PILL_DEFAULTS: PillOpt = {
   show: { messages: true, codes: true, calls: true, apps: true, timer: true, alarm: true, torch: true, battery: true, music: true },
   msg: 'words',
   split: true,
   ring: true,
+  rest: REST_DEFAULT,
 };
 
 const KEY = 'dotflo.v1';
@@ -136,6 +139,7 @@ export function sanitizePill(v: unknown): PillOpt {
   o.msg = MSG_STYLES.includes(v.msg as MsgStyle) ? (v.msg as MsgStyle) : 'words';
   o.split = v.split !== false;
   o.ring = v.ring !== false;
+  o.rest = Array.isArray(v.rest) ? REST.filter(n => (v.rest as unknown[]).includes(n)) : [...REST_DEFAULT];
   return o;
 }
 

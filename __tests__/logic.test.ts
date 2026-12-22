@@ -175,7 +175,7 @@ describe('what the head of the app list says', () => {
   test('with nothing pressing each opening says the next thing', () => {
     const seen = [0, 1, 2, 3, 4, 5, 6, 7].map(n => between(base, n, 40, 'maps'));
     expect(seen[0]).toMatchObject({ tag: 'DAY', big: '356', sub: 'OF 365', tone: 'calm' });
-    expect(seen[2]).toMatchObject({ tag: 'APPS', big: '40', name: 'Apps', num: '40', unit: 'here', small: 'you open maps most' });
+    expect(seen[2]).toMatchObject({ tag: 'APPS', big: '40', name: 'Apps', num: '40', unit: 'apps', small: 'you open maps most' });
     expect(seen.every((b: { tone: string }) => b.tone === 'calm')).toBe(true);
     expect(between({ ...base, words: 'slow is smooth' }, 1, 40, '')).toMatchObject({ tag: 'YOU', name: 'Slow is smooth', small: '' });
     expect(seen[0]).toMatchObject({ name: 'Day', num: '356', unit: 'of 365', small: '9 left in 2026' });
@@ -200,5 +200,69 @@ describe('the small thing said in the dark', () => {
     expect(aside(0)).toBe(ASIDES[0]);
     expect(aside(ASIDES.length + 1)).toBe(ASIDES[1]);
     expect(aside(-1)).toBe(ASIDES[ASIDES.length - 1]);
+  });
+});
+
+test('the year in dots: every day once, today alone', () => {
+  const { yearDots, moon, moonLit, moonDots, PIPS, ENDS } = require('../src/lib/foot');
+  const y = yearDots(new Date(2026, 11, 22));
+  expect([y.gone.length, y.come.length, y.today]).toEqual([355, 9, [25, 17]]); // december 2026 starts on a tuesday: the 22nd is in the fourth week
+  expect(yearDots(new Date(2028, 0, 1)).come.length).toBe(365);
+  // the full moon of 24 december 2026: two days before it the moon is nearly whole and lit from the right
+  const p = moon(new Date(Date.UTC(2026, 11, 22, 18)));
+  expect(p).toBeGreaterThan(0.42);
+  expect(p).toBeLessThan(0.5);
+  expect(moonLit(p)).toBeGreaterThan(90);
+  expect(moonDots(0).lit.length).toBe(0);
+  expect(moonDots(0.5).dark.length).toBe(0);
+  expect(moonDots(0.25).lit.every(([c]: number[]) => c >= 8)).toBe(true);
+  const all = [...y.gone, ...y.come, y.today];
+  expect(new Set(all.map(String)).size).toBe(365);
+  expect(all.every(([c, r]: number[]) => c >= 0 && c < 31 && r >= 0 && r < 20)).toBe(true);
+  expect(PIPS.map((f: unknown[]) => f.length)).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(ENDS.every((e: { line: string }) => e.line.length <= 18)).toBe(true);
+});
+
+describe('the dock at rest', () => {
+  const { REST, ROWS, face, pick, wxOf, late, DISC, looks } = require('../src/lib/rest');
+  const noon = new Date(2026, 11, 23, 12, 30).getTime();
+  const night = new Date(2026, 11, 23, 23, 30).getTime();
+  const base = { now: noon, level: 64, unread: 2, nextAt: 0, wx: 'clear', playing: false, step: 0, used: 130 };
+  test('every face draws inside the strip and the disc, in its tones', () => {
+    for (const n of REST) {
+      for (const now of [noon, night]) {
+        const f = face(n, { ...base, now, nextAt: now + 40 * 60000 }, 30);
+        expect(f.strip.size).toBeGreaterThan(0);
+        expect([...f.strip.keys()].every((k: number) => k >= 0 && k < 30 * ROWS)).toBe(true);
+        expect(new Set(f.strip.values()).size).toBeLessThanOrEqual(3);
+        if (f.disc) {
+          expect([...f.disc.keys()].every((k: number) => k >= 0 && k < DISC * DISC)).toBe(true);
+        }
+      }
+    }
+  });
+  test('a face is two eyes and a mouth: a blink is fewer dots, sleep is fewer still', () => {
+    const awake = looks('awake', 1000 * 0.4 * 5).size;
+    expect(looks('awake', 0).size).toBeLessThan(awake);
+    expect(looks('asleep', 0).size).toBeLessThan(awake);
+    expect(awake).toBeLessThan(25);
+  });
+  test('what cannot wait comes first, then the ones switched on take turns', () => {
+    const kept = ['next', 'hour', 'tape', 'night'];
+    expect(pick(kept, { ...base, nextAt: noon + 60 * 60000 })).toBe('next');
+    expect(pick(kept, { ...base, nextAt: noon + 5 * 3600000 })).toBe('hour');
+    expect(pick(kept, { ...base, now: night })).toBe('night');
+    expect(pick(kept, { ...base, step: 1 })).toBe('tape');
+    expect(pick(kept, { ...base, step: 2 })).toBe('hour');
+    expect(pick(['next', 'weather'], { ...base, step: 5 })).toBe('weather'); // one that takes turns: always that one
+    expect(pick([], base)).toBe(null);
+    expect(pick(['used'], { ...base, used: -1 })).toBe(null);
+  });
+  test('the weather from its words, and when it is late', () => {
+    expect(wxOf('Light rain')).toBe('rain');
+    expect(wxOf('Partly cloudy')).toBe('cloud');
+    expect(wxOf('Mostly clear')).toBe('clear');
+    expect(late(night)).toBe(true);
+    expect(late(noon)).toBe(false);
   });
 });
