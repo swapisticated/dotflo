@@ -165,7 +165,14 @@ export function looks(mood: 'awake' | 'asleep' | 'glad', now: number): Cells {
   const blink = mood === 'awake' && Math.floor(t / 0.4) % 11 === 0;
   const dx = mood === 'awake' ? [0, 0, 0, 1, 0, 0, -1, 0][Math.floor(t / 2.4) % 8] : 0;
   const eye = (x: number) => {
-    if (mood === 'asleep' || blink) {
+    if (mood === 'asleep') {
+      // asleep: a lid that curves down, three wide. (it was the blink's two dots in a row, and with a single dot for
+      // a mouth the whole face was five specks: "find a better face for this")
+      const m = x > 5 ? 8 : 2; // the two lids the same distance from the middle
+      d.set(m - 1, 3, 'c');
+      d.set(m, 4, 'c');
+      d.set(m + 1, 3, 'c');
+    } else if (blink) {
       d.set(x + dx, 4, 'c'); // shut: one row
       d.set(x + 1 + dx, 4, 'c');
     } else if (mood === 'glad') {
@@ -182,10 +189,18 @@ export function looks(mood: 'awake' | 'asleep' | 'glad', now: number): Cells {
   eye(mood === 'glad' ? 1 : 2);
   eye(7);
   // the blush, under the outer corners
-  d.set(1 + dx, 6, 'r');
-  d.set(9 + dx, 6, 'r');
-  if (mood === 'asleep') {
-    d.set(5, 8, 'c'); // a small round mouth
+  const low = 6;
+  [1, 2, 8, 9].forEach(x => d.set(x + dx, low, 'r'));
+  if (mood === 'asleep' && Math.floor(t / 1.2) % 4 === 3) {
+    // now and then a breath: the mouth goes round
+    d.set(5, 7, 'c');
+    d.set(4, 8, 'c');
+    d.set(6, 8, 'c');
+    d.set(5, 9, 'c');
+  } else if (mood === 'asleep') {
+    d.set(4, 7, 'c'); // the same small smile as awake
+    d.set(5, 8, 'c');
+    d.set(6, 7, 'c');
   } else {
     d.set(4 + dx, 7, 'c'); // a small smile, a row free above it
     d.set(5 + dx, 8, 'c');

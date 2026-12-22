@@ -7,7 +7,8 @@ import { SANS, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
 import { GRID, dotArt, iconPaths } from '../lib/dotIcons';
 import type { IconPaths } from '../lib/dotIcons';
-import { lookFor, mix, type IconStyle } from '../lib/iconStyle';
+import { mark } from '../lib/colour';
+import { lookFor, type IconStyle } from '../lib/iconStyle';
 import type { Look } from '../lib/iconStyle';
 import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
@@ -209,7 +210,7 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
   // tinted: like themed icons on material you, a pastel glyph on a dark wash (dark theme), a deep glyph on a light one
   const plainBg = ip.fill === 'solid' ? t.sf : look.tile;
   const plainGlyph =
-    ip.fill === 'solid' ? look.tile : ip.fill === 'dim' ? mix(look.glyph, t.dark ? '#ffffff' : '#000000', t.dark ? 0.55 : 0.45) : look.glyph;
+    ip.fill === 'solid' ? look.tile : ip.fill === 'dim' ? mark(look.glyph, t.dark) : look.glyph;
   const bg = tile && !plus ? t.sf : dotted || plus || flat ? 'transparent' : pack === 'dots' ? 'transparent' : plainBg;
   const fg = plus ? t.mut : t.ink;
   const radius = round ? d / 2 : tile ? d * 0.3 : plus || dotted ? d / 2 : look.radius;

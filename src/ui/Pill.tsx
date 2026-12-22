@@ -13,6 +13,7 @@ import { SANS } from '../lib/theme';
 import { clr } from '../lib/timer';
 import { DISC, PAIRED, ROWS, TONES, face, pick, power, wxOf, type RestName, type Tone } from '../lib/rest';
 import { CONTROLS, FINE, FINE_DISC, LCOLS, LONG, LROWS, NOTE, cellsOf, fineCols, spots } from '../lib/field';
+import { MARK, tone } from '../lib/colour';
 import { log } from '../lib/perf';
 export { FINE_DISC, fineCols };
 import { Ic, gesture, useLayout, useTheme } from './kit';
@@ -64,7 +65,7 @@ export const RestDots = React.memo(function RestDots({ cells, cols, rows, w, h, 
     <Svg width={w * s} height={h * s} viewBox={`0 0 ${w} ${h}`}>
       {paths.off ? <Path d={paths.off} fill={t.lab + '30'} /> : null}
       {/* the pastels of a face at rest, and the launcher's own three for whatever is live: ink, a quieter one, the accent */}
-      {Object.keys(paths).map(key => (key === 'off' ? null : <Path key={key} d={paths[key]} fill={key === 'i' ? t.ink : key === 'm' ? t.lab : key === 'a' ? t.acc : TONES[key as Tone]} />))}
+      {Object.keys(paths).map(key => (key === 'off' ? null : <Path key={key} d={paths[key]} fill={key === 'i' ? t.ink : key === 'm' ? t.lab : key === 'a' ? t.acc : t.dark ? TONES[key as Tone] : key === 'c' ? t.ink : tone(TONES[key as Tone], MARK.light, 1.8)} />))}
     </Svg>
   );
 });
