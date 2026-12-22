@@ -1,0 +1,307 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Pressable, View } from 'react-native';
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { dotText } from '../lib/dots';
+import type { AppInfo } from '../lib/search';
+import { useStore } from '../lib/store';
+import { AppButton, buzz, useLayout, useTheme } from './kit';
+import { Rail, placeOf, type Letters } from './Rail';
+
+// the app list as a display and a knob.
+// the idea is from the first device mock (design/device.html): names in dots one under the other, the one in the
+// middle bright, the others fainter the further they are, rolling like a drum as a knob turns. the owner asked for the
+// idea to be made part of this app list, not for the mock to be set down in it. so here it is built from what the
+// list already has:
+//   no box             the names stand straight on the page, like every other view of the list. no frame, no card,
+//                      no drawn machine around them: the owner asked for the way the list is drawn, not for the device
+//   the whole height   the drum fills the list's place, nine or eleven names
+//   most used first    the drum starts on the apps opened most, under a dot on the rail, then a to z. the first one is
+//                      in the middle as it comes up, so the usual app is one tap on the knob away
+//   the ends           empty above the first name and under the last (it once showed the other end there: the owner
+//                      could see names he could not reach)
+//   the icon           the app in the middle has its icon beside it: people know apps by icon
+//   the alphabet       the same rail as every other view stands at the right and jumps the drum to a letter
+//   the knob           sits in the bottom row beside the search field, where the close key is in the other views,
+//                      and is the size of the dock's keys. it is drawn by the app list (see `Knob`)
+//   fingers            the drum can be rolled directly, a tap on a name brings it to the middle, a tap on the middle
+//                      or on the knob opens it
+// by the rules of CLAUDE.md 1b: every name is drawn once in one tall column. the rolling is android's own scrolling,
+// which stops on a name by itself: no javascript runs to move it (the first version moved it from javascript and
+// stuttered). the fading is two fixed shades over it. a new name in the middle draws one small icon and nothing else.
+
+export type DialCell = { key: string; label: string; app: AppInfo; badge?: boolean; used?: boolean; onPress: () => void; onLong?: () => void };
+/** what the knob can ask of the drum. the app list holds it and hands it to both */
+export type DialCtl = { turn: (rows: number) => void; settle: () => void; open: () => void; hold: () => void; seen: (i: number) => void };
+export const newDialCtl = (): DialCtl => ({ turn: () => {}, settle: () => {}, open: () => {}, hold: () => {}, seen: () => {} });
+
+const ROW = 44; // from one name to the next
+// the fade of one half of the drum, from its far end (0) to the middle name (1): where, for `n` names shown, and how dark
+const FADE: [(n: number) => number, number][] = [
+  [() => 0, 0.95],
+  [() => 0.44, 0.74],
+  [n => 1 - 6 / n, 0.46],
+  [n => 1 - 2.6 / n, 0.34],
+  [n => 1 - 1 / n, 0.04],
+  [() => 1, 0.04],
+];
+const PITCH = 3; // dot to dot in a name
+const MAX = 12; // letters that fit between the icon and the alphabet
+
+/** one name in dots. drawn once and never again. a tap brings it to the middle, or opens it when it is there */
+const Name = React.memo(function Name({ label, color, s, i, tap, row }: { label: string; color: string; s: number; i: number; tap: (i: number) => void; row: number }) {
+  const g = useMemo(() => dotText(label.replace(/[^a-z0-9 :.%+\-/]/gi, ' ').slice(0, MAX).trim(), PITCH, PITCH * 0.4), [label]);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => tap(i)} style={{ height: row, justifyContent: 'center', paddingLeft: 72 * s }}>
+      {/* a name is a hundred small circles. kept as one flat picture on the graphics card, so rolling past it moves a
+          picture and does not draw the circles again on every frame (measured: that was what made the drum stutter) */}
+      <View style={{ width: g.width * s, height: g.height * s }}>
+        <Svg width={g.width * s} height={g.height * s} viewBox={`0 0 ${Math.max(1, g.width)} ${g.height}`}>
+          <Path d={g.paths.join('')} fill={color} />
+        </Svg>
+      </View>
+    </Pressable>
+  );
+});
+
+/** the icon of the app in the middle. it holds which app that is itself, so a new name in the middle draws this and nothing else */
+const Mid = React.forwardRef(function Mid({ cells, top }: { cells: DialCell[]; top: number }, ref: React.Ref<{ set: (i: number) => void }>) {
+  const t = useTheme();
+  const { s } = useLayout();
+  const [at, setAt] = useState(0);
+  React.useImperativeHandle(ref, () => ({ set: setAt }), []);
+  const here = cells[Math.min(at, cells.length - 1)];
+  return here ? (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 20 * s, top }}>
+      <AppButton app={here.app} round size={40} glyph={28} label={here.label} badge={here.badge} badgeRing={t.bg} flat />
+    </View>
+  ) : null;
+});
+
+/** `y` is how far the drum has rolled. the app list holds it and the knob reads it, so the knob's mark turns with the drum */
+export const Dial = React.memo(function Dial({ cells, height, ctl, y, top }: { cells: DialCell[]; height: number; ctl: DialCtl; y: SharedValue<number>; top?: React.ReactNode }) {
+  const t = useTheme();
+  const { s } = useLayout();
+  const rail = useStore(st => st.rail);
+  const n = cells.length;
+  // an odd number of names, as many as fit
+  // the rows share the room exactly, so the drum reaches from the head to the search field with nothing left over.
+  // a row is then a little more or less than ROW. ponytail: the knob still turns by ROW, a third of a percent off at most
+  const fit = Math.round(height / (ROW * s));
+  const shown = Math.max(5, fit % 2 ? fit : fit - 1);
+  const half = (shown - 1) / 2;
+  const tall = height;
+  const row = height / shown;
+  const list = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
+  const mid = useRef<{ set: (i: number) => void }>(null);
+  const inView = useSharedValue(0); // the rail's lit letter
+  const live = useRef({ at: 0, n, cells, row });
+  live.current = { ...live.current, n, cells, row };
+
+  // where each letter starts, for the rail
+  const letters: Letters = useMemo(() => {
+    const out: Letters = [];
+    cells.forEach((c, i) => {
+      const l = c.used ? '•' : /[a-z]/i.test(c.label[0] ?? '') ? c.label[0].toUpperCase() : '#';
+      if (!out.some(x => x.l === l)) {
+        out.push({ l, row: i });
+      }
+    });
+    return out;
+  }, [cells]);
+  const lettersRef = useRef(letters);
+  lettersRef.current = letters;
+
+  // the rolling is android's own scrolling, which stops on a name by itself. where it is stays on the ui thread (`y`).
+  // javascript hears only when a new name reaches the middle: a tick, the icon beside it and on the knob, the lit letter
+  const heard = (k: number) => {
+    const c = live.current;
+    if (k !== c.at && k < c.n) {
+      c.at = k;
+      buzz(12);
+      mid.current?.set(k);
+      ctl.seen(k);
+      inView.value = placeOf(lettersRef.current, k);
+    }
+  };
+  // a drum that has just come up stands on its first name
+  useEffect(() => {
+    y.value = 0;
+    ctl.seen(0);
+  }, [y, ctl]);
+  const upper = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, y.value / (2 * row))) }));
+  const onScroll = useAnimatedScrollHandler(e => {
+    y.value = e.contentOffset.y;
+  });
+  useAnimatedReaction(
+    () => Math.max(0, Math.round(y.value / row)),
+    (k, was) => k !== was && runOnJS(heard)(k),
+  );
+  const to = (i: number, glide: boolean) => list.current?.scrollTo({ y: Math.max(0, Math.min(live.current.n - 1, i)) * live.current.row, animated: glide });
+  // the knob: while it turns the drum rolls with the finger, by parts of a name; let go and it comes to rest on one
+  const from = useRef<number | null>(null);
+  ctl.turn = rows => {
+    from.current ??= y.value;
+    list.current?.scrollTo({ y: Math.max(0, Math.min((live.current.n - 1) * live.current.row, from.current + rows * live.current.row)), animated: false });
+  };
+  ctl.settle = () => {
+    from.current = null;
+    to(Math.round(y.value / live.current.row), true);
+  };
+  ctl.open = () => live.current.cells[live.current.at]?.onPress();
+  ctl.hold = () => live.current.cells[live.current.at]?.onLong?.();
+  const tap = useRef((i: number) => (i === live.current.at ? live.current.cells[i]?.onPress() : to(i, true))).current;
+
+  // empty above the first name and under the last: nothing is shown that cannot be reached
+  const pad = half * row;
+  // the names are drawn a block at a time, the first screen at once: all of them in one go held the phone for 2.5 s
+  // (measured, 180 names). the room of those not drawn yet is kept, so the drum is its full length from the start
+  const [drawn, setDrawn] = useState(shown + 4);
+  useEffect(() => {
+    if (drawn >= n) {
+      return;
+    }
+    const id = setTimeout(() => setDrawn(d => d + 16), 40);
+    return () => clearTimeout(id);
+  }, [drawn, n]);
+
+  return (
+    <View style={{ height, justifyContent: 'flex-end' }}>
+      <View style={{ height: tall, overflow: 'hidden' }}>
+        <Animated.ScrollView
+          ref={list}
+          accessibilityLabel="apps"
+          showsVerticalScrollIndicator={false}
+          snapToInterval={row}
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          onScroll={onScroll}
+          overScrollMode="never"
+          contentContainerStyle={{ paddingBottom: pad }}>
+          {/* the room above the first name is not left empty: the app list puts its keys there (most used, new).
+              they are part of the drum's page, so they roll away with the first turn */}
+          <View style={{ height: pad, overflow: 'hidden' }}>{top}</View>
+          {cells.slice(0, drawn).map((c, i) => (
+            <Name key={c.key} label={c.label} color={t.ink} s={s} i={i} tap={tap} row={row} />
+          ))}
+          {drawn < n ? <View style={{ height: (n - drawn) * row }} /> : null}
+        </Animated.ScrollView>
+        {/* the fading: fixed shades in the page's own colour over the drum, one above the middle name and one under it.
+            the middle name is clear, its neighbours are a third dimmer across a soft edge (so the middle one is plainly
+            the one chosen), then a little more with every name, almost all at the two ends.
+            the upper one is not there while the drum stands at its start: above the first name are the keys, and they
+            must not be dimmed. it comes in over the first two names (one view, on the ui thread) */}
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0 }, upper]}>
+          <Svg width={360 * s} height={tall / 2}>
+            <Defs>
+              <LinearGradient id="dialUp" x1="0" y1="0" x2="0" y2="1">
+                {FADE.map(([at, o], k) => (
+                  <Stop key={k} offset={at(shown)} stopColor={t.bg} stopOpacity={o} />
+                ))}
+              </LinearGradient>
+            </Defs>
+            <Rect x={0} y={0} width={360 * s} height={tall / 2} fill="url(#dialUp)" />
+          </Svg>
+        </Animated.View>
+        <Svg pointerEvents="none" width={360 * s} height={tall / 2} style={{ position: 'absolute', left: 0, top: tall / 2 }}>
+          <Defs>
+            <LinearGradient id="dialDown" x1="0" y1="1" x2="0" y2="0">
+              {FADE.map(([at, o], k) => (
+                <Stop key={k} offset={at(shown)} stopColor={t.bg} stopOpacity={o} />
+              ))}
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={360 * s} height={tall / 2} fill="url(#dialDown)" />
+        </Svg>
+        <Mid ref={mid} cells={cells} top={half * row + (row - 40 * s) * 0.5} />
+        {letters.length > 1 ? <Rail kind={rail === 'keys' ? 'dots' : rail} letters={letters} cur={inView} top={0} bottom={0} within={tall} onJump={i => to(i, false)} onLetter={noop} onKeys={noop} /> : null}
+      </View>
+    </View>
+  );
+});
+const noop = () => {};
+
+const STEP = 18; // degrees of the knob for one name
+
+/**
+ * the knob. its mark goes round as the drum rolls, by the knob or by a finger on the names: 18 degrees a name.
+ * its whole face is the icon of the app that a tap opens (a hold opens its card). no unread mark here: it would be a second dot beside the turning one.
+ * only the ring with the mark turns, on the ui thread. it is the size of a dock key and sits beside the search field.
+ */
+export function Knob({ ctl, size, cells, y }: { ctl: DialCtl; size: number; cells: DialCell[]; y: SharedValue<number> }) {
+  const t = useTheme();
+  const { s } = useLayout();
+  const K = size * s;
+  const row = ROW * s;
+  const [at, setAt] = useState(0);
+  ctl.seen = setAt;
+  const here = cells[Math.min(at, cells.length - 1)];
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const st = useRef({ cx: 0, cy: 0, ang: NaN, rows: 0, moved: 0, t0: 0, t: 0 });
+  const angle = (e: { nativeEvent: { pageX: number; pageY: number } }) => (Math.atan2(e.nativeEvent.pageY - st.current.cy, e.nativeEvent.pageX - st.current.cx) * 180) / Math.PI;
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: e => {
+        const c = st.current;
+        c.moved = 0;
+        c.rows = 0;
+        c.t = Date.now();
+        c.ang = NaN;
+        c.t0 = Date.now();
+        box.current?.measureInWindow((x: number, yy: number, w: number, h: number) => {
+          c.cx = x + w / 2;
+          c.cy = yy + h / 2;
+          c.ang = angle(e);
+        });
+      },
+      onPanResponderMove: e => {
+        const c = st.current;
+        if (Number.isNaN(c.ang)) {
+          return;
+        }
+        // right over the middle of the knob the angle jumps about with the smallest move of a thumb: not counted there
+        if (Math.hypot(e.nativeEvent.pageX - c.cx, e.nativeEvent.pageY - c.cy) < 14 * s) {
+          c.ang = angle(e);
+          return;
+        }
+        let d = angle(e) - c.ang;
+        d = ((d + 540) % 360) - 180;
+        c.ang += d;
+        c.moved += Math.abs(d);
+        // a slow turn is one name every 18 degrees, for aiming. a quick one goes up to five times as far, so the
+        // whole list is a turn or two and not nine (as the wheel of an old music player did)
+        const now = Date.now();
+        const speed = Math.abs(d) / Math.max(1, now - c.t); // degrees a millisecond
+        c.t = now;
+        c.rows += (d / STEP) * Math.max(1, Math.min(5, 1 + (speed - 0.25) * 8));
+        if (c.moved >= 8) {
+          ctl.turn(c.rows);
+        }
+      },
+      onPanResponderRelease: () => {
+        const c = st.current;
+        if (c.moved < 8) {
+          Date.now() - c.t0 > 420 ? ctl.hold() : ctl.open();
+        } else {
+          ctl.settle();
+        }
+      },
+      onPanResponderTerminate: () => ctl.settle(),
+    }),
+  ).current;
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${(y.value / row) * STEP}deg` }] }));
+  const face = K * 0.68;
+  return (
+    <View ref={box} {...pan.panHandlers} accessibilityRole="adjustable" accessibilityLabel={here ? `turn to go through the apps, tap to open ${here.label}` : 'turn to go through the apps'} hitSlop={10} style={{ width: K, height: K, borderRadius: K / 2, backgroundColor: t.sf, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: K, height: K, alignItems: 'center' }, turn]}>
+        <View style={{ width: 5 * s, height: 5 * s, borderRadius: 2.5 * s, backgroundColor: t.acc, marginTop: (K - face) / 4 - 2.5 * s }} />
+      </Animated.View>
+      <View pointerEvents="none" style={{ width: face, height: face, borderRadius: face / 2, backgroundColor: t.key, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {here ? <AppButton app={here.app} round size={face / s} glyph={face / s} label={here.label} flat /> : null}
+      </View>
+    </View>
+  );
+}

@@ -2,17 +2,17 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { centre, dotText, frame, lead, pic, put, strip, strip3 } from '../src/lib/dots';
 import { busy, bx, coming, dayAt, dayXY, monthInfo, nextToday, sig, skyRows, slideOf, station, tempFrac, todays, tuneAt, type Data, type Ev } from '../src/lib/instr';
-import { PC, calm, findCode, keys, kinds, label, minimal, show, span, tickFrame, type PillIn } from '../src/lib/pill';
+import { PC, calm, findCode, keys, kinds, label, minimal, show, span, tickFrame, timerEnds, type PillIn } from '../src/lib/pill';
 import type { Live } from '../src/lib/native';
 import { DEFAULTS, PILL_DEFAULTS, sanitize, sanitizePill } from '../src/lib/store';
-import { makeTheme, okWall, onColour, type WallColors } from '../src/lib/theme';
+import { fromSeed, makeTheme, okWall, onColour, type WallColors } from '../src/lib/theme';
 import { parseWeather, wmo } from '../src/lib/weather';
-import { KIND, KINDS, SETNAMES, SETS, dims, type Wid } from '../src/lib/widgets';
+import { KIND, KINDS, SETS, dims, type Wid } from '../src/lib/widgets';
 import { Hero } from '../src/ui/Clock';
 import { Instrument, Thumb, faderAt } from '../src/ui/Instruments';
 import { LayoutCtx, ThemeCtx } from '../src/ui/kit';
 import { Gallery, HomeMenu } from '../src/ui/Gallery';
-import { Options } from '../src/ui/Options';
+import { Prefs } from '../src/ui/Prefs';
 import { LivePill } from '../src/ui/Pill';
 
 // the animation library's own mock does not load here (it wants its native half). the home uses a small part of it:
@@ -138,6 +138,17 @@ describe('the pill', () => {
   const base: PillIn = { now: 1000000, otp: null, tick: null, msg: null, unread: 0, low: 0, level: 84, charging: false, timerEnd: 0, alarm: 0, torch: false, song: null, lives: [], eq: Array(26).fill(3) };
   const live = (o: Partial<Live>): Live => ({ key: 'k', pkg: 'p', kind: 'progress', title: 'browser', text: 'report.pdf', short: '', progress: 0.5, base: 0, down: false, actions: [], ...o });
 
+  test('the clock app\'s countdown and our timer are one thing, with the clock app\'s buttons', () => {
+    const note = { key: 'k', pkg: 'clock', kind: 'clock' as const, title: 'Timer', text: '', short: '', progress: -1, base: base.now + 90000, down: true, actions: ['Pause', 'Add 1 min', 'Cancel'] };
+    const both = kinds({ ...base, timerEnd: base.now + 60000, lives: [note] }, PILL_DEFAULTS);
+    expect(both.map(x => x.kind)).toEqual(['timer']);
+    expect(keys(both[0], { ...base, lives: [note] }).map(k => k.label)).toEqual(['pause', 'add 1 min', 'cancel', 'clock']);
+    expect(timerEnds(both[0], base)).toBe(base.now + 90000);
+    // started in the clock app, not here: still a timer
+    expect(kinds({ ...base, lives: [note] }, PILL_DEFAULTS).map(x => x.kind)).toEqual(['timer']);
+    // a stopwatch counts up: it stays its own thing
+    expect(kinds({ ...base, lives: [{ ...note, down: false, base: base.now - 5000 }] }, PILL_DEFAULTS).map(x => x.kind)).toEqual(['clock']);
+  });
   test('nothing live: a quiet grille with unread messages as accent dots', () => {
     expect(kinds(base, PILL_DEFAULTS)).toEqual([]);
     expect(calm(2).hot.size).toBe(2);
@@ -231,7 +242,17 @@ describe('colours', () => {
   test('without the wallpaper, or on an older phone, the app keeps its own two tones', () => {
     expect(makeTheme(true, '#ff5a1f', 'fixed', wall, false)).toMatchObject({ bg: '#0d0d0d', acc: '#ff5a1f', pic: false, dim: 0 });
     expect(makeTheme(true, '#ff5a1f', 'wall', null, true)).toMatchObject({ bg: '#0d0d0d', acc: '#ff5a1f' });
-    expect(makeTheme(true, '#ff5a1f', 'wall', wall, true).dim).toBeCloseTo(0.54);
+    expect(makeTheme(true, '#ff5a1f', 'wall', wall, true).dim).toBe(0); // nothing is laid over the wallpaper
+  });
+  test('the tones made from one colour of the wallpaper: its hue, valid, and greys for a grey picture', () => {
+    const green = fromSeed('#3f7a5c');
+    expect(okWall({ ...green, lum: 0.3 })).toBe(true);
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(green.dark.pri.slice(i, i + 2), 16));
+    expect(g).toBeGreaterThan(r);
+    expect(g).toBeGreaterThan(b);
+    const grey = fromSeed('#808080').dark.pri;
+    expect(grey.slice(1, 3)).toBe(grey.slice(3, 5));
+    expect(fromSeed('#3f7a5c').dark.bg).not.toBe(fromSeed('#7a3f5c').dark.bg);
   });
   test('what android sends is checked before it is used', () => {
     expect(okWall(wall)).toBe(true);
@@ -307,21 +328,26 @@ describe('what is drawn', () => {
     expect(quiet.root.findAll(n => n.props.accessibilityLabel === 'search').length).toBeGreaterThan(0);
     const two = await draw(<LivePill {...props} input={{ ...input, torch: true }} media={media} />);
     expect(two.root.findAll(n => n.props.accessibilityLabel === 'torch, open').length).toBeGreaterThan(0);
-    expect(two.root.findAll(n => n.props.accessibilityLabel === 'music, bring forward').length).toBeGreaterThan(0);
+    expect(two.root.findAll(n => n.props.accessibilityLabel === 'music, open').length).toBeGreaterThan(0);
     const whole = await draw(<LivePill {...props} opt={{ ...PILL_DEFAULTS, split: false }} input={{ ...input, torch: true }} media={media} />);
-    expect(whole.root.findAll(n => n.props.accessibilityLabel === 'music, bring forward').length).toBe(0);
+    expect(whole.root.findAll(n => n.props.accessibilityLabel === 'music, open').length).toBe(0);
   });
-  test('the options: both pages, every choice', async () => {
-    const props = { kb: 0, onPage: jest.fn(), set: 'radio' as const, own: null, onSet: jest.fn(), clock: 'dots' as const, onClock: jest.fn(), scheme: 'wall' as const, onScheme: jest.fn(), wallColours: { wall: '#c7bfff', quiet: '#c9c4d6' }, acc: '#ff5a1f', onAcc: jest.fn(), cols: 4 as const, onCols: jest.fn(), picture: true, onPicture: jest.fn(), line: 'own' as const, onLine: jest.fn(), words: 'a line', onWords: jest.fn(), onEdit: jest.fn(), onMore: jest.fn(), pill: PILL_DEFAULTS, onPill: jest.fn() };
-    const home = await draw(<Options {...props} page="home" />);
-    const t = texts(home);
-    expect(t).toEqual(expect.arrayContaining(['style', 'settings', 'ready-made widget layouts', 'none', 'dots', 'flip', 'wallpaper', 'muted', 'one colour', 'show wallpaper']));
-    expect(home.root.findAll(n => n.props.accessibilityLabel === 'set board' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
-    const pill = texts(await draw(<Options {...props} page="pill" />));
-    expect(pill).toEqual(expect.arrayContaining(['messages', 'one-time codes', 'activity from other apps', 'words', 'scroll', 'wide', 'show the second beside it', 'play an animation', 'date', 'your text', 'rearrange', 'more settings']));
+  test('settings: the first page, a part, and search', async () => {
+    const props = { open: true, start: null, kb: 0, d: data(), layout: 'radio' as const, own: null, wallColours: { wall: '#c7bfff', quiet: '#c9c4d6' }, msgAllowed: false, onClose: jest.fn(), onLayout: jest.fn(), onEdit: jest.fn(), onWallpaper: jest.fn(), onSetup: jest.fn(), onMsg: jest.fn(), onPeople: jest.fn(), onCal: jest.fn(), onLoc: jest.fn() };
+    const first = texts(await draw(<Prefs {...props} />));
+    expect(first).toEqual(expect.arrayContaining(['settings', 'home screen', 'look', 'icons', 'app list', 'dock', 'access']));
+    const home = await draw(<Prefs {...props} start="home" />);
+    expect(texts(home)).toEqual(expect.arrayContaining(['home screen', 'style of the clock', 'dots', 'flip', 'apps in a row', 'ready-made layouts', 'rearrange the home screen']));
+    expect(home.root.findAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('layout: ') && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
+    const dock = texts(await draw(<Prefs {...props} start="dock" />));
+    expect(dock).toEqual(expect.arrayContaining(['messages', 'one-time codes', 'activity from other apps', 'two things at once']));
+    // every setting is in the list once
+    const look = texts(await draw(<Prefs {...props} start="look" />));
+    expect(look.filter(x => x === 'dark or light').length).toBe(1); // every setting is there once
+    expect(look).toEqual(expect.arrayContaining(['wallpaper', 'muted', 'one colour', 'show the wallpaper', 'change the wallpaper']));
     // the bar a hold brings up, and the gallery where every widget is drawn
     const menu = await draw(<HomeMenu open onPick={jest.fn()} onClose={jest.fn()} />);
-    expect(texts(menu)).toEqual(['widgets', 'wallpaper', 'style', 'settings']);
+    expect(texts(menu)).toEqual(['widgets', 'wallpaper', 'settings']);
     const gal = await draw(<Gallery open wid={SETS.radio} d={data()} onPick={jest.fn()} onClose={jest.fn()} />);
     expect(texts(gal).join(' ')).toContain('tap one to add it');
     // the drawings go in a moment after the sheet has come up

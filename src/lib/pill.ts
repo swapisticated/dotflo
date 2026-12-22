@@ -39,9 +39,17 @@ export const LOW_MS = 4500; // how long low battery is said
 export const SOON_MS = 15 * 60000; // an alarm shows when it is this close
 const LIVE_KIND: Record<Live['kind'], Kind> = { call: 'call', nav: 'nav', progress: 'progress', clock: 'clock', live: 'live' };
 
+const timerNote = (i: PillIn) => i.lives.find(l => l.kind === 'clock' && l.down && l.base > i.now);
+/** when the timer ends. the clock app's notice knows best (it follows a minute added there); else our own count */
+export const timerEnds = (x: Item, i: PillIn) => (x.live && x.live.base > i.now ? x.live.base : i.timerEnd);
+
 /** what is live, most pressing first. the options can keep any of them out */
 export function kinds(i: PillIn, opt: PillOpt): Item[] {
-  const of = (k: Live['kind']) => i.lives.filter(l => l.kind === k).map(l => ({ kind: LIVE_KIND[k], live: l }));
+  // a clock that counts down is the clock app's own notice of a running timer. it is the same timer as ours, so the
+  // two are one thing in the pill (they used to stand there twice), and that one has the notice's buttons: pause,
+  // a minute more, stop. a timer started in the clock app itself shows the same way
+  const down = timerNote(i);
+  const of = (k: Live['kind']) => i.lives.filter(l => l.kind === k && l !== down).map(l => ({ kind: LIVE_KIND[k], live: l }));
   const all: (Item | false | null)[] = [
     i.otp && i.otp.until > i.now && { kind: 'otp' },
     ...of('call'),
@@ -49,7 +57,7 @@ export function kinds(i: PillIn, opt: PillOpt): Item[] {
     i.low > 0 && i.now - i.low < LOW_MS && { kind: 'low' },
     ...of('nav'),
     ...of('live'),
-    i.timerEnd > i.now && { kind: 'timer' },
+    (i.timerEnd > i.now || !!down) && { kind: 'timer', live: down },
     i.alarm > i.now && i.alarm - i.now <= SOON_MS && { kind: 'alarm' },
     ...of('clock'),
     ...of('progress'),
@@ -184,7 +192,7 @@ export function show(x: Item, i: PillIn, mode: MsgStyle, open: boolean): Frame {
     case 'charge':
       return battery(i.level, i.now, false);
     case 'timer': {
-      const t = Math.max(0, Math.ceil((i.timerEnd - i.now) / 1000));
+      const t = Math.max(0, Math.ceil((timerEnds(x, i) - i.now) / 1000));
       return centre(lead('timer', t >= 600 ? Math.ceil(t / 60) + 'M' : Math.floor(t / 60) + ':' + two(t % 60)), frame(), PC);
     }
     case 'alarm':
@@ -203,7 +211,9 @@ export function show(x: Item, i: PillIn, mode: MsgStyle, open: boolean): Frame {
       return f;
     }
     case 'call':
-      return centre(withPic('phone', l && l.base ? strip([[clock(ran(l, i.now)), false]]) : fit(l?.short || 'CALL', VAL)), frame(), PC);
+      // with its clock: the phone and the time. before the clock starts (ringing, or an app that shows none) the word
+      // alone, whole: beside the phone only three letters fit and it said CAL
+      return l && l.base ? centre(withPic('phone', strip([[clock(ran(l, i.now)), false]])), frame(), PC) : centre(fit(l?.short || 'CALL', PC - 2), frame(), PC);
     case 'clock': {
       // a recording or a stopwatch: the dot blinks, the time counts
       const f = centre(withPic('rec', l && l.base ? strip([[clock(ran(l, i.now)), false]]) : fit(l?.short || 'ON', VAL)), frame(), PC);
@@ -281,7 +291,7 @@ export function minimal(x: Item, i: PillIn): Frame {
       return m < 10 ? digit(m) : picture('bell');
     }
     case 'timer': {
-      const m = mins(i.timerEnd - i.now);
+      const m = mins(timerEnds(x, i) - i.now);
       return m < 10 ? digit(m) : picture('timer');
     }
     case 'clock':
@@ -309,7 +319,7 @@ export function label(x: Item, i: PillIn): string {
     case 'music':
       return [i.song?.title, i.song?.artist].filter(Boolean).join(' · ').toLowerCase();
     case 'timer': {
-      const t = Math.max(0, Math.ceil((i.timerEnd - i.now) / 1000));
+      const t = Math.max(0, Math.ceil((timerEnds(x, i) - i.now) / 1000));
       return `timer · ${Math.floor(t / 60)} min ${t % 60} s left`;
     }
     case 'ticker':
@@ -340,7 +350,8 @@ export function keys(x: Item, i: PillIn): PillKey[] {
         { label: 'next', icon: 'next', act: 'next' },
       ];
     case 'timer':
-      return [{ label: 'clock', act: 'clock', primary: true }];
+      // the clock app's own buttons when its notice is there (pause, a minute more, stop), then a way into the clock
+      return [...(x.live?.actions ?? []).slice(0, 3).map((a, n): PillKey => ({ label: a.toLowerCase().slice(0, 9), act: 'action', n, primary: n === 0 })), { label: 'clock', act: 'clock', primary: !x.live?.actions?.length }];
     case 'alarm':
       return [{ label: 'clock', act: 'alarms', primary: true }];
     case 'ticker':
@@ -402,7 +413,7 @@ export function wait(x: Item | undefined, i: PillIn, mode: MsgStyle, open: boole
     case 'clock':
       return x.live?.base ? sec : 0;
     case 'timer': {
-      const leftMs = i.timerEnd - i.now;
+      const leftMs = timerEnds(x, i) - i.now;
       return leftMs > 600000 ? (leftMs % 60000) + 5 : sec;
     }
     case 'otp':

@@ -586,13 +586,14 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
                 }
             }
             // how bright the picture is, so a bright one can be dimmed more behind the home. no permission needed for its colours
-            val lum = runCatching {
-                WallpaperManager.getInstance(ctx).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.luminance()?.toDouble()
-            }.getOrNull() ?: 0.3
+            // the home picture's main colour, asked of android each time: never stale, and not the lock screen's
+            val main = runCatching { WallpaperManager.getInstance(ctx).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor }.getOrNull()
+            val lum = main?.luminance()?.toDouble() ?: 0.3
             promise.resolve(Arguments.createMap().apply {
                 putMap("dark", roles(true))
                 putMap("light", roles(false))
                 putDouble("lum", lum)
+                main?.let { putString("seed", hex(it.toArgb())) }
             })
         } catch (e: Exception) {
             promise.resolve(null)
@@ -638,6 +639,26 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         val gallery = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
         val files = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
         if (runCatching { a.startActivityForResult(gallery, 4712) }.isFailure) runCatching { a.startActivityForResult(files, 4712) }
+    }
+
+    /** what is behind the home: a colour (#aarrggbb), and whether the wallpaper shows under it. see MainActivity.backdrop */
+    @ReactMethod
+    fun setBackdrop(color: String, wall: Boolean) {
+        val c = runCatching { android.graphics.Color.parseColor(color) }.getOrNull() ?: return
+        ctx.getSharedPreferences("dotflo", Context.MODE_PRIVATE).edit().putInt("backdrop", c).putBoolean("wall", wall).apply()
+        UiThreadUtil.runOnUiThread { (ctx.currentActivity as? MainActivity)?.backdrop() }
+    }
+
+    /**
+     * pulls the phone's notifications down. android has no public call for it: every launcher reaches the status bar
+     * service's expandNotificationsPanel by name, with the EXPAND_STATUS_BAR permission (an ordinary one, no question asked)
+     */
+    @ReactMethod
+    fun openShade() {
+        runCatching {
+            val bar = ctx.getSystemService("statusbar")
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(bar)
+        }
     }
 
     /** the phone's battery page */
@@ -729,6 +750,16 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun copy(text: String) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("dotflo", text))
+    }
+
+    /** turns the screen off, as the power key does. false when the lock service is not switched on yet (see LockService) */
+    @ReactMethod
+    fun lockScreen(promise: Promise) = promise.resolve(LockService.lock())
+
+    /** the phone's accessibility page, where the lock service is switched on */
+    @ReactMethod
+    fun openAccessibilitySettings() {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     @ReactMethod

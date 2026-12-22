@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { SANS } from '../lib/theme';
-import { Animated, Easing, PermissionsAndroid, Pressable, Text, Vibration, View } from 'react-native';
-import { Ic, heldAt, touch, useLayout, useTheme, type IconName } from './kit';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Ic, buzz, heldAt, touch, useLayout, useTheme, type IconName } from './kit';
 
 export type PopItem = { label: string; onPress: () => void; outline?: boolean };
 
@@ -18,10 +18,6 @@ const ICONS: [RegExp, IconName][] = [
   [/^change/, 'swap'],
   [/settings$/, 'settings'],
 ];
-// one short tick when a card opens. only when the build has the permission: without it android refuses the call
-let canBuzz = false;
-PermissionsAndroid.check('android.permission.VIBRATE' as never).then(ok => (canBuzz = ok), () => {});
-
 const iconFor = (label: string): IconName => ICONS.find(([r]) => r.test(label))?.[1] ?? 'open';
 /** these take something away. they stand apart at the end, quieter */
 const away = (label: string) => /^(remove|uninstall|hide)/.test(label);
@@ -47,10 +43,7 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
   // what was held, when it is known: the card lines up with its edge, 8 away, as ios and oxygenos do. otherwise it opens beside the finger
   const box = useRef(Date.now() - heldAt.t < 3000 ? { ...heldAt } : null).current;
   useEffect(() => {
-    if (canBuzz) {
-      // 8 ms ran but could not be felt on a moto g34, whose touch strength is set low: its motor needs longer to get going
-      Vibration.vibrate(30);
-    }
+    buzz();
     Animated.timing(v, { toValue: 1, duration: 200, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
   }, [v]);
   // a widget's other sizes are one row of small shapes, as ios shows them, not a line of words each

@@ -2,7 +2,7 @@ import React, { Profiler, useCallback, useEffect, useMemo, useRef, useState } fr
 import { count, log, onRender, sinceStart, timed, watch } from './src/lib/perf';
 
 watch();
-import { AppState, BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, View } from 'react-native';
+import { Animated, AppState, BackHandler, DeviceEventEmitter, Keyboard, PanResponder, StatusBar, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { type Task } from './src/lib/faces';
@@ -17,7 +17,12 @@ import { Drawer } from './src/ui/Drawer';
 import { Home, type Slot } from './src/ui/Home';
 import { TASK_ROW, TASK_TOP, faderAt, type Drag } from './src/ui/Instruments';
 import { LayoutCtx, ThemeCtx, gesture, touch, useMakeLayout } from './src/ui/kit';
-import { Options, type Page } from './src/ui/Options';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { aside } from './src/lib/aside';
+import { Pixels } from './src/ui/Pixels';
+import { SANS } from './src/lib/theme';
+import { between, type Between } from './src/lib/between';
+import { Prefs } from './src/ui/Prefs';
 import { Gallery, HomeMenu, pickWallpaper } from './src/ui/Gallery';
 import { KIND, sz } from './src/lib/widgets';
 import { LivePill } from './src/ui/Pill';
@@ -25,14 +30,24 @@ import type { Mark } from './src/ui/Clock';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { type Choices } from './src/lib/setup';
-import { IconPack, MessageSheet, Settings, Sheet, TasksSheet } from './src/ui/Sheets';
+import { MessageSheet, Sheet, TasksSheet } from './src/ui/Sheets';
 import { Picker, WidgetSheet } from './src/ui/Edit';
 
-type Sheeted = null | 'settings' | 'icons' | 'message' | 'tasks' | 'widget' | 'picker' | 'options' | 'gallery';
+type Sheeted = null | 'prefs' | 'message' | 'tasks' | 'widget' | 'picker' | 'gallery';
 // the picker adds at a free cell {c, r}, replaces widget {i}, or adds at the first free place {}
 type PickFor = { c?: number; r?: number; i?: number };
 type Drawn = { open: boolean; typing: boolean; pick: Slot | null; rename: AppInfo | null };
 const CLOSED: Drawn = { open: false, typing: false, pick: null, rename: null };
+
+/**
+ * what is inside is not drawn again while `hold` is true. settings cover the whole home: without this every switch
+ * flipped there drew the home, all its widgets and the dock again behind the page, and the page felt slow.
+ * the home catches up in one go when settings close.
+ */
+const Still = React.memo(
+  ({ children }: { hold: boolean; children: React.ReactNode }) => <>{children}</>,
+  (_, next) => next.hold,
+);
 
 function useKeyboard() {
   const [kb, setKb] = useState(0);
@@ -62,7 +77,11 @@ function Launcher() {
   const wallC = useWall();
   const theme = useMemo(() => makeTheme(st.dark, st.acc, st.scheme, wallC, st.wall), [st.dark, st.acc, st.scheme, wallC, st.wall]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const edgeRef = useRef(760); // below this line a touch belongs to android's gesture bar
+  const tallRef = useRef(800); // the screen's height, for the drag that opens the app list
   const layout = useMakeLayout(size);
+  tallRef.current = layout.h;
+  edgeRef.current = layout.h - Math.max(layout.bottom, 16) - 20 * layout.s;
   const apps = useApps();
   const notif = useNotif();
   const kb = useKeyboard();
@@ -82,7 +101,6 @@ function Launcher() {
   const [mv, setMv] = useState<number | null>(null); // the widget being moved by tap
   const [pickFor, setPickFor] = useState<PickFor>({});
   const [ready, setReady] = useState(false);
-  const [page, setPage] = useState<Page>('home'); // the page of the options sheet
   const [pillOpen, setPillOpen] = useState(false);
   const [menu, setMenu] = useState(false); // the bar that a hold on the wallpaper brings up
   const [tickMsg, setTickMsg] = useState<Tick | null>(null); // a message that just came, for the pill
@@ -208,6 +226,29 @@ function Launcher() {
   d.line = line;
   d.marks = marks;
   const sigs = st.wid.map(x => sig(x, d));
+  // what the dark between the home and the app list says. worked out while the list is closed, so it is ready
+  // before the next pull and does not change under the finger. each opening moves on to the next thing
+  const turn = useRef(0);
+  const said = useRef<Between | null>(null);
+  const wasDrawer = useRef(false);
+  if (wasDrawer.current && !drawer.open) {
+    turn.current++;
+  }
+  wasDrawer.current = drawer.open;
+  if (!drawer.open || !said.current) {
+    const top = Object.entries(st.use).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const topApp = top ? byPkg.get(top) : undefined;
+    said.current = between(d, turn.current, apps.length, topApp ? nameOf(topApp, st.names) : '');
+  }
+  const say2 = said.current;
+  // and the small thing said in the dark on the way: another one each time the list opens or closes
+  const asideTurn = useRef(0);
+  const wasOpen2 = useRef(false);
+  if (wasOpen2.current !== drawer.open) {
+    wasOpen2.current = drawer.open;
+    asideTurn.current++;
+  }
+  const quip = aside(asideTurn.current);
   // rows open for widgets, from the apps on the home
   limit.rows = rowsFor(st.tray.reduce((n, a, i) => (a ? i + 1 : n), 0), st.cols);
 
@@ -345,7 +386,7 @@ function Launcher() {
       case 'sets':
         return applySet(SETNAMES[(SETNAMES.indexOf(d.set as SetName) + 1) % SETNAMES.length]);
       case 'words':
-        return openOptions('home');
+        return openPrefs('home');
       case 'person': {
         const who = st.fav[x.l ?? 0];
         return who ? Sys.dial(who.number) : fillPeople();
@@ -392,10 +433,12 @@ function Launcher() {
       });
     }
   };
-  const openOptions = (pg: Page) => {
+  // settings: one page. a widget or the dock can open it straight on its own part
+  const [prefsAt, setPrefsAt] = useState<'home' | 'dock' | 'list' | null>(null);
+  const openPrefs = (at: 'home' | 'dock' | 'list' | null) => {
     setPillOpen(false);
-    setPage(pg);
-    setSheet('options');
+    setPrefsAt(at);
+    setSheet('prefs');
   };
 
   const wTitle = useRef('');
@@ -425,12 +468,12 @@ function Launcher() {
     const first: PopItem[] =
       x.k === 'tasks' ? [go('edit tasks', () => setSheet('tasks'))]
       : x.k === 'day' || x.k === 'board' || x.k === 'month' ? [go('open calendar', () => Sys.openCalendar())]
-      : x.k === 'clock' ? [go(`change to ${st.clock === 'dots' ? 'flip' : 'dots'}`, () => store.set({ clock: st.clock === 'dots' ? 'flap' : 'dots' })), go('change the line under it', () => openOptions('pill'))]
+      : x.k === 'clock' ? [go(`change to ${st.clock === 'dots' ? 'flip' : 'dots'}`, () => store.set({ clock: st.clock === 'dots' ? 'flap' : 'dots' })), go('change the line under it', () => openPrefs('home'))]
       : x.k === 'alarm' ? [go('open alarms', () => Sys.openClock(false))]
       : x.k === 'battery' ? [go('battery settings', () => Sys.openBattery?.())]
       : x.k === 'message' && unread ? [go('read and reply', () => setSheet('message'))]
-      : x.k === 'words' ? [go('edit text', () => openOptions('pill'))]
-      : x.k === 'sets' ? [go('choose a layout', () => openOptions('home'))]
+      : x.k === 'words' ? [go('edit text', () => openPrefs('home'))]
+      : x.k === 'sets' ? [go('choose a layout', () => openPrefs('home'))]
       : [];
     return [
       ...first,
@@ -549,19 +592,54 @@ function Launcher() {
   swipe.current.menu = () => setMenu(true);
   swipe.current.can = !drawer.open && !sheet && !pop && !wpop && !edit && !pillOpen && !menu;
   const two = useRef(false);
+  const down = useRef<boolean | 'done'>(false); // a swipe down is under way; 'done' once the shade was asked for
+  // the app list comes up with the finger: this value is its place, 0 closed and 1 open
+  const slide = useRef(new Animated.Value(0)).current;
+  const speed = useRef({ v: 0 }).current;
   const pan = useRef(
     PanResponder.create({
+      // a swipe that starts on the phone's own gesture bar is the phone's (go home, recent apps), not ours. taking it
+      // made the list start up, the dark come in, and both fall back when android took the finger away: a flicker
+      // on every home gesture. so the swipe that opens the list has to start above that strip
       // two fingers on the home open its menu: on a full home there is no empty place left to hold
       onMoveShouldSetPanResponderCapture: (_, g) =>
-        swipe.current.can && !gesture.busy && (g.numberActiveTouches === 2 ? ((two.current = true), true) : g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5),
+        swipe.current.can &&
+        !gesture.busy &&
+        (g.numberActiveTouches === 2
+          ? ((two.current = true), true)
+          : Math.abs(g.dy) > Math.abs(g.dx) * 1.5 && (g.dy > 14 ? ((down.current = true), true) : g.y0 < edgeRef.current && g.dy < -14)),
+      onPanResponderMove: (_, g) => {
+        if (down.current) {
+          // a swipe down anywhere on the home pulls the phone's own notifications down, as on every launcher.
+          // asked for once, as soon as the finger has clearly gone down: the shade then follows by itself
+          if (down.current === true && g.dy > 28) {
+            down.current = 'done';
+            Sys.openShade?.();
+          }
+          return;
+        }
+        return two.current || slide.setValue(Math.max(0, Math.min(1, (-g.dy - 14) / tallRef.current)));
+      },
       onPanResponderRelease: (_, g) => {
+        if (down.current) {
+          down.current = false;
+          return;
+        }
         if (two.current) {
           two.current = false;
           return swipe.current.menu();
         }
-        return g.dy < -60 && swipe.current.open(false);
+        // past a quarter of the way, or a flick up: it opens. otherwise it goes back down
+        speed.v = (-g.vy * 1000) / tallRef.current;
+        if (-g.dy > tallRef.current * 0.25 || g.vy < -0.5) {
+          // it starts to rise the moment the finger lets go: the state change behind it redraws the home, which takes a while
+          Animated.spring(slide, { toValue: 1, velocity: speed.v, bounciness: 0, speed: 18, useNativeDriver: true }).start();
+          return swipe.current.open(false);
+        }
+        Animated.spring(slide, { toValue: 0, velocity: speed.v, bounciness: 0, speed: 18, useNativeDriver: true }).start();
+        speed.v = 0;
       },
-      onPanResponderTerminate: () => (two.current = false),
+      onPanResponderTerminate: () => ((two.current = false), (down.current = false), Animated.spring(slide, { toValue: 0, bounciness: 0, speed: 18, useNativeDriver: true }).start()),
     }),
   ).current;
 
@@ -571,12 +649,44 @@ function Launcher() {
       closeAll();
       return true;
     });
-    const home = DeviceEventEmitter.addListener('homePressed', closeAll);
+    // going home, or leaving the launcher at all: everything shuts at once, with no movement. android plays its own
+    // animation of the whole window at that moment, and the app list closing by itself after it looked like a slam.
+    // done as early as android tells us (the app stops being in front), so the home is already there when it lands
+    // focused: dotflo was in front (the home button), so the list may be seen closing and it slides. otherwise at once
+    const shut = (focused?: boolean) => {
+      if (!focused) {
+        slide.stopAnimation();
+        slide.setValue(0);
+      }
+      speed.v = 0;
+      closeAll();
+    };
+    const home = DeviceEventEmitter.addListener('homePressed', shut);
+    // leaving for another screen (an app, a permission question, the wallpaper chooser) shuts only the app list:
+    // settings must still be there when a permission question comes back
+    const away = AppState.addEventListener('change', st2 => {
+      if (st2 !== 'active') {
+        slide.stopAnimation();
+        slide.setValue(0);
+        speed.v = 0;
+        setDrawer(CLOSED);
+      }
+    });
     return () => {
       back.remove();
       home.remove();
+      away.remove();
     };
-  }, [closeAll]);
+  }, [closeAll, slide, speed]);
+
+  // behind the home: with a picture, the dim over it; without, the plain colour and no wallpaper under it
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    const a = Math.round(theme.dim * 255).toString(16).padStart(2, '0');
+    Sys.setBackdrop?.(theme.pic ? `#${a}${theme.dark ? '000000' : 'ffffff'}` : theme.bg, theme.pic);
+  }, [ready, theme.pic, theme.dim, theme.dark, theme.bg]);
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
@@ -611,6 +721,10 @@ function Launcher() {
           }} onTouchStart={e => ((touch.x = e.nativeEvent.pageX), (touch.y = e.nativeEvent.pageY))} {...pan.panHandlers}>
           <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
           <Profiler id="home" onRender={onRender}>
+          {/* the home and the app list are one long page: the home goes up and out by exactly as much as the list comes in
+              under it, so its lower edge and the list's upper edge stay together. no fade, nothing covering anything */}
+          <Still hold={sheet === 'prefs'}>
+          <Animated.View style={{ flex: 1, transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, -layout.h] }) }] }}>
           <Home
             wid={st.wid}
             sigs={sigs}
@@ -630,7 +744,16 @@ function Launcher() {
             onHoldApp={(a, slot) => holdApp(a, slot)}
             onAdd={slot => openDrawer(false, slot)}
             onEmptyHold={() => (setMenu(true), st.tip && store.set({ tip: false }))}
-            small={sheet === 'options' && page === 'home'}
+            onEmptyTwice={() =>
+              // a double tap turns the screen off. the first time, the phone's own switch for it has to be turned on
+              Sys.lockScreen?.().then(ok => {
+                if (!ok) {
+                  say('Lock', 'turn dotflo on in accessibility');
+                  Sys.openAccessibilitySettings?.();
+                }
+              })
+            }
+            small={false}
             tip={st.tip}
             whatsAppPkg={a => !!msg && a.packageName === msg.pkg}
             pill={
@@ -655,7 +778,7 @@ function Launcher() {
                 open={pillOpen}
                 onOpen={setPillOpen}
                 onCalm={() => openDrawer(true)}
-                onHold={() => openOptions('pill')}
+                onHold={() => openPrefs('dock')}
                 onKey={pillKey}
                 bottom={Math.max(30 * layout.s, layout.bottom + 14 * layout.s)}
               />
@@ -667,13 +790,44 @@ function Launcher() {
             onDrop={onDropWidget}
             onCarry={onCarryWidget}
             onDone={doneEditing}
-            onEditSettings={() => setSheet('settings')}
+            onEditSettings={() => openPrefs(null)}
             onAddWidget={() => (setPickFor({}), setSheet('picker'))}
           />
+          </Animated.View>
+          </Still>
           </Profiler>
+          {/* the dark that runs ahead of the app list: it rises from the dock and has covered the whole home, wallpaper
+              and all, by the time the list is a little over half way up. a soft edge on top, solid under it. it is one
+              flat picture that only moves, so it costs nothing */}
+          <Animated.View
+            pointerEvents="none"
+            renderToHardwareTextureAndroid
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: layout.h * 2, zIndex: 1, transform: [{ translateY: slide.interpolate({ inputRange: [0, 0.6, 1], outputRange: [layout.h, -layout.h, -layout.h] }) }] }}>
+            <Svg width={layout.w} height={layout.h}>
+              <Defs>
+                <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={theme.bg} stopOpacity={0} />
+                  <Stop offset="0.5" stopColor={theme.bg} stopOpacity={0.6} />
+                  <Stop offset="1" stopColor={theme.bg} stopOpacity={1} />
+                </LinearGradient>
+              </Defs>
+              <Rect width={layout.w} height={layout.h} fill="url(#wash)" />
+            </Svg>
+            <View style={{ height: layout.h, backgroundColor: theme.bg }} />
+          </Animated.View>
+          {/* in the dark that runs ahead of the list, for the moment it is on its way: a little picture in squares and a line.
+              one view: it fades in once the dark is there, drifts up slower than the list, and is gone before the list arrives */}
+          <Animated.View
+            pointerEvents="none"
+            style={{ position: 'absolute', left: 24 * layout.s, right: 24 * layout.s, top: layout.h * 0.24, zIndex: 1, alignItems: 'center', gap: 18 * layout.s, opacity: slide.interpolate({ inputRange: [0, 0.14, 0.32, 0.5, 0.72, 1], outputRange: [0, 0, 1, 1, 0, 0] }), transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [layout.h * 0.1, -layout.h * 0.14] }) }] }}>
+            <Pixels pic={quip.pic} color={theme.ink} />
+            <Text style={{ fontFamily: SANS, fontSize: 15 * layout.s, color: theme.lab, textAlign: 'center' }}>{quip.line}</Text>
+          </Animated.View>
           <Profiler id="app list" onRender={onRender}>
           <Drawer
-            onLook={() => setSheet('icons')}
+            say={say2}
+            slide={slide}
+            speed={speed}
             open={drawer.open}
             typing={drawer.typing}
             pick={!!drawer.pick}
@@ -705,6 +859,7 @@ function Launcher() {
               setDrawer(d => ({ ...d, rename: null }));
             }}
             onHide={a => store.set(s => ({ hid: [...new Set([...s.hid, a.packageName])] }))}
+            onSettings={() => openPrefs('list')}
             onAddHome={a => {
               // the first empty place on the home. worked out on the newest state: this handler can be an old one.
               // said out loud either way, because the list stays open over the home
@@ -736,70 +891,37 @@ function Launcher() {
               items={popItems()}
             />
           ) : null}
-          <Sheet open={sheet === 'settings'} onClose={() => setSheet(null)} kb={kb}>
-            <Settings
-              dark={st.dark}
-              acc={st.acc}
-              auto={st.auto}
-              msg={st.msg}
-              msgAllowed={notif.access}
-              people={st.people}
-              icons={st.icons}
-              onIcons={v => store.set({ icons: v })}
-              onCustomise={() => setSheet('icons')}
-              onDark={v => store.set({ dark: v })}
-              onAcc={c => store.set({ acc: c })}
-              onAuto={v => store.set({ auto: v })}
-              onMsg={v => {
-                store.set({ msg: v });
-                if (v && !notif.access) {
-                  Sys.openNotificationAccessSettings();
-                }
-              }}
-              onSetup={() => (setSheet(null), store.set({ done: false }))}
-              onEdit={() => enterEdit()}
-              onPeople={async v => {
-                if (v && !(await hasContacts()) && !(await askContacts())) {
-                  return;
-                }
-                store.set({ people: v });
-              }}
-            />
-          </Sheet>
-          <HomeMenu open={menu} onClose={() => setMenu(false)} onPick={k => (setMenu(false), k === 'widgets' ? (setPickFor({}), setSheet('gallery')) : k === 'wallpaper' ? pickWallpaper() : openOptions(k === 'style' ? 'home' : 'pill'))} />
+          <HomeMenu open={menu} onClose={() => setMenu(false)} onPick={k => (setMenu(false), k === 'widgets' ? (setPickFor({}), setSheet('gallery')) : k === 'wallpaper' ? pickWallpaper() : openPrefs(null))} />
+          <Prefs
+            open={sheet === 'prefs'}
+            start={prefsAt}
+            kb={kb}
+            d={d}
+            layout={setOf(st.wid)}
+            own={setOf(st.wid) === 'own' ? st.wid : st.own}
+            wallColours={wallC ? { wall: (st.dark ? wallC.dark : wallC.light).pri, quiet: (st.dark ? wallC.dark : wallC.light).sec } : null}
+            msgAllowed={notif.access}
+            onClose={() => setSheet(null)}
+            onLayout={applySet}
+            onEdit={() => (setSheet(null), enterEdit())}
+            onWallpaper={pickWallpaper}
+            onSetup={() => (setSheet(null), store.set({ done: false }))}
+            onMsg={v => {
+              store.set({ msg: v });
+              if (v && !notif.access) {
+                Sys.openNotificationAccessSettings();
+              }
+            }}
+            onPeople={async v => {
+              if (v && !(await hasContacts()) && !(await askContacts())) {
+                return;
+              }
+              store.set({ people: v });
+            }}
+            onCal={v => (v ? allowCalendar() : store.set({ cal: false }))}
+            onLoc={v => (v ? askLocation().then(ok => (ok ? store.set({ loc: true }) : say('Location', 'is off'))) : store.set({ loc: false }))}
+          />
           <Gallery open={sheet === 'gallery'} wid={st.wid} d={d} onClose={() => setSheet(null)} onPick={pickWidget} />
-          <Sheet open={sheet === 'options'} onClose={() => setSheet(null)} kb={kb}>
-            <Options
-              page={page}
-              onPage={setPage}
-              kb={kb}
-              set={setOf(st.wid)}
-              own={setOf(st.wid) === 'own' ? st.wid : st.own}
-              onSet={applySet}
-              clock={st.clock}
-              onClock={c => store.set({ clock: c })}
-              scheme={st.scheme}
-              onScheme={v => store.set({ scheme: v })}
-              wallColours={wallC ? { wall: (st.dark ? wallC.dark : wallC.light).pri, quiet: (st.dark ? wallC.dark : wallC.light).sec } : null}
-              acc={st.acc}
-              onAcc={c => store.set({ acc: c, scheme: 'fixed' })}
-              cols={st.cols}
-              onCols={v => (appsFit(st.tray, v) ? store.set({ cols: v }) : say('No room', 'move or remove a widget first'))}
-              picture={st.wall}
-              onPicture={v => store.set({ wall: v })}
-              line={st.line}
-              onLine={l => store.set({ line: l })}
-              words={st.words}
-              onWords={w => store.set({ words: w })}
-              onEdit={() => enterEdit()}
-              onMore={() => setSheet('settings')}
-              pill={st.pill}
-              onPill={v => store.set({ pill: v })}
-            />
-          </Sheet>
-          <Sheet open={sheet === 'icons'} onClose={() => setSheet(null)} kb={kb}>
-            <IconPack value={st.ip} view={st.view} pack={st.icons} iconPack={st.pack} onIconPack={p => store.set({ pack: p })} onPack={v => store.set({ icons: v })} onView={v => store.set({ view: v })} onChange={ip => store.set({ ip })} />
-          </Sheet>
           <Sheet open={sheet === 'message' && !!msg} onClose={() => setSheet(null)} kb={kb}>
             {msg ? (
               <MessageSheet

@@ -41,6 +41,32 @@ The owner's correction, in his words: "we are not a widget launcher". The launch
 - **Check every change on the owner's phone** (adb screenshot, only while dotflo is in front) before calling it done. Screenshots can show private things: do not copy them into files.
 - Notes of that day, with the reasoning: `docs/notes-2026-12-22.md`. Research: `docs/research/`.
 
+## 1b. Not negotiable: speed, and one way of doing each thing (owner, 2026-12-22)
+
+The owner had to say "it is laggy", "it shows blanks", "things are placed anywhere" again for every new part: the app list, the alphabet rail, settings. These rules are checked BEFORE a part is shown to him, not after he complains. A part that breaks one is not done.
+
+**Speed**
+1. **Nothing is drawn while a finger moves.** A list that draws its rows as it scrolls runs on the JS thread exactly when the hand is waiting. For anything up to a few hundred items: draw it once, in blocks while nothing else is going on, and keep it (see `Drawer.tsx`). Scrolling is then native.
+2. **Never a blank.** If real content takes time, its place is there from the first frame as plain shapes of the right size, and the real thing goes in after (see `Strip` in `Prefs.tsx`, the widgets list in `Gallery.tsx`).
+3. **Opening is instant.** A page or sheet appears in the frame after the tap, even if empty. Heavy content follows.
+4. **One thing moves, on the UI thread.** No timers or state for motion. No animated style per item: 27 moving letters cost 27 ms a frame; one moving view cost almost nothing (see `Rail.tsx`). More than about five moving views at once is a bug.
+5. **Motion starts when the finger lets go**, before the state change behind it has redrawn anything.
+6. **A change in one place does not redraw another.** Compare by what is shown, not by object identity. What is covered by a full page is not drawn at all until it shows again (`Still` in `App.tsx`). Do not hand a heavy child a value that is a new object on every tick: take it once.
+7. **An icon is an image, not hundreds of shapes**, wherever there is a choice.
+8. **Measure on the phone, and write the numbers in the report.** `adb shell dumpsys gfxinfo com.dotflo reset`, do the gesture, read it back. On the dev build: plain scrolling under 5% slow frames with a median near 10 ms; anything under a finger under about 15%. When it is worse, switch parts off one at a time to find the one that costs, instead of guessing.
+
+8a. **Anything that moves is checked in a recording, not a screenshot.** A still shows where a thing ends up, never how it got there. `adb shell screenrecord`, pull it, `ffmpeg -vf fps=30`, and measure the frames (where the thing is in each one). Take the number BEFORE changing anything too, so there is something to compare with. On 2026-12-22 the search field over the keyboard was "fixed" three times from stills and from a guess about what android sends; the fourth time it was recorded first and was right.
+8b. **A guess is not written as a fact.** "android sends this every frame", "android recreated the screen": both were said without looking and both were wrong. Look (log it, count it), or say it is a guess.
+8c. **One change at a time when the complaint is about feel**, or nobody can tell which change helped or hurt.
+8d. **Fix the kind, not the one.** When one thing on a screen waits for a state it should not wait for, look for every other thing on that screen that waits for the same state, before answering.
+
+**One way of doing each thing**
+9. **A kind of control looks the same and stands in the same place everywhere.** A choice is one bar under its name; a switch is at the right; a row that leads on has a chevron at the right. No second variant "for short ones".
+10. **A setting exists once.** One list of settings feeds the page, the groups and the search.
+11. **The whole row is the target.**
+12. **Research first for anything he will look at**: real screenshots of the best versions, their measures, then build. He should not have to ask for the research.
+13. **Look at it on his phone before saying it is done**, every screen of it, not one.
+
 ## 2. Where the project is right now
 
 | Part | State |
@@ -106,7 +132,7 @@ Details and reasons are in `docs/DECISIONS.md`.
 - Message display, music display and reply all depend on one permission: notification access. The launcher must work fully without it for time, weather, day, month and tasks.
 - App shortcuts need dotflo to be the default launcher.
 - A third-party app cannot switch Wi-Fi or Bluetooth on or off. It can only open the system panel.
-- An accessibility service is to be avoided for version 1. Google Play reviews it strictly.
+- An accessibility service is used for one thing only, by the owner's decision of 2026-12-22: turning the screen off on a double tap (`LockService.kt`). It reads nothing and makes no gestures. Do not give it any other job: Google Play reviews such services strictly, and the reason given there must stay true.
 - A third-party launcher cannot control the recents screen or some system animations.
 
 ## 6. What is open

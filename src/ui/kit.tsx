@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { PermissionsAndroid, Vibration } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SANS, type Theme } from '../lib/theme';
 import { useIcon } from '../lib/native';
@@ -12,7 +13,8 @@ import { useStore } from '../lib/store';
 import type { AppInfo } from '../lib/search';
 
 // the prototype is drawn on a 360 by 800 phone. everything here is in those units and scaled.
-export type Layout = { s: number; w: number; h: number; top: number; bottom: number; dy: number };
+/** still: this is a small picture of a widget (a preview), not the widget in use. nothing in it may run an animation or a timer */
+export type Layout = { s: number; w: number; h: number; top: number; bottom: number; dy: number; still?: boolean };
 
 export const LayoutCtx = createContext<Layout>({ s: 1, w: 360, h: 800, top: 0, bottom: 0, dy: 0 });
 export const ThemeCtx = createContext<Theme>(null as unknown as Theme);
@@ -107,10 +109,29 @@ const P = {
   swap: 'M4 8h14l-4-4M20 16H6l4 4',
   hide: 'M3 3l18 18M10.6 6.2A9.5 9.5 0 0 1 21 12a13 13 0 0 1-2.3 3M6.2 7.5A13 13 0 0 0 3 12a9.5 9.5 0 0 0 12 4.6',
   open: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8',
+  home: 'M4 11l8-7 8 7v9h-5v-6h-6v6H4z',
+  dock: 'M3 14h18v6H3zM7.5 17h.01M12 17h.01M16.5 17h.01',
+  shield: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',
+  moon: 'M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-6 8-6s7 2 8 6',
+  cal: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+  pin: 'M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  chev: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
   picture: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
   palette: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 2-2s-.6-2 1-2h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 7.5h.01',
 };
 export type IconName = keyof typeof P;
+
+// one short tick for the hand. only when the build has the permission: without it android refuses the call.
+// under about 12 ms the motor of a moto g34 does not get going at all
+let canBuzz = false;
+PermissionsAndroid.check('android.permission.VIBRATE' as never).then(ok => (canBuzz = ok), () => {});
+export const buzz = (ms = 30) => {
+  if (canBuzz) {
+    Vibration.vibrate(ms);
+  }
+};
 
 /** set while a widget is being dragged (a fader, a dial): the home then does not take the drag for its swipe up */
 export const gesture = { busy: false };

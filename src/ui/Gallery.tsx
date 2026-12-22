@@ -10,13 +10,13 @@ import { Ic, LayoutCtx, useLayout, useTheme, type IconName } from './kit';
 // what a hold on the wallpaper leads to, done the way other launchers do it:
 // a bar along the bottom (widgets, wallpaper, style, settings), and a gallery where every widget is drawn as it is.
 
-export type MenuKey = 'widgets' | 'wallpaper' | 'style' | 'settings';
-const TILES: [MenuKey, IconName][] = [['widgets', 'grid'], ['wallpaper', 'picture'], ['style', 'palette'], ['settings', 'settings']];
+export type MenuKey = 'widgets' | 'wallpaper' | 'settings';
+const TILES: [MenuKey, IconName][] = [['widgets', 'grid'], ['wallpaper', 'picture'], ['settings', 'settings']];
 
 /** the user's photos in android's picker, then the phone's crop screen. a build made before this opens the phone's wallpaper apps instead */
 export const pickWallpaper = () => (Sys.pickWallpaper ? Sys.pickWallpaper() : Linking.sendIntent('android.intent.action.SET_WALLPAPER').catch(() => {}));
 
-/** the bar that comes up on a hold: four plain choices */
+/** the bar that comes up on a hold: three plain choices */
 export function HomeMenu({ open, onPick, onClose }: { open: boolean; onPick: (k: MenuKey) => void; onClose: () => void }) {
   const t = useTheme();
   const { s, bottom } = useLayout();
@@ -50,7 +50,7 @@ export function Gallery({ open, wid, d, onPick, onClose }: { open: boolean; wid:
   const t = useTheme();
   const layout = useLayout();
   const { s, h, top, bottom } = layout;
-  const small = React.useMemo(() => ({ ...layout, s: s * PREVIEW }), [layout, s]);
+  const small = React.useMemo(() => ({ ...layout, s: s * PREVIEW, still: true }), [layout, s]); // previews are pictures: nothing in them runs
   const v = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = React.useState(open);
   // the sheet comes up at once and empty; the drawings go in after it has started to move. drawing every widget first

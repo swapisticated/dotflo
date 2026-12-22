@@ -1,7 +1,7 @@
 import { calc } from '../src/lib/calc';
 import { FACE, W, H, autoFace, digits, type FaceInput } from '../src/lib/faces';
 import { sanitize, DEFAULTS } from '../src/lib/store';
-import { search, mostUsed, allApps, type AppInfo } from '../src/lib/search';
+import { rank, search, mostUsed, allApps, type AppInfo } from '../src/lib/search';
 
 const app = (name: string, packageName = 'x.' + name): AppInfo => ({
   name,
@@ -138,6 +138,11 @@ describe('search', () => {
   });
   test('substring matches rank after prefix matches', () => {
     expect(search('ma', c).map(h => h.label)).toEqual(['maps']);
+    // how well a name fits: whole, start, start of a later word, first letters of words, inside, letters in order
+    expect(['maps', 'map', 'store', 'ps', 'lay', 'pst', 'xyz'].map(q => rank(q === 'maps' || q === 'map' ? 'maps' : 'play store', q))).toEqual([0, 1, 2, 3, 4, 5, -1]);
+    expect(rank('whatsapp', 'wtsp')).toBe(5);
+    expect(rank('whatsapp', 'ap')).toBe(4);
+    expect(rank('chrome', 'hrm')).toBe(-1);
     expect(search('p', c).map(h => h.label)).toEqual(['maps', 'whatsapp']);
   });
   test('hidden apps are left out, renamed apps match the new name', () => {
@@ -154,5 +159,46 @@ describe('search', () => {
   test('most used and all', () => {
     expect(mostUsed(c).map(a => a.name)).toEqual(['Camera', 'Maps']);
     expect(allApps(c).map(a => a.name)).toEqual(['Calculator', 'Camera', 'Chrome', 'Maps', 'WhatsApp']);
+  });
+});
+
+describe('what the head of the app list says', () => {
+  const { between } = require('../src/lib/between');
+  const now = new Date(2026, 11, 22, 18, 0);
+  const base = { now, timerEnd: 0, cal: true, events: [], access: true, unread: 0, sender: '', level: 80, charging: false, words: '', weather: null };
+  test('what needs attention comes first, the most pressing first', () => {
+    expect(between({ ...base, timerEnd: now.getTime() + 90000, unread: 2 }, 0, 40, 'maps')).toMatchObject({ tag: 'TIMER', big: '1:30', sub: 'LEFT', tone: 'go' });
+    expect(between({ ...base, events: [{ t: now.getTime() + 12 * 60000, end: 0, name: 'Call Mom', allDay: false }], unread: 2 }, 0, 40, 'maps')).toMatchObject({ tag: 'NEXT', big: '12 MIN', sub: '18:12', small: 'call mom', tone: 'hot' });
+    expect(between({ ...base, unread: 2, sender: 'Maya' }, 0, 40, 'maps')).toMatchObject({ tag: 'NEW', big: '2', sub: 'MSGS', tone: 'hot' });
+    expect(between({ ...base, level: 15 }, 0, 40, 'maps')).toMatchObject({ tag: 'LOW', big: '15%', tone: 'hot', bar: 0.15 });
+  });
+  test('with nothing pressing each opening says the next thing', () => {
+    const seen = [0, 1, 2, 3, 4, 5, 6, 7].map(n => between(base, n, 40, 'maps'));
+    expect(seen[0]).toMatchObject({ tag: 'DAY', big: '356', sub: 'OF 365', tone: 'calm' });
+    expect(seen[2]).toMatchObject({ tag: 'APPS', big: '40', name: 'Apps', num: '40', unit: 'here', small: 'you open maps most' });
+    expect(seen.every((b: { tone: string }) => b.tone === 'calm')).toBe(true);
+    expect(between({ ...base, words: 'slow is smooth' }, 1, 40, '')).toMatchObject({ tag: 'YOU', name: 'Slow is smooth', small: '' });
+    expect(seen[0]).toMatchObject({ name: 'Day', num: '356', unit: 'of 365', small: '9 left in 2026' });
+  });
+});
+
+describe('the small thing said in the dark', () => {
+  const { ASIDES, PICS, aside, lit } = require('../src/lib/aside');
+  test('every line has a moving picture of the right size, and the turns go round', () => {
+    for (const a of ASIDES) {
+      const p = PICS[a.pic];
+      expect(p.frames.length).toBeGreaterThanOrEqual(2);
+      expect(p.frames.length).toBeLessThanOrEqual(4);
+      expect(p.ms).toHaveLength(p.frames.length);
+      for (const f of p.frames) {
+        expect(f).toHaveLength(7);
+        expect(f.every((r: string) => r.length === 11)).toBe(true);
+        expect(lit(f).length).toBeGreaterThan(3);
+      }
+      expect(a.line).toBe(a.line.toLowerCase());
+    }
+    expect(aside(0)).toBe(ASIDES[0]);
+    expect(aside(ASIDES.length + 1)).toBe(ASIDES[1]);
+    expect(aside(-1)).toBe(ASIDES[ASIDES.length - 1]);
   });
 });

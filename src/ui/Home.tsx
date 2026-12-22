@@ -7,6 +7,7 @@ import { APP_GAP, ROWS, appTile, freeCells, rowsFor, usedRows, type Wid } from '
 import { EditBar, FreeCell } from './Edit';
 import type { Drag } from './Instruments';
 import { AppButton, useLayout, useTheme } from './kit';
+import { BACKDROP } from '../lib/native';
 import { Widget } from './Widget';
 
 export type Slot = { kind: 't' | 'd'; i: number };
@@ -30,6 +31,7 @@ type Props = {
   onHoldApp: (a: AppInfo, slot: Slot, e: GestureResponderEvent) => void;
   onAdd: (slot: Slot) => void;
   onEmptyHold: () => void;
+  onEmptyTwice?: () => void; // two taps on empty space, one after the other
   whatsAppPkg: (a: AppInfo) => boolean;
   pill: React.ReactNode; // the live pill, drawn over the middle of the dock
   small: boolean; // the style is being chosen: the home shrinks and stays in view above the sheet
@@ -53,7 +55,7 @@ type Props = {
  */
 export function Home(p: Props) {
   const t = useTheme();
-  const { s, dy, top, bottom } = useLayout();
+  const { s, dy, top, bottom, still } = useLayout();
   const y = (n: number) => dy + n * s;
   // the grid starts a good way down from the status bar and ends above the first row of apps
   const gridTop = Math.max(y(104), top + 40 * s);
@@ -87,13 +89,25 @@ export function Home(p: Props) {
   useEffect(() => {
     Animated.timing(z, { toValue: p.small ? 0.48 : 1, duration: 340, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
   }, [p.small, z]);
+  // two taps on empty space within a third of a second
+  const tapAt = useRef(0);
+  const twice = () => {
+    const now = Date.now();
+    if (now - tapAt.current < 320) {
+      tapAt.current = 0;
+      p.onEmptyTwice?.();
+    } else {
+      tapAt.current = now;
+    }
+  };
   return (
     <View style={{ flex: 1 }}>
-      {/* a picture gets one flat layer over it, so the clock and the line stay readable. it does not shrink with the home */}
-      {t.pic ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: t.dark ? '#000' : '#fff', opacity: t.dim }} /> : null}
+      {/* a picture gets one flat layer over it, so the clock and the line stay readable. it does not shrink with the home.
+          on the real home the window draws it (native.ts BACKDROP); here only for a small preview, or an older build */}
+      {t.pic && (still || !BACKDROP) ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: t.dark ? '#000' : '#fff', opacity: t.dim }} /> : null}
     <Animated.View style={{ flex: 1, transformOrigin: 'top', transform: [{ scale: z }] }}>
       {/* empty space: hold for the options of the home */}
-      <Pressable accessible={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} delayLongPress={520} onLongPress={p.edit ? undefined : p.onEmptyHold} />
+      <Pressable accessible={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} delayLongPress={520} onLongPress={p.edit ? undefined : p.onEmptyHold} onPress={p.edit ? undefined : twice} />
       <View pointerEvents="box-none" style={{ flex: 1, opacity: p.dimmed ? 0.15 : 1 }}>
         {/* the widgets: cells of 66 with gaps of 16, margins of 24 */}
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 24 * s, top: gridTop, width: 312 * s, height: (ROWS * 82 - 16) * s }}>

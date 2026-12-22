@@ -8,6 +8,9 @@ import { DEFAULT_WID, sanitizeWid, withClock, type Wid } from './widgets';
 import type { Fav } from './instr';
 
 // the choices of the instruments home. the owner's rule: every variant is a choice for the user, not something he picks one of
+/** the alphabet at the edge of the app list: dots that turn into letters, letters on a scale, or a grid of letter keys */
+export type Rail = 'dots' | 'scale' | 'keys';
+export const RAILS: Rail[] = ['dots', 'scale', 'keys'];
 export type Clock = 'dots' | 'flap';
 export const CLOCKS: Clock[] = ['dots', 'flap']; // an older save with a clock that is gone falls back to dots
 /** the kinds of live thing the pill may show, each with its own switch */
@@ -41,7 +44,8 @@ export type Persisted = {
   loc: boolean; // approximate location for the weather face
   icons: 'dots' | 'plain'; // the dot-matrix icon pack, or the system's own icons
   pack: string; // an installed icon pack used for plain icons, '' for the system's
-  view: 'list' | 'text' | 'grid' | 'icons'; // how the app list is laid out
+  view: 'list' | 'text' | 'grid' | 'icons' | 'dial'; // how the app list is laid out. dial: a square display and a knob
+  rail: Rail; // the alphabet at the edge of the app list
   ip: IconStyle; // how the dot-matrix pack looks: shape, colour, fill, dot size, glow
   tray: (string | null)[]; // package names: the apps on the home, sixteen places
   cols: 3 | 4; // how many app tiles in a row on the home
@@ -77,6 +81,7 @@ export const DEFAULTS: Persisted = {
   icons: 'plain',
   pack: '',
   view: 'list',
+  rail: 'dots',
   ip: ICON_DEFAULTS,
   tray: Array(16).fill(null),
   cols: 4,
@@ -152,7 +157,8 @@ export function sanitize(raw: unknown): Persisted | null {
   o.icons = raw.icons === 'dots' ? 'dots' : 'plain';
   o.pack = pkg(raw.pack) ? raw.pack : '';
   o.ip = sanitizeStyle(raw.ip);
-  o.view = raw.view === 'text' || raw.view === 'grid' || raw.view === 'icons' ? raw.view : 'list';
+  o.view = raw.view === 'text' || raw.view === 'grid' || raw.view === 'icons' || raw.view === 'dial' ? raw.view : 'list';
+  o.rail = RAILS.includes(raw.rail as Rail) ? (raw.rail as Rail) : 'dots';
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
   // the home held four apps, then eight, now up to sixteen: an older list keeps its apps and gets empty places
