@@ -168,13 +168,18 @@ export function LivePill(p: Props) {
   const two = useSharedValue(0);
   useEffect(() => {
     const e = { duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1) };
-    left.value = withTiming(p.open || wide ? 18 : next ? 85 : 112, e);
+    left.value = withTiming(p.open || wide ? 18 : 112, e);
     width.value = withTiming(p.open || wide ? 324 : 136, e);
     height.value = withTiming(p.open ? 232 : 54, e);
-    two.value = withSpring(next ? 1 : 0, { damping: 13, stiffness: 160 });
+    // the split (docs/research/dock.md, 5): one value moves both shapes, so they are one motion. nobody's finger started
+    // it, so it hardly overshoots (a damping ratio of 0.9: it was 0.5 and bounced). nothing is scaled: the pill
+    // steps aside and the round one, at its real size, comes out from behind the pill's right end
+    two.value = withSpring(next ? 1 : 0, { damping: 35, stiffness: 380, mass: 1 });
   }, [p.open, wide, !!next, left, width, height, two]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shape = useAnimatedStyle(() => ({ left: left.value * s, width: width.value * s, height: height.value * s, borderRadius: (height.value > 60 ? 34 : 27) * s }));
-  const small = useAnimatedStyle(() => ({ opacity: two.value, transform: [{ translateX: (two.value - 1) * 34 * s }, { scale: 0.4 + 0.6 * two.value }] }));
+  const shape = useAnimatedStyle(() => ({ left: (left.value - 27 * two.value) * s, width: width.value * s, height: height.value * s, borderRadius: (height.value > 60 ? 34 : 27) * s }));
+  const small = useAnimatedStyle(() => ({ opacity: Math.min(1, two.value * 4), transform: [{ translateX: (two.value - 1) * 27 * s }] }));
+  // what it shows comes a moment after the shape, on a plain fade
+  const smallIn = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, (two.value - 0.35) / 0.5)) }));
 
   // ---- touch on the small pill: tap, hold, sideways swipe ----
   const cb = useRef({ list, pi, front, p });
@@ -248,10 +253,12 @@ export function LivePill(p: Props) {
       <Animated.View pointerEvents={next ? 'auto' : 'none'} style={[{ position: 'absolute', left: 229 * s, bottom: p.bottom + 4 * s, width: 46 * s, height: 46 * s }, small]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={next ? `${next.kind}, bring forward` : 'nothing'}
-          onPress={() => setPi(n => (n + 1) % Math.max(1, list.length))}
+          accessibilityLabel={next ? `${next.kind}, open` : 'nothing'}
+          // a tap opens it, as a tap on the pill opens that one. it used to only bring it forward, and a second tap
+          // was needed. a sideways swipe on the pill still changes which is in front
+          onPress={() => next && (setWhat(id(next)), p.onOpen(true))}
           style={({ pressed }) => ({ flex: 1, borderRadius: 23 * s, backgroundColor: t.sf, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-          {next ? <Dots f={minimal(next, input)} cols={7} width={31 * s} /> : null}
+          {next ? <Animated.View style={smallIn}><Dots f={minimal(next, input)} cols={7} width={31 * s} /></Animated.View> : null}
         </Pressable>
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', bottom: p.bottom, backgroundColor: t.sf, overflow: 'hidden' }, shape]}>

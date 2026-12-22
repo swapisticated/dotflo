@@ -1,18 +1,44 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, FlatList, PanResponder, Pressable, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
+import { Animated, FlatList, Linking, PanResponder, Pressable, ScrollView, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useSharedValue } from 'react-native-reanimated';
 import { AppButton, Head, Ic, useLayout, useTheme } from './kit';
 import { SANS } from '../lib/theme';
-import { allApps, mostUsed, nameOf, search, type AppInfo, type Hit } from '../lib/search';
+import { dotText } from '../lib/dots';
+import { allApps, mostUsed, nameOf, search, visible, type AppInfo } from '../lib/search';
 import { Sys, askContacts } from '../lib/native';
 import { okName, useStore } from '../lib/store';
 import { clr } from '../lib/timer';
+import { log } from '../lib/perf';
+import type { Between } from '../lib/between';
 import { Pop } from './Pop';
+import { Dial, Knob, newDialCtl, type DialCell } from './Dial';
+import { LetterKeys, Rail, gutterOf, placeOf } from './Rail';
 
-type Cell = { key: string; label: string; app?: AppInfo; glyph?: string; top?: boolean; dim?: boolean; badge?: boolean; hit?: Hit; onPress: (e: GestureResponderEvent) => void; onLong?: () => void };
-type Item = { t: 'sec'; text: string } | { t: 'cells'; cells: Cell[]; all?: boolean } | { t: 'btn'; text: string; onPress: () => void };
+// the app list. written again on 2026-12-23: one set of measures for every view, a list that never reorders under
+// the hand, and results that come up next to the field where the thumb is.
+//
+// what is on it, top to bottom, when nothing is typed:
+//   most used   one row of four, the same in every view
+//   new         apps installed in the last week, one row, only when there are any
+//   all         a to z. in the two list views each letter has a small heading in dots; in the two grids it has none
+// typing swaps this for the answers, as rows, best one at the bottom right above the field.
+// the alphabet rail at the right jumps the list (Rail.tsx). a hold opens the card (Pop.tsx).
+
+type View4 = 'list' | 'text' | 'grid' | 'icons' | 'dial';
+type Cell = { key: string; label: string; app: AppInfo; dim?: boolean; badge?: boolean; onPress: (e: GestureResponderEvent) => void; onLong?: () => void };
+type Item =
+  | { t: 'sec'; text: string; note?: string; go?: boolean } // a heading: its word, a thin line, and at the right a count or a small action
+  | { t: 'letter'; l: string }
+  | { t: 'tiles'; cells: Cell[] } // a row of four tiles with names, whatever the view
+  | { t: 'cells'; cells: Cell[] } // one row of the a to z part, drawn as the view says
+  | { t: 'btn'; text: string; onPress: () => void };
+type Answer = { key: string; label: string; sub?: string; app?: AppInfo; glyph?: string; onPress: () => void; onLong?: () => void };
 
 export type DrawerProps = {
-  onLook: () => void;
+  say: Between; // what stands at the head of the list: something that needs attention, a number about the day, a line of words
+  slide: Animated.Value; // 0 closed, 1 open. the home moves it while a finger drags the list up; the list itself while it is pulled down
+  speed: { v: number }; // how fast the finger was going when it let go, in screens a second
   open: boolean;
   typing: boolean;
   pick: boolean;
@@ -31,22 +57,105 @@ export type DrawerProps = {
   onRenameStart: (a: AppInfo) => void;
   onHide: (a: AppInfo) => void;
   onAddHome: (a: AppInfo) => void;
+  onSettings: () => void; // the app list's own part of settings
   onUnhide: (pkg: string) => void;
   onSum: (detail: string, value: string) => void;
   onCall: (number: string) => void;
 };
 
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+const WEEK = 7 * 24 * 3600 * 1000;
+const NO_EVENT = undefined as unknown as GestureResponderEvent;
+const noLetter = () => {}; // only the dots rail puts the letter in the headline; the others must not redraw the list for it
+
+// one set of measures, in the home's units. the margins are the home's 24
+const M = 24;
+// dial has no rows of its own (Dial.tsx draws it); it keeps the list's numbers so the rest of the maths holds
+const PER: Record<View4, number> = { list: 1, text: 1, grid: 4, icons: 5, dial: 1 };
+const ROW: Record<View4, number> = { list: 58, text: 46, grid: 98, icons: 74, dial: 58 };
+const TILE: Record<View4, number> = { list: 44, text: 0, grid: 60, icons: 54, dial: 44 };
+const SEC = 38; // a heading
+const LETTER = 34; // a letter heading in the list views
+const TILES = 58; // a row of four keys with the icon alone
+const ANSWER = 54; // one answer while typing
 
 function DrawerView(p: DrawerProps) {
   const t = useTheme();
   const { s, h, top, bottom, dy } = useLayout();
-  const view = useStore(st => st.view);
-  const per = view === 'icons' ? 5 : view === 'grid' ? 4 : 1;
-  const ROW = (view === 'grid' ? 104 : view === 'icons' ? 84 : view === 'list' ? 62 : 48) * s;
+  const slide = p.slide;
+  const view = useStore(st => st.view) as View4;
+  const rail = useStore(st => st.rail);
+  const GUTTER = gutterOf(rail);
+  const [under, setUnder] = useState(''); // the letter under the finger on the rail
+  const [keys, setKeys] = useState(false); // the grid of letter keys is open
+  const per = PER[view];
+  const lined = per === 1;
   const [q, setQ] = useState('');
   const [showHid, setShowHid] = useState(false);
   const [menu, setMenu] = useState<AppInfo | null>(null);
+  const [warn, setWarn] = useState('');
+  const [contacts, setContacts] = useState<{ name: string; number: string }[]>([]);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  const auto = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const hid = useMemo(() => new Set(p.hidden), [p.hidden]);
+  const ctx = useMemo(() => ({ apps: p.apps, hidden: hid, names: p.names, use: p.use }), [p.apps, hid, p.names, p.use]);
+  const query = p.rename ? '' : q.trim();
+  const hits = useMemo(() => (query ? search(query, ctx, contacts) : []), [query, ctx, contacts]);
+
+  // ---------- opening and closing ----------
+  useEffect(() => {
+    // from wherever the finger left it, at the finger's speed: a flick is quick, a slow drag settles gently
+    Animated.spring(slide, { toValue: p.open ? 1 : 0, velocity: p.speed.v, bounciness: 0, speed: 18, useNativeDriver: true, restSpeedThreshold: 0.01, restDisplacementThreshold: 0.002 }).start();
+    p.speed.v = 0;
+    if (p.open && p.typing) {
+      setTimeout(() => input.current?.focus(), 120);
+    }
+    if (!p.open) {
+      input.current?.blur();
+      setQ('');
+      setShowHid(false);
+      setMenu(null);
+      setKeys(false);
+      setWarn('');
+      clr(auto.current);
+      list.current?.scrollTo({ y: 0, animated: false }); // the next opening starts at the top
+    }
+  }, [p.open, p.typing, slide, p.speed]);
+
+  useEffect(() => {
+    if (p.rename) {
+      setQ('');
+      setTimeout(() => input.current?.focus(), 120);
+    }
+  }, [p.rename]);
+
+  // people, only once the user has allowed contacts
+  useEffect(() => {
+    let live = true;
+    if (!p.people || !query) {
+      setContacts([]);
+      return;
+    }
+    Sys.searchContacts(query).then(r => live && setContacts(r ?? []));
+    return () => {
+      live = false;
+    };
+  }, [p.people, query]);
+
+  // one app left after two letters: it opens by itself
+  useEffect(() => {
+    clr(auto.current);
+    const only = hits.length === 1 && hits[0].kind === 'app' ? hits[0] : null;
+    if (p.open && !p.pick && !p.rename && query.length > 1 && only) {
+      auto.current = setTimeout(() => cur.current.onOpenApp(only.app, NO_EVENT), 450);
+    }
+    return () => clr(auto.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hits, p.open, p.pick, p.rename, query]);
+
   // the held app's own shortcuts (new chat, new tab), read when its card opens
   const [cuts, setCuts] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => {
@@ -59,69 +168,11 @@ function DrawerView(p: DrawerProps) {
       live = false;
     };
   }, [menu]);
-  const [warn, setWarn] = useState('');
-  const [contacts, setContacts] = useState<{ name: string; number: string }[]>([]);
-  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const list = useRef<FlatList<Item>>(null);
-  const scrollY = useRef(0);
-  const slide = useRef(new Animated.Value(0)).current;
-  const auto = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const hid = useMemo(() => new Set(p.hidden), [p.hidden]);
-  const ctx = useMemo(() => ({ apps: p.apps, hidden: hid, names: p.names, use: p.use }), [p.apps, hid, p.names, p.use]);
-  const query = p.rename ? '' : q;
-  const hits = useMemo(() => (p.rename ? [] : search(query, ctx, contacts)), [p.rename, query, ctx, contacts]);
-
-  useEffect(() => {
-    Animated.timing(slide, { toValue: p.open ? 1 : 0, duration: 380, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
-    if (p.open && p.typing) {
-      setTimeout(() => input.current?.focus(), 120);
-    }
-    if (!p.open) {
-      input.current?.blur();
-      setQ('');
-      setShowHid(false);
-      setMenu(null);
-      setWarn('');
-      clr(auto.current);
-    }
-  }, [p.open, p.typing, slide]);
-
-  useEffect(() => {
-    if (p.rename) {
-      setQ('');
-      setTimeout(() => input.current?.focus(), 120);
-    }
-  }, [p.rename]);
-
-  // people, only once the user has allowed contacts
-  useEffect(() => {
-    let live = true;
-    if (!p.people || query.trim().length < 1) {
-      setContacts([]);
-      return;
-    }
-    Sys.searchContacts(query.trim()).then(r => live && setContacts(r ?? []));
-    return () => {
-      live = false;
-    };
-  }, [p.people, query]);
-
-  // one match left after two letters: open it by itself
-  useEffect(() => {
-    clr(auto.current);
-    const only = hits.length === 1 && hits[0].kind === 'app' ? hits[0] : null;
-    if (p.open && !p.pick && !p.rename && query.trim().length > 1 && only && only.kind === 'app') {
-      auto.current = setTimeout(() => p.onOpenApp(only.app, undefined as unknown as GestureResponderEvent), 450);
-    }
-    return () => clr(auto.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hits, p.open, p.pick, p.rename, query]);
-
-  // handlers read the newest props when they run, so the rows are rebuilt only when what they show changes
+  // handlers read the newest props when they run, so the rows are built again only when what they show changes
   const cur = useRef(p);
   cur.current = p;
-  const cellOfApp = useCallback(
+  const cellOf = useCallback(
     (a: AppInfo, extra: Partial<Cell> = {}): Cell => ({
       key: a.packageName,
       label: nameOf(a, p.names),
@@ -135,101 +186,165 @@ function DrawerView(p: DrawerProps) {
     [p.names, p.unreadPkg],
   );
 
-  const items: Item[] = useMemo(() => {
+  // ---------- what is listed when nothing is typed ----------
+  const { items, letters } = useMemo(() => {
     const out: Item[] = [];
-    if (p.rename) {
-      out.push({ t: 'cells', cells: [cellOfApp(p.rename, { onPress: () => {}, onLong: undefined })] });
-      return out;
-    }
-    if (query.trim()) {
-      const cells = hits.map((x, i): Cell => {
-        if (x.kind === 'app') {
-          return cellOfApp(x.app, { top: i === 0 });
-        }
-        if (x.kind === 'sum') {
-          return { key: 'sum', label: x.label, glyph: '=', top: i === 0, onPress: () => cur.current.onSum(x.detail, x.label.slice(2)) };
-        }
-        return { key: 'p' + x.number, label: x.label, glyph: x.label[0], top: i === 0, onPress: () => cur.current.onCall(x.number) };
-      });
-      return chunk(cells, per).map(c => ({ t: 'cells', cells: c }) as Item);
-    }
-    const top4 = mostUsed(ctx);
-    const rest = allApps(ctx);
-    if (top4.length) {
+    const lt: { l: string; row: number }[] = [];
+    // up to eight, as two rows of keys: the icon alone, like the pinned row of a browser's side panel. the app list
+    // under them has the names; these are the ones the hand already knows
+    const top8 = mostUsed(ctx, 8).map(a => cellOf(a, { key: 'u' + a.packageName }));
+    if (top8.length) {
       out.push({ t: 'sec', text: 'most used' });
-      chunk(top4.map(a => cellOfApp(a, { key: 'u' + a.packageName })), per).forEach(c => out.push({ t: 'cells', cells: c }));
+      chunk(top8, 4).forEach(cells => out.push({ t: 'tiles', cells }));
     }
-    out.push({ t: 'sec', text: 'all' });
-    chunk(rest.map(a => cellOfApp(a)), per).forEach(c => out.push({ t: 'cells', cells: c, all: true }));
+    const since = Date.now() - WEEK;
+    const fresh = visible(ctx)
+      .filter(a => !a.system && (a.installed ?? 0) > since)
+      .sort((x, y) => (y.installed ?? 0) - (x.installed ?? 0))
+      .slice(0, 4);
+    if (fresh.length) {
+      out.push({ t: 'sec', text: 'new' }, { t: 'tiles', cells: fresh.map(a => cellOf(a, { key: 'n' + a.packageName })) });
+    }
+    const rest = allApps(ctx).map(a => cellOf(a));
+    const first = (c: Cell) => (/[a-z]/i.test(c.label[0] ?? '') ? c.label[0].toUpperCase() : '#');
+    out.push({ t: 'sec', text: 'all', note: String(rest.length), go: true });
+    if (lined) {
+      // a heading for each letter, then its apps one to a row
+      let l = '';
+      for (const c of rest) {
+        if (first(c) !== l) {
+          l = first(c);
+          lt.push({ l, row: out.length });
+          out.push({ t: 'letter', l });
+        }
+        out.push({ t: 'cells', cells: [c] });
+      }
+    } else {
+      chunk(rest, per).forEach(cells => {
+        cells.forEach(c => !lt.some(x => x.l === first(c)) && lt.push({ l: first(c), row: out.length }));
+        out.push({ t: 'cells', cells });
+      });
+    }
     if (hid.size) {
-      out.push({ t: 'btn', text: showHid ? 'hide them again' : 'hidden · ' + hid.size, onPress: () => setShowHid(v => !v) });
+      out.push({ t: 'btn', text: showHid ? 'hide them again' : `hidden · ${hid.size}`, onPress: () => setShowHid(v => !v) });
       if (showHid) {
         const hv = p.apps.filter(a => hid.has(a.packageName)).map((a): Cell => ({ key: 'h' + a.packageName, label: nameOf(a, p.names), app: a, dim: true, onPress: () => cur.current.onUnhide(a.packageName) }));
-        chunk(hv, per).forEach(c => out.push({ t: 'cells', cells: c }));
+        chunk(hv, per).forEach(cells => out.push({ t: 'cells', cells }));
       }
+    }
+    return { items: out, letters: lt };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.apps, p.names, ctx, hid, showHid, cellOf, per, lined]);
+
+  // the dial view: every app as a name on the drum, the most used first
+  const dial = view === 'dial';
+  const drum: DialCell[] = useMemo(
+    () => {
+      if (!dial) {
+        return [];
+      }
+      const one = (a: AppInfo, used: boolean): DialCell => ({ key: (used ? 'u' : '') + a.packageName, label: nameOf(a, p.names), app: a, used, badge: p.unreadPkg(a), onPress: () => (cur.current.pick ? cur.current.onPick(a) : cur.current.onOpenApp(a, NO_EVENT)), onLong: () => !cur.current.pick && setMenu(a) });
+      // every app a to z. the most used and the new ones are keys above the first name (dialTop), not names
+      return allApps(ctx).map(a => one(a, false));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dial, ctx, p.names, p.unreadPkg],
+  );
+
+  // the number at the right of the head, in dots: the only thing up there that is. drawn again only when it changes
+  const num = useMemo(() => (p.say.num ? dotText(p.say.num, 4, 1.5) : null), [p.say.num]);
+  const dialOn = dial && !query && !p.rename; // the display and the knob are up
+  const dialCtl = useRef(newDialCtl()).current;
+  const [dialH, setDialH] = useState(0); // the room the drum has, as the phone laid it out
+  const dialY = useSharedValue(0); // how far the drum has rolled: the knob's mark turns by it
+
+  // where each row starts: rows have four different heights
+  const tall = useCallback((it: Item) => (it.t === 'sec' ? SEC : it.t === 'letter' ? LETTER : it.t === 'tiles' ? TILES : it.t === 'btn' ? 64 : ROW[view]) * s, [view, s]);
+  const offs = useMemo(() => {
+    const o = [0];
+    items.forEach(it => o.push(o[o.length - 1] + tall(it)));
+    return o;
+  }, [items, tall]);
+
+  // ---------- the alphabet rail: it jumps the list, and the list tells it which letter is in view ----------
+  const inView = useSharedValue(0);
+  const openKeys = useCallback(() => setKeys(true), []);
+  const offsRef = useRef(offs);
+  offsRef.current = offs;
+  const lettersRef = useRef(letters);
+  lettersRef.current = letters;
+  const jumpTo = useCallback((row: number) => list.current?.scrollTo({ y: Math.max(0, (offsRef.current[row] ?? 0) - 6), animated: false }), []);
+  const onScroll = useCallback(
+    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+      const y = e.nativeEvent.contentOffset.y;
+      scrollY.current = y;
+      const o = offsRef.current;
+      let row = 0;
+      while (row + 1 < o.length && o[row + 1] <= y + 24) {
+        row++;
+      }
+      inView.value = placeOf(lettersRef.current, row);
+    },
+    [inView],
+  );
+
+  // ---------- pulling the list down closes it ----------
+  const head = Math.max(dy + 58 * s, top + 20 * s) + 66 * s; // the headline's part of the screen. it ends where the list begins: a drag that starts on a row scrolls
+  const dragRef = useRef({ slide: p.slide, speed: p.speed, h, can: true, head, dial: false });
+  dragRef.current = { slide: p.slide, speed: p.speed, h, can: !query && !p.rename && p.kb === 0, head, dial };
+  const closeRef = useRef(p.onClose);
+  closeRef.current = p.onClose;
+  const pan = useRef(
+    PanResponder.create({
+      // a pull down closes the list: from anywhere when it is at its top, and from the headline at any time, however far it is scrolled
+      onMoveShouldSetPanResponderCapture: (_, g) => dragRef.current.can && ((scrollY.current <= 0 && !dragRef.current.dial) || g.y0 < dragRef.current.head) && g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      // the list comes down with the finger. let go past a third of the way, or with a flick, and it closes; otherwise it goes back up
+      onPanResponderMove: (_, g) => dragRef.current.slide.setValue(Math.max(0, Math.min(1, 1 - (g.dy - 14) / dragRef.current.h))),
+      onPanResponderRelease: (_, g) => {
+        const d = dragRef.current;
+        d.speed.v = (-g.vy * 1000) / d.h;
+        if (g.dy > d.h * 0.3 || g.vy > 0.6) {
+          // it starts to fall the moment the finger lets go, not after the home has drawn itself again
+          Animated.spring(d.slide, { toValue: 0, velocity: d.speed.v, bounciness: 0, speed: 18, useNativeDriver: true }).start();
+          return closeRef.current();
+        }
+        Animated.spring(d.slide, { toValue: 1, velocity: d.speed.v, bounciness: 0, speed: 18, useNativeDriver: true }).start();
+        d.speed.v = 0;
+      },
+      onPanResponderTerminate: () => Animated.spring(dragRef.current.slide, { toValue: 1, bounciness: 0, speed: 18, useNativeDriver: true }).start(),
+    }),
+  ).current;
+
+  // ---------- typing: the answers ----------
+  const web = (to: 'web' | 'store') => {
+    const u = to === 'web' ? `https://www.google.com/search?q=${encodeURIComponent(query)}` : `market://search?q=${encodeURIComponent(query)}`;
+    Linking.openURL(u).catch(() => {});
+    p.onClose();
+  };
+  const answers: Answer[] = useMemo(() => {
+    if (!query) {
+      return [];
+    }
+    const out = hits.map((x): Answer => {
+      if (x.kind === 'app') {
+        return { key: x.app.packageName, label: x.label, app: x.app, onPress: () => (cur.current.pick ? cur.current.onPick(x.app) : cur.current.onOpenApp(x.app, NO_EVENT)), onLong: () => !cur.current.pick && setMenu(x.app) };
+      }
+      if (x.kind === 'sum') {
+        return { key: 'sum', label: x.label.slice(2), sub: 'copy the answer', glyph: '=', onPress: () => cur.current.onSum(x.detail, x.label.slice(2)) };
+      }
+      return { key: 'p' + x.number, label: x.label, sub: 'call', glyph: x.label[0], onPress: () => cur.current.onCall(x.number) };
+    });
+    // when choosing an app for a place on the home, only apps are answers
+    if (p.pick) {
+      return out.filter(a => a.app);
+    }
+    // nothing on the phone answers: the same words can still go somewhere
+    if (!out.length) {
+      out.push({ key: 'web', label: query, sub: 'search the web', glyph: '↗', onPress: () => web('web') }, { key: 'store', label: query, sub: 'look for an app', glyph: '+', onPress: () => web('store') });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.rename, p.apps, p.names, query, hits, ctx, hid, showHid, cellOfApp, per]);
-
-  const letters = useMemo(() => {
-    if (query.trim() || p.rename) {
-      return [] as { l: string; row: number }[];
-    }
-    const seen = new Map<string, number>();
-    items.forEach((it, i) => {
-      if (it.t === 'cells' && it.all) {
-        it.cells.forEach(c => {
-          const l = c.label[0]?.toUpperCase() ?? '#';
-          if (!seen.has(l)) {
-            seen.set(l, i);
-          }
-        });
-      }
-    });
-    return [...seen].map(([l, row]) => ({ l, row }));
-  }, [items, query, p.rename]);
-
-  // a heading is a short row, the rest are one height. where each row starts, for jumping and for the list's own maths
-  const SEC = 40 * s;
-  const offs = useMemo(() => {
-    const o = [0];
-    items.forEach(it => o.push(o[o.length - 1] + (it.t === 'sec' ? SEC : ROW)));
-    return o;
-  }, [items, SEC, ROW]);
-  const [jump, setJump] = useState('');
-  const rail = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: e => scrub(e.nativeEvent.locationY),
-      onPanResponderMove: e => scrub(e.nativeEvent.locationY),
-      onPanResponderRelease: () => setJump(''),
-    }),
-  ).current;
-  const railState = useRef({ letters, offs, hh: 1 });
-  railState.current = { letters, offs, hh: Math.max(1, h - dy - 150 * s - 104 * s) };
-  function scrub(y: number) {
-    const { letters: L, offs: O, hh } = railState.current;
-    if (!L.length) {
-      return;
-    }
-    const i = Math.max(0, Math.min(L.length - 1, Math.floor((y / hh) * L.length)));
-    setJump(L[i].l);
-    list.current?.scrollToOffset({ offset: Math.max(0, O[L[i].row] - 8), animated: false });
-  }
-
-  // pull down at the top of the list closes it
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => scrollRef.current <= 0 && g.dy > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-      onPanResponderRelease: (_, g) => g.dy > 80 && closeRef.current(),
-    }),
-  ).current;
-  const scrollRef = scrollY;
-  const closeRef = useRef(p.onClose);
-  closeRef.current = p.onClose;
+  }, [hits, query, p.pick]);
 
   const submit = () => {
     if (p.rename) {
@@ -242,89 +357,152 @@ function DrawerView(p: DrawerProps) {
       setQ('');
       return;
     }
-    const x = hits[0];
-    if (!x) {
-      return;
-    }
-    if (x.kind === 'app') {
-      p.onOpenApp(x.app, undefined as unknown as GestureResponderEvent);
-    } else if (x.kind === 'sum') {
-      p.onSum(x.detail, x.label.slice(2));
-    } else {
-      p.onCall(x.number);
-    }
+    answers[0]?.onPress();
   };
 
-  const title = p.rename ? 'Rename' : p.pick ? 'Pick an app' : query.trim() ? 'Search' : 'All apps';
-  const sub = warn || (p.rename ? q.trim() || 'type a new name' : query.trim() ? hits[0]?.label ?? 'nothing found' : p.pick ? 'for this spot' : `${allApps(ctx).length} installed`);
+  // while a finger is on the dots rail the headline says the letter and how many apps it has
+  const scrub = rail === 'dots' && under ? under : '';
+  const title = scrub ? scrub : p.rename ? 'Rename' : p.pick ? 'Pick an app' : query ? 'Search' : 'All apps';
+  const count = (l: string) => visible(ctx).filter(a => (/[a-z]/i.test(nameOf(a, p.names)[0] ?? '') ? nameOf(a, p.names)[0].toUpperCase() : '#') === l).length;
+  const sub = scrub ? `${count(scrub)} ${count(scrub) === 1 ? 'app' : 'apps'}` : warn || (p.rename ? q.trim() || 'type a new name' : query ? (hits.length ? answers[0].label : 'nothing on this phone') : p.pick ? 'for this spot' : `${visible(ctx).length} installed`);
   // the keyboard's height is counted from above the gesture bar, the screen's from its very bottom
   const barBottom = p.kb > 0 ? p.kb + bottom + 8 * s : Math.max(30 * s, bottom + 14 * s);
-  const cw = (360 * s - 36 * s) / per;
-  const searching = !!query.trim() || !!p.rename;
-  const showPeopleHint = p.open && !p.people && query.trim().length > 0 && !p.rename;
+  const wide = 360 - 2 * M - GUTTER; // the list leaves the rail its gutter at the right
+  const cw = wide / per; // one column of the grid
 
-  const renderItem = useCallback(
-    ({ item }: { item: Item }) => <ListRow item={item} draw={drawRow} view={view} theme={t} />,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ROW, SEC, cw, t, s, view],
+  // ---------- drawing ----------
+  const name = (c: Cell, style: object) => (
+    <Text numberOfLines={1} style={[{ fontFamily: SANS, color: t.ink, includeFontPadding: false }, style]}>
+      {c.label}
+    </Text>
+  );
+  const tile = (c: Cell, size: number) => <AppButton app={c.app} tile size={size} glyph={size * 0.53} label={c.label} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420} />;
+  const press = (c: Cell, style: object, children: React.ReactNode) => (
+    <Pressable key={c.key} onPress={c.onPress} onLongPress={c.onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={c.label} style={({ pressed }) => [{ opacity: c.dim ? 0.45 : 1, backgroundColor: pressed && lined ? t.sf : 'transparent' }, style]}>
+      {children}
+    </Pressable>
   );
   const drawRow = (item: Item) => {
-          if (item.t === 'sec') {
-            return (
-              <View style={{ height: SEC, justifyContent: 'flex-end', paddingHorizontal: 8 * s, paddingBottom: 14 * s }}>
-                <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.4 }}>{item.text}</Text>
+    if (item.t === 'sec') {
+      return (
+        <View style={{ height: SEC * s, flexDirection: 'row', alignItems: 'flex-end', gap: 10 * s, paddingBottom: 10 * s }}>
+          <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: t.lab, letterSpacing: 1.3 }}>{item.text}</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: t.sf, marginBottom: 6 * s }} />
+          {item.go ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="app list settings" hitSlop={12} onPress={() => cur.current.onSettings()}>
+              <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: t.lab, letterSpacing: 0.4 }}>{`${item.note} · view`}</Text>
+            </Pressable>
+          ) : item.note ? (
+            <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: t.mut }}>{item.note}</Text>
+          ) : null}
+        </View>
+      );
+    }
+    if (item.t === 'letter') {
+      const g = dotText(item.l, 2.4, 0.95);
+      return (
+        <Pressable accessibilityRole="button" accessibilityLabel={`letter ${item.l}, jump to another`} onPress={() => setKeys(true)} style={{ height: LETTER * s, justifyContent: 'flex-end', paddingBottom: 8 * s, paddingLeft: (TILE.list - g.width) / 2 * (view === 'list' ? s : 0) }}>
+          <Svg width={g.width * s} height={g.height * s} viewBox={`0 0 ${g.width} ${g.height}`}>
+            <Path d={g.paths.join('')} fill={t.lab} />
+          </Svg>
+        </Pressable>
+      );
+    }
+    if (item.t === 'btn') {
+      return (
+        <View style={{ height: 64 * s, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={item.onPress} accessibilityRole="button" style={{ height: 36 * s, paddingHorizontal: 16 * s, borderRadius: 18 * s, backgroundColor: t.sf, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: SANS, color: t.lab, fontSize: 13 * s }}>{item.text}</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    if (item.t === 'tiles') {
+      // wide keys with the icon alone, four to a row, 8 apart
+      const w = (wide - 3 * 8) / 4;
+      return (
+        <View style={{ height: TILES * s, flexDirection: 'row', gap: 8 * s }}>
+          {item.cells.map(c => (
+            <Pressable key={c.key} onPress={c.onPress} onLongPress={c.onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={c.label} style={({ pressed }) => ({ width: w * s, height: 50 * s, borderRadius: 14 * s, backgroundColor: pressed ? t.key : t.sf, alignItems: 'center', justifyContent: 'center' })}>
+              <View pointerEvents="none">
+                <AppButton app={c.app} size={44} flat glyph={24} label={c.label} badge={c.badge} badgeRing={t.sf} />
               </View>
-            );
-          }
-          if (item.t === 'btn') {
-            return (
-              <View style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}>
-                <Pressable onPress={item.onPress} accessibilityRole="button" style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut }}>
-                  <Text style={{ fontFamily: SANS, color: t.ink, fontSize: 13 }}>{item.text}</Text>
-                </Pressable>
-              </View>
-            );
-          }
-          return (
-            <View style={{ height: ROW, flexDirection: 'row', alignItems: view === 'grid' ? 'flex-start' : 'center' }}>
-              {item.cells.map(c => {
-                const icon = (
-                  <AppButton app={c.app} size={view === 'list' ? 44 : view === 'icons' ? 56 : 60} label={c.label} invert={c.top} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420}>
-                    {c.glyph ? <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 24 * s, color: t.ink }}>{c.glyph}</Text> : undefined}
-                  </AppButton>
-                );
-                const row = view === 'list' || view === 'text';
-                return (
-                  <Pressable
-                    key={c.key}
-                    onPress={c.onPress}
-                    onLongPress={c.onLong}
-                    delayLongPress={420}
-                    accessibilityRole="button"
-                    accessibilityLabel={c.label}
-                    style={
-                      row
-                        ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16 * s, paddingHorizontal: 8 * s, height: ROW, opacity: c.dim ? 0.45 : 1 }
-                        : { width: cw, alignItems: 'center', gap: 7 * s, opacity: c.dim ? 0.45 : 1 }
-                    }>
-                    {view === 'text' ? (c.badge ? <View style={{ width: 8 * s, height: 8 * s, borderRadius: 4 * s, backgroundColor: t.acc }} /> : null) : icon}
-                    {view === 'icons' ? null : (
-                      <Text numberOfLines={1} style={
-                          row
-                            ? view === 'text'
-                              ? { fontFamily: SANS, flex: 1, fontSize: 28, lineHeight: 34, color: t.ink, fontWeight: '300', letterSpacing: -0.6, includeFontPadding: false }
-                              : { fontFamily: SANS, flex: 1, fontSize: 18, color: t.ink, fontWeight: '400', letterSpacing: 0.15, includeFontPadding: false }
-                            : { fontFamily: SANS, fontSize: 12, color: t.lab, letterSpacing: 0.2, maxWidth: cw - 4, includeFontPadding: false }
-                        }>
-                        {c.label}
-                      </Text>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          );
+            </Pressable>
+          ))}
+        </View>
+      );
+    }
+    if (lined) {
+      const c = item.cells[0];
+      return press(c, { height: ROW[view] * s, flexDirection: 'row', alignItems: 'center', gap: 16 * s, borderRadius: 14 * s, marginHorizontal: -10 * s, paddingHorizontal: 10 * s }, [
+        view === 'list' ? <React.Fragment key="i">{tile(c, TILE.list)}</React.Fragment> : c.badge ? <View key="b" style={{ width: 7 * s, height: 7 * s, borderRadius: 4 * s, backgroundColor: t.acc }} /> : null,
+        <React.Fragment key="n">{name(c, view === 'list' ? { flex: 1, fontSize: 17 * s } : { flex: 1, fontSize: 26 * s, lineHeight: 32 * s, fontWeight: '300', letterSpacing: -0.5 })}</React.Fragment>,
+      ]);
+    }
+    return (
+      <View style={{ height: ROW[view] * s, flexDirection: 'row' }}>
+        {item.cells.map(c =>
+          press(c, { width: cw * s, alignItems: 'center', gap: 7 * s }, [
+            <React.Fragment key="i">{tile(c, TILE[view])}</React.Fragment>,
+            view === 'grid' ? <React.Fragment key="n">{name(c, { fontSize: 12 * s, color: t.lab, maxWidth: (cw - 4) * s })}</React.Fragment> : null,
+          ]),
+        )}
+      </View>
+    );
   };
+  // the dial view: the keys of the list's own first sections (most used, new), set in the room above the first name
+  const dialTop = useMemo(
+    () => {
+      const end = items.findIndex(it => it.t === 'sec' && it.go);
+      return dial && end > 0 ? (
+        <View style={{ paddingLeft: M * s, paddingRight: (M + GUTTER) * s }}>
+          {items.slice(0, end).map((it, i) => (
+            <React.Fragment key={i}>{drawRow(it)}</React.Fragment>
+          ))}
+        </View>
+      ) : null;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dial, items, view, s, t],
+  );
+
+  // ---------- the list is drawn once and kept ----------
+  // a virtual list draws rows while the finger moves, on the js thread: on this phone a fast flick outran it and showed
+  // empty space, and every row cost time exactly when the hand was waiting. a phone has a few hundred apps at most, so
+  // the rows are drawn once, a block at a time while nothing else is going on (the list is closed most of the time),
+  // and then stay. after that scrolling and opening are native and need no js at all.
+  // a block is drawn again only when what it shows changes, so opening an app (which changes the use counts) costs nothing.
+  const blocks = useMemo(() => {
+    const out: { key: string; from: number; rows: Item[]; tall: number; sig: string }[] = [];
+    for (let i = 0; i < items.length; i += BLOCK) {
+      const rows = items.slice(i, i + BLOCK);
+      const sig = rows.map(it => (it.t === 'cells' || it.t === 'tiles' ? it.cells.map(c => `${c.key}:${c.label}:${c.badge ? 1 : 0}:${c.dim ? 1 : 0}`).join(',') : it.t === 'letter' ? it.l : it.text)).join('|');
+      out.push({ key: 'b' + i, from: i, rows, tall: (offs[Math.min(items.length, i + BLOCK)] ?? 0) - (offs[i] ?? 0), sig });
+    }
+    return out;
+  }, [items, offs]);
+  const [drawn, setDrawn] = useState(2); // blocks on the screen so far: the first screen at once, the rest in the background
+  // when the look of the whole list changes (the view, the kind of icon, its shape or colour) every row has to be drawn
+  // again. doing all of them in one go froze the phone for a moment right after a tap in settings. so the list starts
+  // over: the first two blocks now, the rest one at a time, as when the launcher starts
+  const iconLook = useStore(st => `${st.icons}|${st.pack}|${JSON.stringify(st.ip)}`);
+  const whole = `${view}|${iconLook}`;
+  const [wholeSeen, setWholeSeen] = useState(whole);
+  if (wholeSeen !== whole) {
+    setWholeSeen(whole);
+    setDrawn(2);
+  }
+  useEffect(() => {
+    if (drawn >= blocks.length) {
+      log(`app list: all ${blocks.length} blocks are drawn`);
+      return;
+    }
+    // one block, then a breath for touches and the clock, then the next
+    const id = setTimeout(() => setDrawn(n => n + 1), 40);
+    return () => clearTimeout(id);
+  }, [drawn, blocks.length]);
+  const left = (offs[offs.length - 1] ?? 0) - (offs[Math.min(items.length, drawn * BLOCK)] ?? 0); // room kept for blocks not drawn yet
+  const look = `${view}|${s}|${GUTTER}|${t.ink}|${t.sf}|${t.bg}|${t.acc}`;
 
   return (
     <Animated.View
@@ -332,92 +510,109 @@ function DrawerView(p: DrawerProps) {
       pointerEvents={p.open ? 'auto' : 'none'}
       accessibilityElementsHidden={!p.open}
       importantForAccessibility={p.open ? 'auto' : 'no-hide-descendants'}
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        top: 0,
-        bottom: 0,
-        zIndex: 2,
-        backgroundColor: t.bg,
-        paddingTop: Math.max(dy + 58 * s, top + 20 * s),
-        paddingHorizontal: 18 * s,
-        transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h + 120, 0] }) }],
-      }}>
-      <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: 2 * s }} />
-      {p.rename || p.pick ? null : (
-        <Pressable
-          onPress={p.onLook}
-          accessibilityRole="button"
-          accessibilityLabel="change how apps look"
-          style={{ position: 'absolute', right: 18 * s, top: Math.max(dy + 62 * s, top + 24 * s), height: 36 * s, paddingHorizontal: 14 * s, borderRadius: 18 * s, borderWidth: 1, borderStyle: 'dotted', borderColor: t.mut, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab, letterSpacing: 1.2 }}>view</Text>
-        </Pressable>
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 2, backgroundColor: t.bg, paddingTop: Math.max(dy + 58 * s, top + 20 * s), transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }] }}>
+      {/* the head of the list: the same two lines everywhere. while searching, renaming, picking or sliding along the
+          rail they say that; otherwise they say something about now (lib/between.ts). a display in coloured squares
+          stood here for a day, after two desk timers the owner had shown: he threw it out as a bad copy of a good thing */}
+      {query || p.rename || p.pick || scrub ? (
+        <Head a={title} b={sub} style={{ minHeight: 70 * s, paddingHorizontal: M * s }} />
+      ) : (
+        <View style={{ minHeight: 70 * s, paddingHorizontal: M * s }}>
+          {/* as in the mock the owner chose: the name big, the line under it small. the headline's own second line
+              is as big as the first, and at that size it ran under the number and was cut */}
+          <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 30 * s, lineHeight: 32 * s, fontWeight: '700', letterSpacing: -1 * s, color: t.ink, includeFontPadding: false, paddingRight: num ? (num.width + 60) * s : 0 }}>
+            {p.say.name}
+          </Text>
+          {p.say.small ? (
+            <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 15 * s, lineHeight: 20 * s, marginTop: 4 * s, color: t.lab, includeFontPadding: false }}>
+              {p.say.small}
+            </Text>
+          ) : null}
+          {num ? (
+            <View pointerEvents="none" accessible accessibilityLabel={`${p.say.num} ${p.say.unit ?? ''}`} style={{ position: 'absolute', right: M * s, top: 0, height: 32 * s, flexDirection: 'row', alignItems: 'center', gap: 8 * s }}>
+              <Svg width={num.width * s} height={num.height * s} viewBox={`0 0 ${Math.max(1, num.width)} ${num.height}`}>
+                <Path d={num.paths.join('')} fill={t.ink} />
+              </Svg>
+              {p.say.unit ? (
+                <View style={{ backgroundColor: t.sf, borderRadius: 8 * s, paddingHorizontal: 6 * s, paddingVertical: 4 * s }}>
+                  <Text style={{ fontFamily: SANS, fontSize: 10.5 * s, color: t.ink, includeFontPadding: false }}>{p.say.unit}</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       )}
-      <FlatList
+
+      {/* nothing typed: the whole list. it stays mounted under the answers, so going back to it costs nothing */}
+      {/* the drum takes what is left between the head and the cover over the search field. the room is measured, not
+          worked out: worked out, it came 30 px too tall on this phone and the last name went under the field */}
+      {dialOn ? (
+        <View style={{ flex: 1, marginBottom: barBottom + 66 * s }} onLayout={e => setDialH(Math.round(e.nativeEvent.layout.height))}>
+          {dialH > 0 ? <Dial cells={drum} ctl={dialCtl} y={dialY} height={dialH} top={dialTop} /> : null}
+        </View>
+      ) : null}
+      <ScrollView
         ref={list}
-        data={items}
-        keyExtractor={(it, i) => (it.t === 'cells' ? it.cells.map(c => c.key).join('|') : it.t + i)}
-        getItemLayout={(_, i) => ({ length: (offs[i + 1] ?? 0) - (offs[i] ?? 0), offset: offs[i] ?? 0, index: i })}
-        onScroll={e => (scrollY.current = e.nativeEvent.contentOffset.y)}
+        style={{ display: query || p.rename || dial ? 'none' : 'flex' }}
+        onScroll={onScroll}
         scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        // rows ahead of the scroll, so fast scrolling does not show empty space. with dot icons this was 3:
-        // a row was hundreds of svg dots. one-colour icons are images, so a row is cheap
-        initialNumToRender={12}
-        maxToRenderPerBatch={8}
-        updateCellsBatchingPeriod={30}
-        windowSize={9}
         removeClippedSubviews
-        contentContainerStyle={{ paddingTop: 6 * s, paddingBottom: (p.kb > 0 ? p.kb : 0) + 120 * s, flexGrow: 1, justifyContent: searching ? 'flex-end' : 'flex-start' }}
-        renderItem={renderItem}
-        ListFooterComponent={
-          showPeopleHint ? (
+        contentContainerStyle={{ paddingLeft: M * s, paddingRight: (M + GUTTER) * s, paddingBottom: 130 * s }}>
+        {blocks.slice(0, drawn).map(b => (
+          <Block key={b.key} sig={b.sig} look={look} tall={b.tall} rows={b.rows} from={b.from} draw={drawRow} />
+        ))}
+        {left > 0 ? <View style={{ height: left }} /> : null}
+      </ScrollView>
+
+      {/* typed: the answers stand on the field, the best one lowest, where the thumb already is */}
+      {query ? (
+        <FlatList
+          inverted
+          data={answers}
+          keyExtractor={a => a.key}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: (M - 8) * s, paddingTop: barBottom + 64 * s }}
+          renderItem={({ item: a, index }) => (
             <Pressable
-              onPress={async () => {
-                if (await askContacts()) {
-                  p.onClose();
-                }
-              }}
-              style={{ alignSelf: 'center', marginTop: 8 }}>
-              <Text style={{ fontFamily: SANS, fontSize: 11, color: t.lab }}>allow contacts to find people</Text>
+              onPress={a.onPress}
+              onLongPress={a.onLong}
+              delayLongPress={420}
+              accessibilityRole="button"
+              accessibilityLabel={a.sub ? `${a.label}, ${a.sub}` : a.label}
+              style={({ pressed }) => ({ height: ANSWER * s, borderRadius: 18 * s, paddingHorizontal: 8 * s, flexDirection: 'row', alignItems: 'center', gap: 14 * s, backgroundColor: index === 0 || pressed ? t.sf : 'transparent' })}>
+              {a.app ? (
+                <AppButton app={a.app} tile size={40} glyph={22} label={a.label} flat={index === 0} onPress={a.onPress} onLongPress={a.onLong} delay={420} />
+              ) : (
+                <View style={{ width: 40 * s, height: 40 * s, borderRadius: 20 * s, backgroundColor: t.key, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: SANS, fontWeight: '700', fontSize: 17 * s, color: t.ink }}>{a.glyph}</Text>
+                </View>
+              )}
+              <Text numberOfLines={1} style={{ flex: 1, fontFamily: SANS, fontSize: 17 * s, color: t.ink, includeFontPadding: false }}>
+                {a.label}
+              </Text>
+              {a.sub || index === 0 ? <Text style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab }}>{a.sub ?? 'open'}</Text> : null}
             </Pressable>
-          ) : undefined
-        }
-      />
-      {letters.length > 0 && p.kb === 0 ? (
-        <View
-          {...rail.panHandlers}
-          accessibilityLabel="jump to letter"
-          style={{ position: 'absolute', right: 2, top: dy + 150 * s, bottom: 104 * s, width: 22 * s, justifyContent: 'space-between', alignItems: 'center' }}>
-          {letters.map(l => (
-            <Text key={l.l} pointerEvents="none" style={{ fontFamily: SANS, fontSize: 10, color: t.lab }}>
-              {l.l}
-            </Text>
-          ))}
-        </View>
+          )}
+          ListHeaderComponent={
+            p.open && !p.people && !p.pick ? (
+              <Pressable onPress={async () => (await askContacts()) && p.onClose()} style={{ alignSelf: 'center', height: 32 * s, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: SANS, fontSize: 12 * s, color: t.lab }}>allow contacts to find people too</Text>
+              </Pressable>
+            ) : undefined
+          }
+        />
       ) : null}
-      {jump ? (
-        <View pointerEvents="none" style={{ position: 'absolute', right: 40 * s, top: '40%', width: 64 * s, height: 64 * s, borderRadius: 32 * s, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: SANS, color: t.bg, fontWeight: '700', fontSize: 28 * s }}>{jump}</Text>
-        </View>
-      ) : null}
-      {/* the list ends above the search bar: nothing shows through or under it */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: barBottom + 66 * s, backgroundColor: t.bg }} />
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 18 * s, right: 18 * s, bottom: barBottom, flexDirection: 'row', gap: 10 * s }}>
-        <View
-          style={{
-            flex: 1,
-            height: 54 * s,
-            borderRadius: 27 * s,
-            backgroundColor: t.sf,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10 * s,
-            paddingHorizontal: 20 * s,
-          }}>
-          <Ic name="search" size={22 * s} />
+
+      {letters.length > 1 && p.kb === 0 && !query && !p.rename && !dial ? <Rail kind={rail} letters={letters} cur={inView} onLetter={rail === 'dots' ? setUnder : noLetter} onKeys={openKeys} top={Math.max(dy + 136 * s, top + 100 * s)} bottom={barBottom + 66 * s} onJump={jumpTo} /> : null}
+
+      {/* the list ends above the field: nothing shows through or under it */}
+      {query ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: barBottom + 66 * s, backgroundColor: t.bg }} />}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: M * s, right: M * s, bottom: barBottom, flexDirection: 'row', alignItems: 'center', gap: 10 * s }}>
+        <View style={{ flex: 1, height: 54 * s, borderRadius: 27 * s, backgroundColor: t.sf, flexDirection: 'row', alignItems: 'center', gap: 10 * s, paddingHorizontal: 20 * s }}>
+          <Ic name="search" size={20 * s} color={t.lab} />
           <TextInput
             ref={input}
             value={q}
@@ -427,24 +622,35 @@ function DrawerView(p: DrawerProps) {
             }}
             onSubmitEditing={submit}
             blurOnSubmit={false}
-            placeholder={p.rename ? 'new name' : 'apps, people, maths'}
-            placeholderTextColor={t.lab}
+            placeholder={p.rename ? 'new name' : 'apps, people, sums'}
+            placeholderTextColor={t.mut}
             accessibilityLabel="search apps"
             autoCapitalize="none"
             autoCorrect={false}
             spellCheck={false}
             returnKeyType={p.rename ? 'done' : 'go'}
             selectionColor={t.acc}
-            style={{ fontFamily: SANS, flex: 1, minWidth: 0, fontSize: 17, color: t.ink, padding: 0 }}
+            style={{ fontFamily: SANS, flex: 1, minWidth: 0, fontSize: 17 * s, color: t.ink, padding: 0 }}
           />
+          {q || dialOn ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={q ? 'clear' : 'close'} hitSlop={12} onPress={() => (q ? setQ('') : p.onClose())}>
+              <Ic name="close" size={16 * s} color={t.lab} />
+            </Pressable>
+          ) : null}
         </View>
-        <AppButton size={54} label="close" flat onPress={p.onClose}>
-          <Ic name="close" size={22 * s} />
-        </AppButton>
+        {dialOn ? (
+          <Knob ctl={dialCtl} cells={drum} y={dialY} size={62} />
+        ) : (
+          <AppButton size={54} label="close" round tile onPress={p.onClose}>
+            <Ic name="close" size={20 * s} />
+          </AppButton>
+        )}
       </View>
+
+      {keys && letters.length ? <LetterKeys letters={letters} onClose={() => setKeys(false)} onPick={row => (jumpTo(row), setKeys(false))} /> : null}
       {menu ? (
         <Pop
-          bottom={barBottom + 70 * s}
+          bottom={0}
           onClose={() => setMenu(null)}
           items={[
             ...cuts.map(x => ({ label: x.label.toLowerCase(), onPress: () => (Sys.startShortcut(menu.packageName, x.id), setMenu(null), p.onClose()) })),
@@ -460,21 +666,28 @@ function DrawerView(p: DrawerProps) {
   );
 }
 
-/** one row of the list. it redraws only when its item or the look changes, not on every parent redraw */
-const ListRow = React.memo(
-  ({ item, draw }: { item: Item; draw: (item: Item) => React.ReactElement | null; view: string; theme: object }) => draw(item),
-  (a, b) => a.item === b.item && a.view === b.view && a.theme === b.theme,
+const BLOCK = 12; // rows in a block
+
+/** a block of rows. it is drawn again only when what its rows show, or the look of the list, changes */
+const Block = React.memo(
+  ({ rows, from, tall, draw }: { rows: Item[]; from: number; tall: number; sig: string; look: string; draw: (item: Item) => React.ReactElement | null }) => (
+    <View collapsable={false} style={{ height: tall }}>
+      {rows.map((it, i) => (
+        <React.Fragment key={from + i}>{draw(it)}</React.Fragment>
+      ))}
+    </View>
+  ),
+  (a, b) => a.sig === b.sig && a.look === b.look && a.tall === b.tall,
 );
 
 /**
- * The app list redraws only when something it shows changes. Before, every redraw of the home (the clock,
- * a timer tick, a notification) redrew the closed list too. Handlers are not compared: they either never
- * change or only use state setters, and the ones that read changing state go through props compared here.
+ * The app list is drawn again only when something it shows changes: not on every redraw of the home (the clock,
+ * a timer, a notification). Handlers are not compared: the ones that read changing state go through `cur`.
  */
 export const Drawer = React.memo(
   DrawerView,
   (a, b) =>
     a.open === b.open && a.typing === b.typing && a.pick === b.pick && a.rename === b.rename && a.apps === b.apps &&
     a.hidden === b.hidden && a.names === b.names && a.use === b.use && a.people === b.people && a.kb === b.kb &&
-    a.unreadPkg === b.unreadPkg,
+    a.unreadPkg === b.unreadPkg && a.say.name === b.say.name && a.say.num === b.say.num && a.say.unit === b.say.unit && a.say.small === b.say.small && a.say.bar === b.say.bar,
 );

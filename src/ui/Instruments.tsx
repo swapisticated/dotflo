@@ -291,13 +291,14 @@ function Dial({ d, drag }: P) {
   const { s } = useLayout();
   const m = d.media;
   const [, tick] = useState(0);
+  const frozen = useLayout().still;
   useEffect(() => {
-    if (!m?.playing) {
+    if (!m?.playing || frozen) {
       return;
     }
     const id = setInterval(() => tick(n => n + 1), Math.max(2000, Math.min(10000, (m.duration || 180000) / 60)));
     return () => clearInterval(id);
-  }, [m?.playing, m?.duration, m?.at]);
+  }, [m?.playing, m?.duration, m?.at, frozen]);
   // a drag that starts on the rim seeks
   const seek = drag && Math.hypot(drag.x0 - 80, drag.y0 - 80) > 52 ? polar(drag.x, drag.y) : null;
   const k = Math.round((seek ?? songFrac(m, Date.now())) * 60) % 60;
@@ -675,15 +676,16 @@ function Cells({ d }: P) {
   const { s } = useLayout();
   const k = d.level < 0 ? 0 : Math.max(d.level > 0 ? 1 : 0, Math.round(d.level / 10));
   const v = useRef(new Animated.Value(1)).current;
+  const frozenC = useLayout().still;
   useEffect(() => {
-    if (!d.charging) {
+    if (!d.charging || frozenC) {
       v.setValue(1);
       return;
     }
     const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 0.25, duration: 800, useNativeDriver: true }), Animated.timing(v, { toValue: 1, duration: 800, useNativeDriver: true })]));
     a.start();
     return () => a.stop();
-  }, [d.charging, v]);
+  }, [d.charging, v, frozenC]);
   return (
     <Body r={38} style={{ paddingTop: 19 * s, paddingHorizontal: 22 * s }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

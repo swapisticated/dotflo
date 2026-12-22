@@ -1,3 +1,4 @@
+import { hsl } from './iconStyle';
 export type Palette = {
   bg: string;
   sf: string;
@@ -83,6 +84,26 @@ export const okWall = (w: unknown): w is WallColors => {
   return !!o && okRoles(o.dark) && okRoles(o.light) && typeof o.lum === 'number';
 };
 
+/**
+ * both sets of tones from one colour of the wallpaper: its hue everywhere, almost grey for the surfaces and the text,
+ * more of it for the accent. a grey picture gives greys. lightness by eye from android's own sets, so the look is the same
+ */
+export function fromSeed(seed: string): { dark: Roles; light: Roles } {
+  const n = parseInt(seed.slice(1, 7), 16);
+  const [r, g, b] = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  const h = d === 0 ? 0 : (60 * (max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) + 360) % 360;
+  const l = max - d / 2;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const k = Math.min(1, sat / 0.2); // how much colour the picture has at all
+  const c = (s: number, li: number) => hsl(h, s * k, li);
+  return {
+    dark: { bg: c(10, 7), sf: c(9, 12), key: c(9, 21), ink: c(12, 89), soft: c(10, 78), faint: c(8, 57), pri: c(42, 78), onpri: c(35, 17), sec: c(16, 77), onsec: c(16, 17) },
+    light: { bg: c(22, 95), sf: c(18, 90), key: c(16, 84), ink: c(14, 10), soft: c(10, 28), faint: c(8, 46), pri: c(45, 36), onpri: c(30, 97), sec: c(16, 38), onsec: c(16, 97) },
+  };
+}
+
 export function makeTheme(dark: boolean, acc: string, scheme: Scheme = 'fixed', wall: WallColors | null = null, pic = false): Theme {
   const base = dark ? DARK : LIGHT;
   // without the wallpaper's colours, or with the wallpaper hidden and a fixed accent, the app's own two tones
@@ -90,7 +111,8 @@ export function makeTheme(dark: boolean, acc: string, scheme: Scheme = 'fixed', 
   const p: Palette = r ? { bg: r.bg, sf: r.sf, tray: r.key, ink: r.ink, mut: r.faint, lab: r.soft, mid: r.faint, dot: r.key } : base;
   const a = !r || scheme === 'fixed' ? acc : scheme === 'wall' ? r.pri : r.sec;
   const on = !r || scheme === 'fixed' ? onColour(acc) : scheme === 'wall' ? r.onpri : r.onsec;
-  const dim = pic ? Math.min(0.62, 0.24 + (wall?.lum ?? 0.3) * 0.6) : 0;
+  // nothing is laid over the wallpaper: the owner wants the picture as it is (it was darkened by a quarter to a half)
+  const dim = 0;
   return { ...p, acc: a, on, key: r ? r.key : base.dot, dark, pic, dim };
 }
 

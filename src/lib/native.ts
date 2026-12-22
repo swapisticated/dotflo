@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { AppInfo } from './search';
 import { count, log, timed } from './perf';
 import { useStore } from './store';
-import { okWall, type WallColors } from './theme';
+import { fromSeed, okWall, type WallColors } from './theme';
 import type { Ev, Wx } from './instr';
 import { fetchWeather } from './weather';
 
@@ -37,6 +38,10 @@ type Apps = {
   getLocation?(): Promise<{ lat: number; lon: number } | null>;
   openBattery?(): void;
   pickWallpaper?(): void;
+  setBackdrop?(color: string, wall: boolean): void;
+  openShade?(): void;
+  lockScreen?(): Promise<boolean>;
+  openAccessibilitySettings?(): void;
 };
 
 /** battery, the next alarm and the media volume */
@@ -94,6 +99,8 @@ type Notif = {
 
 const none = new Proxy({}, { get: () => () => Promise.resolve(null) });
 export const Sys = (NativeModules.AppListModule ?? none) as unknown as Apps;
+// a build with setBackdrop draws the dim and the plain colour behind the home itself, as the window's background
+export const BACKDROP = !!NativeModules.AppListModule?.setBackdrop;
 export const Notifs = (NativeModules.NotifModule ?? none) as unknown as Notif;
 
 // ---------- apps and icons ----------
@@ -112,6 +119,40 @@ const subList = (f: () => void) => {
   };
 };
 
+// ---------- kept between starts: the list and where each icon file is ----------
+// android takes seconds to hand over the list after a cold start (every label is read). until it does, the list and
+// the icons of the last run are shown, so the home and the app list are whole from the first frame. the fresh list
+// then replaces them, and icons kept from the last run are asked for again in the background in case a file is gone.
+const KEPT = 'dotflo.apps.v1';
+const old = new Set<string>(); // icon keys that came from the last run and were not confirmed yet
+let restored: Promise<void> | null = null;
+const restore = () =>
+  (restored ??= (async () => {
+    try {
+      const raw = await timed('app list kept from the last run', () => AsyncStorage.getItem(KEPT));
+      const o = raw ? (JSON.parse(raw) as { apps?: AppInfo[]; icons?: [string, { u: number; uri: string | null }][] }) : null;
+      if (o && Array.isArray(o.apps) && !appList.length) {
+        appList = o.apps.filter(a => a && a.packageName);
+        for (const [k, v] of o.icons ?? []) {
+          iconMap.set(k, v);
+          old.add(k);
+        }
+        listChanged();
+        iconSubs.forEach(f => f());
+      }
+    } catch {
+      // a broken copy is the same as none
+    }
+  })());
+let keepT: ReturnType<typeof setTimeout> | undefined;
+const keep = () => {
+  clearTimeout(keepT);
+  keepT = setTimeout(() => {
+    AsyncStorage.setItem(KEPT, JSON.stringify({ apps: appList, icons: [...iconMap] })).catch(() => {});
+  }, 2000);
+};
+const same = (a: AppInfo[], b: AppInfo[]) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+
 let loading = false;
 export async function refreshApps(): Promise<void> {
   if (loading) {
@@ -119,9 +160,14 @@ export async function refreshApps(): Promise<void> {
   }
   loading = true;
   try {
-    appList = ((await timed('app list from android', () => Sys.getApps())) ?? []).filter(a => a && a.packageName);
-    log(`${appList.length} apps`);
-    listChanged();
+    const fresh = ((await timed('app list from android', () => Sys.getApps())) ?? []).filter(a => a && a.packageName);
+    log(`${fresh.length} apps`);
+    // nothing installed, removed or updated since the last run: no redraw
+    if (!same(fresh, appList)) {
+      appList = fresh;
+      listChanged();
+    }
+    keep();
   } catch (e) {
     console.warn('dotflo: could not read the app list', e);
   } finally {
@@ -136,15 +182,15 @@ async function patchApp(pkg: string, kind: string) {
   [...iconMap.keys()].filter(k => k.startsWith(pkg + '|')).forEach(k => iconMap.delete(k));
   log(`app ${kind}: ${pkg}`);
   listChanged();
+  keep();
 }
 
 let listening = false;
 export const useApps = (): AppInfo[] => {
   useSyncExternalStore(subList, () => listRev);
   useEffect(() => {
-    if (!appList.length) {
-      refreshApps();
-    }
+    // the last run's list first, then android's own
+    restore().then(refreshApps);
     if (!listening) {
       listening = true;
       DeviceEventEmitter.addListener('packageChanged', (e: { pkg: string; kind: string }) => {
@@ -182,13 +228,19 @@ function pump() {
   while (running < 4 && queue.length) {
     const [a, pack] = queue.shift()!;
     const key = a.packageName + '|' + pack;
+    let dirty = false; // the file is another one than the list already shows
     running++;
     Sys.getIcon(a.packageName, a.updated, a.className, pack)
-      .then(uri => iconMap.set(key, { u: a.updated, uri: uri ?? null }))
-      .catch(() => iconMap.set(key, { u: a.updated, uri: null }))
+      .then(uri => (iconMap.get(key)?.uri === (uri ?? null) && iconMap.get(key)?.u === a.updated ? null : (iconMap.set(key, { u: a.updated, uri: uri ?? null }), (dirty = true))))
+      .catch(() => (iconMap.set(key, { u: a.updated, uri: null }), (dirty = true)))
       .finally(() => {
         running--;
         pending.delete(key);
+        old.delete(key);
+        if (!dirty) {
+          return pump();
+        }
+        keep();
         iconsChanged();
         pump();
       });
@@ -196,7 +248,7 @@ function pump() {
 }
 function wantIcon(a: AppInfo, pack: string, urgent = true) {
   const key = a.packageName + '|' + pack;
-  if (iconMap.get(key)?.u === a.updated) {
+  if (iconMap.get(key)?.u === a.updated && !old.has(key)) {
     return;
   }
   if (pending.has(key)) {
@@ -301,13 +353,16 @@ export function useStatus(): Status {
 export function useWall(): WallColors | null {
   const [w, setW] = useState<WallColors | null>(null);
   useEffect(() => {
+    // android's own colour sets (its material colours) reached the app stale after a wallpaper change, and on some phones
+    // follow the lock screen's picture. so when android gives the picture's main colour (`seed`), the tones are made here
     const pull = () =>
       Sys.getWallColors?.()
+        .then(v => (okWall(v) && typeof (v as { seed?: unknown }).seed === 'string' ? { ...v, ...fromSeed((v as unknown as { seed: string }).seed) } : v))
         .then(v => setW(o => (okWall(v) ? (JSON.stringify(o) === JSON.stringify(v) ? o : v) : null)))
         .catch(() => {});
     pull();
     const e = DeviceEventEmitter.addListener('wallChanged', () => pull());
-    const a = AppState.addEventListener('change', s => s === 'active' && pull());
+    const a = AppState.addEventListener('change', st => st === 'active' && pull());
     return () => {
       e.remove();
       a.remove();

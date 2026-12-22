@@ -12,22 +12,33 @@ import { Ic, useLayout, useTheme } from './kit';
 /** dot-matrix digits in one line. the colon breathes */
 function Dots({ hh, mm }: { hh: string; mm: string }) {
   const t = useTheme();
-  const { s } = useLayout();
+  const { s, still } = useLayout();
   // half the width of the screen, with air between the dots: small dots on a wide pitch read as a display, fat ones as blocks
-  const d = useMemo(() => dotText(`${hh}:${mm}`, 7.6, 1.9), [hh, mm]);
+  // over a wallpaper the dots are fat, nearly touching, and throw a soft shadow, as nothing's dot text does on a photo:
+  // thin dots with air between them (right on a plain page) are lost in a busy picture
+  const d = useMemo(() => dotText(`${hh}:${mm}`, 7.6, t.pic ? 3.1 : 1.9), [hh, mm, t.pic]);
   const o = useSharedValue(1);
   useEffect(() => {
+    if (still) {
+      return;
+    }
     o.value = withRepeat(withSequence(withTiming(0.25, { duration: 1000, easing: Easing.inOut(Easing.ease) }), withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) })), -1);
     return () => cancelAnimation(o);
-  }, [o]);
+  }, [o, still]);
   const breathe = useAnimatedStyle(() => ({ opacity: o.value }));
   const size = { width: d.width * s, height: d.height * s };
   const box = `0 0 ${d.width} ${d.height}`;
   return (
     <View style={size}>
-      <Svg {...size} viewBox={box} style={{ position: 'absolute' }}>
+      <Svg {...size} viewBox={box} style={{ position: 'absolute', overflow: 'visible' }}>
+        {t.pic ? (
+          <>
+            <Path d={d.paths.join('')} fill="#000" opacity={0.2} transform="translate(0 2.6)" />
+            <Path d={d.paths.join('')} fill="#000" opacity={0.36} transform="translate(0 1.2)" />
+          </>
+        ) : null}
         <Path d={d.paths[0] + d.paths[1]} fill={t.ink} />
-        <Path d={d.paths[3] + d.paths[4]} fill={t.lab} />
+        <Path d={d.paths[3] + d.paths[4]} fill={t.pic ? t.ink : t.lab} />
       </Svg>
       <Animated.View style={[{ position: 'absolute' }, breathe]}>
         <Svg {...size} viewBox={box}>
@@ -82,10 +93,11 @@ function DotLine({ text, width, lines, center }: { text: string; width: number; 
   return (
     <View style={{ gap: pitch * 2.4 * s, alignItems: center ? 'center' : 'flex-start' }}>
       {rows.map((r, n) => {
-        const d = dotText(r, pitch, pitch * 0.38);
+        const d = dotText(r, pitch, pitch * (t.pic ? 0.47 : 0.38));
         return (
-          <Svg key={n} width={d.width * s} height={d.height * s} viewBox={`0 0 ${d.width} ${d.height}`}>
-            <Path d={d.paths.join('')} fill={t.lab} />
+          <Svg key={n} width={d.width * s} height={d.height * s} viewBox={`0 0 ${d.width} ${d.height}`} style={{ overflow: 'visible' }}>
+            {t.pic ? <Path d={d.paths.join('')} fill="#000" opacity={0.4} transform="translate(0 0.6)" /> : null}
+            <Path d={d.paths.join('')} fill={t.pic ? t.ink : t.lab} />
           </Svg>
         );
       })}

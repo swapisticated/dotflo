@@ -7,6 +7,7 @@ import { Head, Ic, AppButton, useLayout, useTheme } from './kit';
 import { HUES, ICON_DEFAULTS, SHAPES, hsl } from '../lib/iconStyle';
 import type { IconStyle } from '../lib/iconStyle';
 import type { AppInfo } from '../lib/search';
+import { set as saveChoice, useStore, type Rail } from '../lib/store';
 
 export function Sheet({ open, onClose, kb, children }: { open: boolean; onClose: () => void; kb: number; children: React.ReactNode }) {
   const t = useTheme();
@@ -289,6 +290,7 @@ export function IconPack({ value, view, pack, iconPack, onView, onPack, onIconPa
   const t = useTheme();
   const { h } = useLayout();
   const [d, setD] = useState({ ip: value, pack, view, iconPack });
+  const rail = useStore(st => st.rail); // shown only in the app list, so it is saved at once and needs no draft
   const packs = useIconPacks();
   const latest = useRef(d);
   latest.current = d;
@@ -352,6 +354,10 @@ export function IconPack({ value, view, pack, iconPack, onView, onPack, onIconPa
         <View>
           <Cap>APP LIST</Cap>
           <Choice label="app list" items={[['list', 'icon + text'], ['text', 'text'], ['grid', 'grid'], ['icons', 'icons']]} value={d.view} onChange={k => setD(x => ({ ...x, view: k as ListView }))} />
+        </View>
+        <View>
+          <Cap>ALPHABET AT THE EDGE</Cap>
+          <Choice label="alphabet at the edge" items={[['dots', 'dots'], ['scale', 'letters'], ['keys', 'letter keys']]} value={rail} onChange={k => saveChoice({ rail: k as Rail })} />
         </View>
         <View>
           <Cap>SHAPE</Cap>
