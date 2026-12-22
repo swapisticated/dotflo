@@ -12,6 +12,7 @@ import { clr } from '../lib/timer';
 import { log } from '../lib/perf';
 import type { Between } from '../lib/between';
 import { Pop } from './Pop';
+import { Foot } from './Foot';
 import { Dial, Knob, newDialCtl, type DialCell } from './Dial';
 import { LetterKeys, Rail, gutterOf, placeOf } from './Rail';
 
@@ -30,7 +31,7 @@ type Cell = { key: string; label: string; app: AppInfo; dim?: boolean; badge?: b
 type Item =
   | { t: 'sec'; text: string; note?: string; go?: boolean } // a heading: its word, a thin line, and at the right a count or a small action
   | { t: 'letter'; l: string }
-  | { t: 'tiles'; cells: Cell[] } // a row of four tiles with names, whatever the view
+  | { t: 'tiles'; cells: Cell[] } // a row of four keys with the icon alone, whatever the view
   | { t: 'cells'; cells: Cell[] } // one row of the a to z part, drawn as the view says
   | { t: 'btn'; text: string; onPress: () => void };
 type Answer = { key: string; label: string; sub?: string; app?: AppInfo; glyph?: string; onPress: () => void; onLong?: () => void };
@@ -76,6 +77,9 @@ const ROW: Record<View4, number> = { list: 58, text: 46, grid: 98, icons: 74, di
 const TILE: Record<View4, number> = { list: 44, text: 0, grid: 60, icons: 54, dial: 44 };
 const SEC = 38; // a heading
 const LETTER = 34; // a letter heading in the list views
+// the one height of the row at the foot: the search field, the knob, the close key. the same as the dock's on the
+// home (ui/Pill.tsx DOCK), so the list's foot and the home's foot are one row seen twice. they were 54, 62 and 54
+const BAR = 60;
 const TILES = 58; // a row of four keys with the icon alone
 const ANSWER = 54; // one answer while typing
 
@@ -100,6 +104,8 @@ function DrawerView(p: DrawerProps) {
   const scrollY = useRef(0);
   const auto = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const awake = useSharedValue(0); // 1 while the list is up: what moves for its own sake moves only then
+
   const hid = useMemo(() => new Set(p.hidden), [p.hidden]);
   const ctx = useMemo(() => ({ apps: p.apps, hidden: hid, names: p.names, use: p.use }), [p.apps, hid, p.names, p.use]);
   const query = p.rename ? '' : q.trim();
@@ -108,6 +114,7 @@ function DrawerView(p: DrawerProps) {
   // ---------- opening and closing ----------
   useEffect(() => {
     // from wherever the finger left it, at the finger's speed: a flick is quick, a slow drag settles gently
+    awake.value = p.open ? 1 : 0;
     Animated.spring(slide, { toValue: p.open ? 1 : 0, velocity: p.speed.v, bounciness: 0, speed: 18, useNativeDriver: true, restSpeedThreshold: 0.01, restDisplacementThreshold: 0.002 }).start();
     p.speed.v = 0;
     if (p.open && p.typing) {
@@ -123,7 +130,7 @@ function DrawerView(p: DrawerProps) {
       clr(auto.current);
       list.current?.scrollTo({ y: 0, animated: false }); // the next opening starts at the top
     }
-  }, [p.open, p.typing, slide, p.speed]);
+  }, [p.open, p.typing, slide, p.speed, awake]);
 
   useEffect(() => {
     if (p.rename) {
@@ -264,6 +271,7 @@ function DrawerView(p: DrawerProps) {
   const num = useMemo(() => (p.say.num ? dotText(p.say.num, 4, 1.5) : null), [p.say.num]);
   const dialOn = dial && !query && !p.rename; // the display and the knob are up
   const dialCtl = useRef(newDialCtl()).current;
+  const dialFoot = useMemo(() => <Foot awake={awake} ctl={dialCtl} />, [awake, dialCtl]);
   const [dialH, setDialH] = useState(0); // the room the drum has, as the phone laid it out
   const dialY = useSharedValue(0); // how far the drum has rolled: the knob's mark turns by it
 
@@ -456,7 +464,8 @@ function DrawerView(p: DrawerProps) {
       );
     }
     if (item.t === 'tiles') {
-      // wide keys with the icon alone, four to a row, 8 apart
+      // wide keys with the icon alone, four to a row, 8 apart. names under the new ones were tried for an hour
+      // (2026-12-23) and taken out again by the owner
       const w = (wide - 3 * 8) / 4;
       return (
         <View style={{ height: TILES * s, flexDirection: 'row', gap: 8 * s }}>
@@ -579,8 +588,8 @@ function DrawerView(p: DrawerProps) {
       {/* the drum takes what is left between the head and the cover over the search field. the room is measured, not
           worked out: worked out, it came 30 px too tall on this phone and the last name went under the field */}
       {dialOn ? (
-        <Re.View entering={FadeIn.duration(200)} style={{ flex: 1, marginBottom: barRest + 66 * s }} onLayout={e => setDialH(Math.round(e.nativeEvent.layout.height))}>
-          {dialH > 0 ? <Dial cells={drum} ctl={dialCtl} y={dialY} height={dialH} top={dialTop} /> : null}
+        <Re.View entering={FadeIn.duration(200)} style={{ flex: 1, marginBottom: barRest + (BAR + 12) * s }} onLayout={e => setDialH(Math.round(e.nativeEvent.layout.height))}>
+          {dialH > 0 ? <Dial cells={drum} ctl={dialCtl} y={dialY} height={dialH} top={dialTop} foot={dialFoot} /> : null}
         </Re.View>
       ) : null}
       <ScrollView
@@ -607,7 +616,7 @@ function DrawerView(p: DrawerProps) {
           keyExtractor={a => a.key}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: (M - 8) * s, paddingTop: barRest + 64 * s }}
+          contentContainerStyle={{ paddingHorizontal: (M - 8) * s, paddingTop: barRest + (BAR + 10) * s }}
           renderItem={({ item: a, index }) =>
             dial && DOTTABLE.test(a.label) ? (
               // in the dial view every answer is a name in dots, as on the drum: an app, a person, a thing to do. the
@@ -650,9 +659,9 @@ function DrawerView(p: DrawerProps) {
       {letters.length > 1 && p.kb === 0 && !query && !p.rename && !dial ? <Rail kind={rail} letters={letters} cur={inView} onLetter={rail === 'dots' ? setUnder : noLetter} onKeys={openKeys} top={Math.max(dy + 136 * s, top + 100 * s)} bottom={barRest + 66 * s} onJump={jumpTo} /> : null}
 
       {/* the list ends above the field: nothing shows through or under it */}
-      {query ? null : <Re.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: -h, height: barRest + 66 * s + h, backgroundColor: t.bg }, ride]} />}
+      {query ? null : <Re.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: -h, height: barRest + (BAR + 12) * s + h, backgroundColor: t.bg }, ride]} />}
       <Re.View pointerEvents="box-none" style={[{ position: 'absolute', left: M * s, right: M * s, bottom: barRest, flexDirection: 'row', alignItems: 'center', gap: 10 * s }, ride]}>
-        <View style={{ flex: 1, height: 54 * s, borderRadius: 27 * s, backgroundColor: t.sf, flexDirection: 'row', alignItems: 'center', gap: 10 * s, paddingHorizontal: 20 * s }}>
+        <View style={{ flex: 1, height: BAR * s, borderRadius: (BAR / 2) * s, backgroundColor: t.sf, flexDirection: 'row', alignItems: 'center', gap: 10 * s, paddingHorizontal: 20 * s }}>
           <Ic name="search" size={20 * s} color={t.lab} />
           <TextInput
             ref={input}
@@ -678,13 +687,13 @@ function DrawerView(p: DrawerProps) {
         </View>
         {dialOn ? (
           <Re.View key="knob" entering={ZoomIn.duration(180)}>
-            <Knob ctl={dialCtl} cells={drum} y={dialY} size={62} />
+            <Knob ctl={dialCtl} cells={drum} y={dialY} size={BAR} />
           </Re.View>
         ) : (
           // in the dial view this key stands where the knob was a moment ago (the knob gives way while something is
           // typed), so it is the knob's size: the row and the field beside it do not move when the first letter comes
           <Re.View key="close" entering={ZoomIn.duration(180)}>
-            <AppButton size={dial ? 62 : 54} label={q ? 'clear' : 'close'} round tile onPress={() => (q ? setQ('') : p.onClose())}>
+            <AppButton size={BAR} label={q ? 'clear' : 'close'} round tile onPress={() => (q ? setQ('') : p.onClose())}>
               <Ic name="close" size={20 * s} />
             </AppButton>
           </Re.View>
@@ -720,7 +729,7 @@ const DialAnswer = React.memo(function DialAnswer({ label, sub, app, glyph, far,
   const g = useMemo(() => dotText(label.slice(0, 13).trim(), 3, 1.2), [label]);
   const mark = useMemo(() => dotText(DOTTABLE.test(glyph ?? '') ? (glyph ?? '') : label.slice(0, 1), 3, 1.2), [glyph, label]);
   return (
-    <Pressable onPress={onPress} onLongPress={onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub}` : label} style={{ height: 44 * s, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 * s, paddingRight: 8 * s, opacity: [1, 0.66, 0.5, 0.4][Math.min(3, far)] }}>
+    <Pressable onPress={onPress} onLongPress={onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub}` : label} style={{ height: 44 * s, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 * s, paddingRight: 8 * s, opacity: Math.max(0.22, 1 - 0.34 * Math.sqrt(far)) }}>
       <View pointerEvents="none" style={{ width: 56 * s }}>
         {app ? (
           <AppButton app={app} round size={40} glyph={28} label={label} flat />

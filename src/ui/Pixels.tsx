@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { PICS, lit } from '../lib/aside';
+import { dot } from '../lib/dots';
 import { useLayout } from './kit';
 
 // a small picture in squares that moves: a face that blinks, a heart that beats.
@@ -10,7 +11,7 @@ import { useLayout } from './kit';
 // its own count. so a picture of forty squares is two to four views, and no square is ever moved by itself.
 
 const CELL = 7;
-const path = (frame: string[]) => lit(frame).map(([c, r]) => `M${c * CELL + 0.6} ${r * CELL + 0.6}h${CELL - 1.2}v${CELL - 1.2}h${-(CELL - 1.2)}z`).join('');
+const path = (frame: string[], round?: boolean) => lit(frame).map(([c, r]) => (round ? [1.75, 5.25].map(x => [1.75, 5.25].map(y => dot(c * CELL + x, r * CELL + y, 1.2)).join('')).join('') : `M${c * CELL + 0.6} ${r * CELL + 0.6}h${CELL - 1.2}v${CELL - 1.2}h${-(CELL - 1.2)}z`)).join('');
 
 function Frame({ k, at, d, w, h, color }: { k: number; at: SharedValue<number>; d: string; w: number; h: number; color: string }) {
   const show = useAnimatedStyle(() => ({ opacity: Math.round(at.value) === k ? 1 : 0 }));
@@ -23,10 +24,10 @@ function Frame({ k, at, d, w, h, color }: { k: number; at: SharedValue<number>; 
   );
 }
 
-export const Pixels = React.memo(function Pixels({ pic, color, size = 1 }: { pic: keyof typeof PICS; color: string; size?: number }) {
+export const Pixels = React.memo(function Pixels({ pic, color, size = 1, round }: { pic: keyof typeof PICS; color: string; size?: number; round?: boolean }) {
   const { s, still } = useLayout();
   const p = PICS[pic];
-  const paths = useMemo(() => p.frames.map(path), [p]);
+  const paths = useMemo(() => p.frames.map(f => path(f, round)), [p, round]); // round: every square is four small dots, for where everything around it is in dots
   const at = useSharedValue(0);
   useEffect(() => {
     if (still || p.frames.length < 2) {
