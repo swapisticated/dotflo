@@ -271,8 +271,8 @@ export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: n
     // not known yet: an empty button for a moment, not a letter that turns into an icon
     return null;
   }
-  if (uri && (uri.endsWith('_g.png') || uri.endsWith('_c.png'))) {
-    // its own logo in grey (no themed icon), or a coloured icon from an icon pack: shown as it is, not tinted
+  if (uri && uri.endsWith('_c.png')) {
+    // a coloured icon from an icon pack: shown as it is, not tinted
     return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.66, height: size * 0.66 }} fadeDuration={0} />;
   }
   if (uri) {
