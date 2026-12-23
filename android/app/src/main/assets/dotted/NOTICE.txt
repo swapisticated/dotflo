@@ -1,0 +1,4 @@
+the dots in this folder are made from lawnicons (https://github.com/LawnchairLauncher/lawnicons),
+copyright the lawnicons contributors, licensed under the apache license, version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). each icon's line was walked with dots by
+design/tools/dot_icons.py; the drawings themselves are not changed otherwise.

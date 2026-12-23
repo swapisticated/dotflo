@@ -254,6 +254,9 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
         m
     }
 
+    /** asked for in place of an icon pack's name: the dotted icons the launcher makes itself */
+    private val DOTTED = "@dots"
+
     /**
      * A logo drawn small in the middle of its square (much empty room around it) looked smaller than the icons beside
      * it. It is made larger until its longer side is 0.78 of the square, as most logos are. Never made smaller.
@@ -345,94 +348,147 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
             try {
                 // icons6: every logo is saved as a mask, and a small one is made larger (see below)
                 val dir = File(ctx.cacheDir, "icons6").apply { mkdirs() }
+                if (pack == DOTTED) {
+                    return@execute promise.resolve((dottedIcon(dir, pkg) ?: plainIcon(dir, pkg, updated.toLong()))?.let { "file://${it.absolutePath}" })
+                }
                 if (pack.isNotEmpty()) {
                     packIcon(dir, pkg, updated.toLong(), cls, pack)?.let { return@execute promise.resolve("file://${it.absolutePath}") }
                 }
-                val f = File(dir, "${pkg}_${updated.toLong()}.png")
-                if (f.exists()) return@execute promise.resolve("file://${f.absolutePath}")
-                val icon = pm.getApplicationIcon(pkg)
-                val mono = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
-                if (mono == null) {
-                    // no themed icon: the app's own logo, without its background, with its colour taken out
-                    val bmp = glyphBitmap(icon.mutate())
-                    val grey = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
-                    Canvas(grey).drawBitmap(bmp, 0f, 0f, Paint().apply {
-                        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-                    })
-                    // every logo becomes a mask that js tints, so it is one colour and can be seen on any tile. its shades
-                    // are kept as how solid each dot is: the tone most of the logo has is solid, the other end is a third
-                    // (icons4 showed a logo with shades as it was, in greys: a dark one could not be seen on a dark tile)
-                    val px = IntArray(grey.width * grey.height)
-                    grey.getPixels(px, 0, grey.width, 0, 0, grey.width, grey.height)
-                    var n = 0
-                    var sum = 0.0
-                    var lo = 255
-                    var hi = 0
-                    for (p in px) {
-                        if (p ushr 24 > 128) {
-                            val l = p and 0xff
-                            n++
-                            sum += l
-                            if (l < lo) lo = l
-                            if (l > hi) hi = l
-                        }
-                    }
-                    // a logo that fills its whole square has its background painted in: as a mask it would be one solid
-                    // block. the tone along its edge is then the background and is left out; what differs from it is the logo
-                    val w = grey.width
-                    val h = grey.height
-                    val rim = Math.max(2, w / 16)
-                    var edge = 0
-                    var edgeFull = 0
-                    var edgeSum = 0.0
-                    for (y in 0 until h) {
-                        for (x in 0 until w) {
-                            if (x < rim || y < rim || x >= w - rim || y >= h - rim) {
-                                edge++
-                                val p = px[y * w + x]
-                                if (p ushr 24 > 128) {
-                                    edgeFull++
-                                    edgeSum += p and 0xff
-                                }
-                            }
-                        }
-                    }
-                    if (edgeFull > edge * 0.6) {
-                        val back = edgeSum / edgeFull
-                        val far = Math.max(hi - back, back - lo)
-                        // nothing in it but the background: no picture to show, js writes the first letter
-                        if (far < 24) return@execute promise.resolve(null)
-                        for (i in px.indices) {
-                            val k = Math.min(1.0, Math.abs((px[i] and 0xff) - back) / far)
-                            px[i] = (((px[i] ushr 24) * k).toInt() shl 24) or 0xffffff
-                        }
-                    } else {
-                        val range = hi - lo
-                        val dark = n > 0 && range > 0 && (sum / n - lo) / range < 0.5
-                        for (i in px.indices) {
-                            val al = px[i] ushr 24
-                            var k = if (range < 40) 1.0 else ((px[i] and 0xff) - lo).coerceIn(0, range).toDouble() / range
-                            if (dark) k = 1 - k
-                            px[i] = ((al * (0.34 + 0.66 * k)).toInt() shl 24) or 0xffffff
-                        }
-                    }
-                    grey.setPixels(px, 0, grey.width, 0, 0, grey.width, grey.height)
-                    val out = f
-                    FileOutputStream(out).use { fitted(grey).compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    return@execute promise.resolve("file://${out.absolutePath}")
-                }
-                // the adaptive layer is 108dp and only the middle 72dp is shown
-                val full = 324
-                val big = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888)
-                mono.setBounds(0, 0, full, full)
-                mono.draw(Canvas(big))
-                val crop = Bitmap.createBitmap(big, full / 6, full / 6, full * 2 / 3, full * 2 / 3)
-                FileOutputStream(f).use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                promise.resolve("file://${f.absolutePath}")
+                promise.resolve(plainIcon(dir, pkg, updated.toLong())?.let { "file://${it.absolutePath}" })
             } catch (e: Exception) {
                 promise.resolve(null)
             }
         }
+    }
+
+    /** the app's icon in one colour, as a file: made once and kept */
+    private fun plainIcon(dir: File, pkg: String, updated: Long): File? {
+        val f = File(dir, "${pkg}_${updated}.png")
+        if (f.exists()) return f
+        val icon = pm.getApplicationIcon(pkg)
+        val mono = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
+        if (mono == null) {
+            // no themed icon: the app's own logo, without its background, with its colour taken out
+            val bmp = glyphBitmap(icon.mutate())
+            val grey = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+            Canvas(grey).drawBitmap(bmp, 0f, 0f, Paint().apply {
+                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            })
+            // every logo becomes a mask that js tints, so it is one colour and can be seen on any tile. its shades
+            // are kept as how solid each dot is: the tone most of the logo has is solid, the other end is a third
+            // (icons4 showed a logo with shades as it was, in greys: a dark one could not be seen on a dark tile)
+            val px = IntArray(grey.width * grey.height)
+            grey.getPixels(px, 0, grey.width, 0, 0, grey.width, grey.height)
+            var n = 0
+            var sum = 0.0
+            var lo = 255
+            var hi = 0
+            for (p in px) {
+                if (p ushr 24 > 128) {
+                    val l = p and 0xff
+                    n++
+                    sum += l
+                    if (l < lo) lo = l
+                    if (l > hi) hi = l
+                }
+            }
+            // a logo that fills its whole square has its background painted in: as a mask it would be one solid
+            // block. the tone along its edge is then the background and is left out; what differs from it is the logo
+            val w = grey.width
+            val h = grey.height
+            val rim = Math.max(2, w / 16)
+            var edge = 0
+            var edgeFull = 0
+            var edgeSum = 0.0
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    if (x < rim || y < rim || x >= w - rim || y >= h - rim) {
+                        edge++
+                        val p = px[y * w + x]
+                        if (p ushr 24 > 128) {
+                            edgeFull++
+                            edgeSum += p and 0xff
+                        }
+                    }
+                }
+            }
+            if (edgeFull > edge * 0.6) {
+                val back = edgeSum / edgeFull
+                val far = Math.max(hi - back, back - lo)
+                // nothing in it but the background: no picture to show, js writes the first letter
+                if (far < 24) return null
+                for (i in px.indices) {
+                    val k = Math.min(1.0, Math.abs((px[i] and 0xff) - back) / far)
+                    px[i] = (((px[i] ushr 24) * k).toInt() shl 24) or 0xffffff
+                }
+            } else {
+                val range = hi - lo
+                val dark = n > 0 && range > 0 && (sum / n - lo) / range < 0.5
+                for (i in px.indices) {
+                    val al = px[i] ushr 24
+                    var k = if (range < 40) 1.0 else ((px[i] and 0xff) - lo).coerceIn(0, range).toDouble() / range
+                    if (dark) k = 1 - k
+                    px[i] = ((al * (0.34 + 0.66 * k)).toInt() shl 24) or 0xffffff
+                }
+            }
+            grey.setPixels(px, 0, grey.width, 0, 0, grey.width, grey.height)
+            val out = f
+            FileOutputStream(out).use { fitted(grey).compress(Bitmap.CompressFormat.PNG, 100, it) }
+            return out
+        }
+        // the adaptive layer is 108dp and only the middle 72dp is shown
+        val full = 324
+        val big = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888)
+        mono.setBounds(0, 0, full, full)
+        mono.draw(Canvas(big))
+        val crop = Bitmap.createBitmap(big, full / 6, full / 6, full * 2 / 3, full * 2 / 3)
+        FileOutputStream(f).use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return f
+    }
+
+    // ---- dotted icons: an app's icon as a line of dots ----
+    // made from lawnicons (apache-2.0), which draws every app's icon with one line: the dots of each icon are worked
+    // out when the app is built (design/tools/dot_icons.py) and carried in assets/dotted, and here only circles are
+    // drawn. walking the edge of an app's own filled logo was tried first and thrown out: two lines for every stroke,
+    // a crowd of dots (docs/research/dot-icons.md).
+
+    /** package to the number of its icon, and all the icons' dots. read once, when the first dotted icon is asked for */
+    private val dottedIndex: Map<String, Int> by lazy {
+        val m = HashMap<String, Int>(20000)
+        runCatching {
+            ctx.assets.open("dotted/index.txt").bufferedReader().useLines { lines ->
+                for (l in lines) {
+                    val k = l.indexOf(' ')
+                    if (k > 0) m[l.substring(0, k)] = l.substring(k + 1).toInt()
+                }
+            }
+        }
+        m
+    }
+    private val dottedData: ByteArray by lazy { runCatching { ctx.assets.open("dotted/dots.bin").use { it.readBytes() } }.getOrDefault(ByteArray(0)) }
+    private fun u32(b: ByteArray, at: Int) = ((b[at].toInt() and 0xff) shl 24) or ((b[at + 1].toInt() and 0xff) shl 16) or ((b[at + 2].toInt() and 0xff) shl 8) or (b[at + 3].toInt() and 0xff)
+
+    /** the dotted icon as a file, white dots to be tinted: `_d.png`. null when the app is not among those that have one */
+    private fun dottedIcon(dir: File, pkg: String): File? {
+        val id = dottedIndex[pkg] ?: return null
+        val b = dottedData
+        if (b.size < 4 || id >= u32(b, 0)) return null
+        // v2: the name says which making of the dots this is, so a new one is not hidden by an old file
+        val f = File(dir, "${pkg}_v2_d.png")
+        if (f.exists()) return f
+        var at = u32(b, 4 + 4 * id)
+        val count = ((b[at].toInt() and 0xff) shl 8) or (b[at + 1].toInt() and 0xff)
+        at += 2
+        val n = 288
+        val k = n / 204f // the dots are on a square of 204: the icon's own 192 and 6 around it
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        for (i in 0 until count) {
+            c.drawCircle((b[at + 2 * i].toInt() and 0xff) * k, (b[at + 2 * i + 1].toInt() and 0xff) * k, 3.0f * k, paint)
+        }
+        FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return f
     }
 
     @ReactMethod
