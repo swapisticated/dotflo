@@ -131,11 +131,13 @@ export function makeTheme(dark: boolean, acc: string, scheme: Scheme = 'fixed', 
 }
 
 // bundled in android/app/src/main/assets/fonts (OFL). a family name picks <name>.ttf, <name>_bold.ttf, <name>_italic.ttf by weight and style
-// SANS is the one family every word is set in. it is not fixed: with "text in dots" it is the dot-matrix family (doto,
-// OFL), and every place that says SANS follows. the app is drawn again from the top when it changes (App.tsx)
+// SANS is the one family every word is set in. it is not fixed: with "text in dots" it is the launcher's own dot
+// letters as a font (the 5 by 7 table of lib/dots.ts, made into font files by design/tools/dot_font.py), and every
+// place that says SANS follows. the app is drawn again from the top when it changes (App.tsx).
+// doto (google fonts) stood here for an hour: finer and rounder than our own dots, "little curvy" beside them
 export let SANS = 'InterTight';
 export const setDotText = (on: boolean) => {
-  SANS = on ? 'Doto' : 'InterTight';
+  SANS = on ? 'DotfloDots' : 'InterTight';
 };
 export const SERIF = 'InstrumentSerif';
 // the heaviest cut of the sans, its own family: only the cut clock uses it
