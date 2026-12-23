@@ -241,6 +241,35 @@ describe('the dock at rest', () => {
       }
     }
   });
+  test('the one who lives in the dock does what the phone is doing', () => {
+    const { face, REST } = require('../src/lib/rest');
+    const { cut } = require('../src/lib/field');
+    const base = { now: new Date(2026, 11, 24, 14, 0, 0).getTime(), level: 60, unread: 0, nextAt: 0, wx: 'clear', playing: false, step: 0, used: 0 };
+    const sig = (o: object) => [...face('ghost', { ...base, ...o }, 30).disc.keys()].sort().join();
+    expect(REST).toContain('ghost');
+    const kinds = [sig({}), sig({ playing: true }), sig({ level: 9 }), sig({ wx: 'rain' }), sig({ unread: 1 })];
+    expect(new Set(kinds).size).toBe(5); // each says something else on the round display
+    expect(sig({ level: 9, playing: true })).toBe(sig({ level: 9 })); // a low battery comes before the dance
+    expect(sig({ level: -1 })).toBe(sig({})); // not known is not low
+    // at two in the night it still walks, and nods off (a Z beside it) when it stops; a song comes first
+    const night = new Date(2026, 11, 24, 2, 0, 0).getTime();
+    const nights = new Set(Array.from({ length: 30 }, (_, k) => sig({ now: night + k * 400 })));
+    expect(nights.size).toBeGreaterThan(1);
+    expect(sig({ now: night, playing: true })).toBe(sig({ playing: true }));
+    const disc = (o: object) => [...face('night', { ...base, now: night, ...o }, 30).disc.keys()].sort().join();
+    expect(disc({ playing: true })).not.toBe(disc({}));
+    for (let k = 0; k < 20; k++) {
+      expect(cut(face('night', { ...base, now: night + k * 400, playing: true }, 30).disc, { cols: 11, rows: 11, w: 60, h: 60, round: true })).toBe(0);
+    }
+    // and no lit dot of any of it is cut off at the pill's round ends or the circle's rim, at any moment
+    for (const o of [{}, { playing: true }, { level: 9 }, { wx: 'rain' }, { unread: 1 }, { now: night }]) {
+      // long enough for every one of the seven things it does when it stops
+      for (let k = 0; k < 200; k++) {
+        const f = face('ghost', { ...base, ...o, now: base.now + k * 400 }, 30);
+        expect([JSON.stringify(o), k, cut(f.strip, { cols: 30, rows: 11, w: 114, h: 60 }), cut(f.disc, { cols: 11, rows: 11, w: 60, h: 60, round: true })]).toEqual([JSON.stringify(o), k, 0, 0]);
+      }
+    }
+  });
   test('the one who lives in the dock: holes for eyes, feet that move, and it sits on the ground asleep', () => {
     const { pip } = require('../src/lib/rest');
     const draw = (mood: string, f: number) => {
@@ -265,6 +294,7 @@ describe('the dock at rest', () => {
     expect(pick(kept, { ...base, nextAt: noon + 60 * 60000 })).toBe('next');
     expect(pick(kept, { ...base, nextAt: noon + 5 * 3600000 })).toBe('hour');
     expect(pick(kept, { ...base, now: night })).toBe('night');
+    expect(pick(kept, { ...base, now: night }, ['night'])).not.toBe('night'); // swiped away: one of the others
     expect(pick(kept, { ...base, step: 1 })).toBe('tape');
     expect(pick(kept, { ...base, step: 2 })).toBe('hour');
     expect(pick(['next', 'weather'], { ...base, step: 5 })).toBe('weather'); // one that takes turns: always that one

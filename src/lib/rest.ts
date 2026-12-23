@@ -27,7 +27,7 @@ export const REST_WORDS: Record<RestName, [string, string]> = {
   today: ['today in three marks', 'people who wrote, the battery, the next thing.'],
   tape: ['a tape', 'two reels. they turn a step when you come home, and with the music.'],
   hours: ['the hours', 'a mark for every hour of the day, this one in colour.'],
-  ghost: ['someone who lives there', 'it walks up and down, stops to look about, hops when someone writes and sleeps at night.'],
+  ghost: ['someone who lives there', 'it walks up and down, and when it stops it looks about, waves or sits down for a moment. it hops when someone writes, dances to a song, sits down when the battery is low, waits out the rain, and nods off at night.'],
   plant: ['a plant', 'a seedling in the morning, a flower by the evening.'],
   heart: ['a heart', 'it beats while someone is waiting for an answer.'],
   meters: ['the meters', 'the bars of a hi-fi with nothing playing.'],
@@ -66,16 +66,18 @@ const S: Record<string, string[]> = {
   cup: ['.c.c.', 'ppp..', 'ppppp', 'ppp.p', 'pppp.'], // a mug: its handle at the right, steam over it
   sun: ['b.b.b', '.bbb.', 'bbbbb', '.bbb.', 'b.b.b'],
   moon: ['.ccc.', 'cc...', 'cc...', 'cc...', '.ccc.'],
-  cloud: ['.....', '.cc..', 'cccc.', 'ccccc', '.....'],
+  // drawn dot for dot, ten across (the first one was five across with every dot as four: a lump, not a cloud)
+  cloud: ['....ccc...', '..ccccccc.', '.ccccccccc', 'cccccccccc', 'cccccccccc', '.cccccccc.'],
   heart: ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], // the micro:bit's
   heartSmall: ['.....', '.r.r.', '.rrr.', '..r..', '.....'], // the micro:bit's small one
   bolt: ['..bb.', '.bb..', 'bbbbb', '..bb.', '.bb..'],
   bell: ['..p..', '.ppp.', '.ppp.', 'ppppp', '..p..'],
   batt: ['.rrr.', 'r...r', 'r...r', 'rrrrr', 'rrrrr'], // nearly empty
   // pictures drawn dot for dot
-  sprout: ['.....', '.....', '..g..', '.gg..', '..g..'],
-  leaves: ['..g..', 'g.g.g', '.ggg.', '..g..', '..g..'],
-  flower: ['.r.r.', 'rr.rr', '.r.r.', '..g..', '.gg..'],
+  // what grows in the pot, ten across and eight high: two leaves in the morning, a bush by midday, a flower at night
+  sprout: ['..........', '..........', '..........', '......gg..', '.....ggg..', '..gg.gg...', '..ggggg...', '....gg....'],
+  leaves: ['....gg....', '.gg.gg.gg.', '.gggggggg.', '..gggggg..', 'gg..gg..gg', 'gggggggggg', '..gggggg..', '....gg....'],
+  flower: ['....rr....', '..rrrrrr..', '..rr..rr..', '..rrrrrr..', '....rr....', '....gg.gg.', '.gg.gggg..', '..gggg....'],
 };
 
 /** a surface of dots to draw on */
@@ -181,28 +183,38 @@ export function power(level: number, low: boolean, cols: number): Cells {
  *   blink  the eyes are half shut for a moment
  *   hop    it is off the ground with its arms out (someone wrote)
  *   sleep  it sits a row lower, no feet, its eyes two slits
+ *   dance  it goes up and down on the beat, one arm out and then the other (a song plays)
+ *   tired  it sits like one asleep, but its eyes are open and shut slowly (the battery is low)
  * (three faces were drawn here before and thrown out: a smile with a blush, twice, then two robot eyes.)
  */
-export type Mood = 'walk' | 'look' | 'blink' | 'hop' | 'sleep';
+export type Mood = 'walk' | 'look' | 'blink' | 'hop' | 'sleep' | 'dance' | 'tired';
 /** drawn large: every dot of the figure is four of the display's (ten across, eight high, and two more for its feet). its eyes are finer than that, which is what lets them blink and look */
-export function pip(set: (x: number, y: number, t: Tone) => void, x0: number, y0: number, mood: Mood, f: number, tone: Tone = 'l') {
+/** arms: off on the round display, where there is no room beside it for them */
+export function pip(set: (x: number, y: number, t: Tone) => void, x0: number, y0: number, mood: Mood, f: number, tone: Tone = 'l', arms = true) {
   const up = mood === 'hop' && f % 2 === 1;
-  const oy = y0 + (mood === 'sleep' ? 2 : up ? -1 : 0); // asleep it has no feet and sits on the ground
+  const sat = mood === 'sleep' || mood === 'tired';
+  const shut = mood === 'blink' || mood === 'sleep' || (mood === 'tired' && f % 6 > 2);
+  const oy = y0 + (sat ? 2 : up ? -1 : mood === 'dance' ? f % 2 : 0); // sitting it has no feet and is on the ground
   const side = mood === 'look' ? (Math.floor(f / 4) % 2 ? 1 : -1) : 0;
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 10; x++) {
       const round = y < 2 && (x < 2 || x > 7);
       // an eye is two dots wide: both rows open, or the lower one alone when it blinks or sleeps
-      const inEye = (x - side === 2 || x - side === 3 || x - side === 6 || x - side === 7) && (mood === 'blink' || mood === 'sleep' ? y === 3 : y === 2 || y === 3);
+      const inEye = (x - side === 2 || x - side === 3 || x - side === 6 || x - side === 7) && (shut ? y === 3 : y === 2 || y === 3);
       !round && !inEye && set(x0 + x, oy + y, tone);
     }
   }
   if (up) {
     [3, 4].forEach(y => (set(x0 - 1, oy + y, tone), set(x0 + 10, oy + y, tone))); // arms out
   }
+  if (mood === 'dance' && arms) {
+    // one arm out, then the other, two beats each
+    const ax = Math.floor(f / 2) % 2 ? x0 + 10 : x0 - 1;
+    [2, 3].forEach(y => set(ax, oy + y, tone));
+  }
   // its hem: three feet, each two dots wide, that change places as it walks
   const step = mood === 'walk' ? f % 2 : 0;
-  (mood === 'sleep' || up ? [] : [0, 4, 8]).forEach(x => [0, 1].forEach(a => [8, 9].forEach(y => x + a + step < 10 && set(x0 + x + a + step, oy + y, tone))));
+  (sat || up ? [] : [0, 4, 8]).forEach(x => [0, 1].forEach(a => [8, 9].forEach(y => x + a + step < 10 && set(x0 + x + a + step, oy + y, tone))));
 }
 
 
@@ -242,7 +254,7 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
       }
       // a cloud alone stands on the number's own bottom line (it sat two rows higher, where it only belongs with
       // rain or snow falling under it)
-      b.sprite('cloud', x0, i.wx === 'cloud' ? 1 : -1, 2);
+      b.sprite('cloud', x0, i.wx === 'cloud' ? 3 : 1);
       if (i.wx === 'rain' || i.wx === 'snow') {
         for (let k = 0; k < 4; k++) {
           const y = 8 + Math.floor((t * 2 + k * 1.5) % 3);
@@ -324,16 +336,44 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
     case 'ghost': {
       const f = Math.floor(t * 2.5);
       const d = board(DISC, DISC);
-      if (late(i.now)) {
-        // asleep, in the middle. beside it a Z that rises and sinks with its breath
-        pip(b.set, mid(10), 0, 'sleep', f);
-        d.text('Z', 3, 2 - (Math.floor(t / 1.2) % 2), 's');
-        return { strip: b.m, disc: d.m, ms: 1200 };
-      }
       if (i.unread > 0) {
         // someone wrote: it hops on the spot, and says so
         pip(b.set, mid(10), 1, 'hop', f);
         d.text('!', 5, 2, 'p');
+        return { strip: b.m, disc: d.m, ms: 400 };
+      }
+      if (i.level >= 0 && i.level <= 15) {
+        // the battery is low: it sits down, worn out. beside it a battery with one part left
+        pip(b.set, mid(10), 0, 'tired', Math.floor(t));
+        for (let x = 2; x <= 8; x++) {
+          d.set(x, 3, 'c');
+          d.set(x, 7, 'c');
+        }
+        [4, 5, 6].forEach(y => (d.set(2, y, 'c'), d.set(8, y, 'c'), d.set(3, y, 'p')));
+        [4, 5, 6].forEach(y => d.set(9, y, 'c'));
+        return { strip: b.m, disc: d.m, ms: 1000 };
+      }
+      if (i.playing) {
+        // a song plays (and was put away from the dock): it dances on the spot, a note beside it
+        pip(b.set, mid(10), 0, 'dance', f);
+        [[6, 2], [7, 2], [8, 3], [6, 3], [6, 4], [6, 5], [6, 6], [4, 6], [5, 6], [3, 7], [4, 7], [5, 7], [6, 7], [4, 8], [5, 8]].forEach(([x, y]) => d.set(x, y - (f % 4 < 2 ? 0 : 1), 'l'));
+        return { strip: b.m, disc: d.m, ms: 400 };
+      }
+      if (i.wx === 'rain') {
+        // it rains: it stays where it is and looks about, and the drops fall on both sides of it. beside it, an umbrella
+        const x0 = mid(10);
+        pip(b.set, x0, 0, f % 7 === 0 ? 'blink' : 'look', f);
+        for (let k = 0; k < 6; k++) {
+          const x = k < 3 ? 1 + k * 3 : cols - 2 - (k - 3) * 3;
+          (x < x0 - 2 || x > x0 + 11) && b.set(x, (f + k * 4) % ROWS, 's');
+        }
+        for (let x = 2; x <= 8; x++) {
+          d.set(x, 4, 's');
+          x > 2 && x < 8 && d.set(x, 3, 's');
+          x > 3 && x < 7 && d.set(x, 2, 's');
+        }
+        [5, 6, 7, 8].forEach(y => d.set(5, y, 'c'));
+        d.set(4, 8, 'c');
         return { strip: b.m, disc: d.m, ms: 400 };
       }
       // it walks up and down. every eleven seconds it stops for two and a half, looks about and blinks.
@@ -342,7 +382,28 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
       const stood = Math.floor(t / 11) * 2.5 + Math.min(2.5, Math.max(0, turn - 8.5));
       const span = cols - 10;
       const x0 = Math.round(Math.abs((((t - stood) * 2) % (span * 2)) - span));
-      pip(b.set, x0, 0, turn > 8.5 ? (f % 5 === 0 ? 'blink' : 'look') : f % 9 === 0 ? 'blink' : 'walk', f);
+      // what it does when it stops is not the same every time: it looks about, waves, sits down for a moment, or hops
+      // late at night it is tired: every time it stops it nods off, a Z beside it, and then walks on. (it used to
+      // sleep the whole night through; someone looking at the phone at two in the morning saw nothing happen)
+      const act = late(i.now) ? 'doze' : ['look', 'wave', 'look', 'sit', 'hop', 'look', 'wave'][Math.floor(t / 11) % 7];
+      const stands = turn > 8.5;
+      if (stands && act === 'doze') {
+        pip(b.set, x0, 0, 'sleep', f);
+        d.text('Z', 3, 2 - (Math.floor(t / 1.2) % 2), 's');
+        return { strip: b.m, disc: d.m, ms: 400 };
+      }
+      if (stands && act === 'sit') {
+        pip(b.set, x0, 0, 'tired', f);
+      } else if (stands && act === 'hop') {
+        pip(b.set, x0, 1, 'hop', f);
+      } else {
+        pip(b.set, x0, 0, stands ? (f % 5 === 0 ? 'blink' : 'look') : f % 9 === 0 ? 'blink' : 'walk', f);
+        if (stands && act === 'wave') {
+          // one arm, up and down, on the side where there is room for it
+          const ax = x0 + 10 < cols - 2 ? x0 + 10 : x0 - 1;
+          [f % 2 ? 1 : 2, f % 2 ? 2 : 3].forEach(y => b.set(ax, y, 'l'));
+        }
+      }
       // beside it, what is on its mind: one dot, two, three, and again
       const n = 1 + (Math.floor(t / 0.8) % 3);
       for (let k = 0; k < n; k++) {
@@ -356,7 +417,7 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
     case 'plant': {
       // alone in the middle: a pot in peach, and what has grown out of it since the morning
       const x0 = mid(10);
-      b.sprite(h < 11 ? 'sprout' : h < 17 ? 'leaves' : 'flower', x0, -2, 2);
+      b.sprite(h < 11 ? 'sprout' : h < 17 ? 'leaves' : 'flower', x0, 0);
       for (let x = 1; x < 9; x++) {
         b.set(x0 + x, 8, 'p');
         b.set(x0 + x, 9, 'p');
@@ -387,26 +448,29 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
       return { strip: b.m, ms: 520 };
     }
     case 'planet': {
-      for (let k = 0; k < 14; k++) {
-        const sp = [0.6, 1.3, 2.4][k % 3];
+      // the sky it hangs in: a few stars that drift slowly, and now and then one that falls across
+      for (let k = 0; k < 9; k++) {
+        const sp = [0.25, 0.5, 0.9][k % 3];
         // the stars keep clear of the round ends, where one was cut off
-        b.set(3 + ((((k * 7.3 - t * sp) % (cols - 6)) + (cols - 6)) % (cols - 6)), (k * 5) % ROWS, 'c');
+        b.set(3 + ((((k * 7.3 - t * sp) % (cols - 6)) + (cols - 6)) % (cols - 6)), (k * 5 + 1) % ROWS, k % 4 === 0 && Math.floor(t / 1.5 + k) % 3 === 0 ? 'b' : 'c');
       }
       const cm = (t * 6) % 70;
       if (cm < cols + 3) {
-        [0, 1, 2].forEach(a => cols - cm + a >= 3 && cols - cm + a < cols - 3 && b.set(cols - cm + a, 3, 'b'));
+        [0, 1, 2].forEach(a => cols - cm + a >= 3 && cols - cm + a < cols - 3 && b.set(cols - cm + a, 3 + Math.floor((cm - a) / 9), 'b'));
       }
+      // the planet itself, with a ring across it that sticks out at both sides. a dark line above and under the
+      // ring keeps the two apart (it was a plain round blob with a dot going round)
       const d = board(DISC, DISC);
+      const ringY = (x: number) => 5 - Math.round((x - 5) * 0.4);
       for (let y = 0; y < DISC; y++) {
         for (let x = 0; x < DISC; x++) {
-          if (Math.hypot(x - 5, y - 5) < 3.3) {
+          const body = Math.hypot(x - 5, y - 5) < 3.4;
+          if (x >= 1 && x <= 9 && y === ringY(x)) {
+            d.set(x, y, 'c');
+          } else if (body && Math.abs(y - ringY(x)) !== 1) {
             d.set(x, y, 'l');
           }
         }
-      }
-      const an = t * 0.9;
-      if (Math.sin(an) > -0.3 || Math.abs(Math.cos(an)) > 0.7) {
-        d.set(5 + Math.cos(an) * 5, 5 + Math.sin(an) * 1.8, 'c');
       }
       return { strip: b.m, disc: d.m, ms: 520 };
     }
@@ -421,11 +485,21 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
     case 'night': {
       const x0 = mid(10 + 4 + 12);
       b.sprite('moon', x0, 0, 2);
+      const d = board(DISC, DISC);
+      if (i.playing) {
+        // a song plays: nobody sleeps. where the Zs were, two notes that go up and down in turn, and the one who
+        // lives here is up and dancing
+        const f = Math.floor(t * 2.5);
+        const note = (nx: number, ny: number) => ['..###', '..#.#', '..#..', '..#..', '.##..', '###..', '.#...'].forEach((r, yy) => [...r].forEach((ch, xx) => ch === '#' && b.set(nx + xx, ny + yy, 's')));
+        note(x0 + 14, 3 - (f % 2));
+        note(x0 + 21, 1 + (f % 2));
+        pip(d.set, 1, 0, 'dance', f, 'l', false);
+        return { strip: b.m, disc: d.m, ms: 400 };
+      }
       const y = Math.floor(t / 1.2) % 2;
       b.text('Z', x0 + 14, 3 - y, 's');
       b.text('Z', x0 + 21, 1 - y, 's');
       // on the round display the one who lives here, asleep
-      const d = board(DISC, DISC);
       pip(d.set, 1, 0, 'sleep', 0);
       return { strip: b.m, disc: d.m, ms: 1200 };
     }
@@ -447,11 +521,12 @@ export const TIMED: RestName[] = ['next', 'night'];
  * (there was a second switch, "a different one each time", with a hidden rule: on with none kept meant all of them,
  * off meant one a day. the owner had one face kept and that switch on and waited for the face to change.)
  */
-export function pick(kept: RestName[], i: RestIn): RestName | null {
-  if (kept.includes('next') && i.nextAt > i.now && i.nextAt - i.now <= 3 * HOUR) {
+/** skip: the two that come by themselves can be swiped away like any other; they are then left out for a while */
+export function pick(kept: RestName[], i: RestIn, skip: RestName[] = []): RestName | null {
+  if (kept.includes('next') && !skip.includes('next') && i.nextAt > i.now && i.nextAt - i.now <= 3 * HOUR) {
     return 'next';
   }
-  if (kept.includes('night') && late(i.now)) {
+  if (kept.includes('night') && !skip.includes('night') && late(i.now)) {
     return 'night';
   }
   // the hours used are left out while android has not been allowed to tell them
