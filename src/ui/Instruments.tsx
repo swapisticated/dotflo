@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Text, View, type TextStyle } from 'react-native';
+import { Animated, Image, Text, View, type TextStyle } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { dot, dotText } from '../lib/dots';
 import {
@@ -324,15 +324,22 @@ function Dial({ d, drag }: P) {
       </Svg>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7 * s }}>
         <Viz on={live && !!m?.playing} />
-        <View style={{ width: 50 * s, height: 50 * s, borderRadius: 25 * s, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center', opacity: live ? 1 : 0.35 }}>
+        <View style={{ width: 50 * s, height: 50 * s, borderRadius: 25 * s, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', opacity: live ? 1 : 0.35 }}>
+          {/* the record's own picture as the label in the middle, like the label of a record; darkened so the mark on it reads */}
+          {live && m?.art ? (
+            <>
+              <Image source={{ uri: m.art }} resizeMode="cover" fadeDuration={0} style={{ position: 'absolute', width: 50 * s, height: 50 * s }} />
+              <View style={{ position: 'absolute', width: 50 * s, height: 50 * s, backgroundColor: '#000', opacity: 0.38 }} />
+            </>
+          ) : null}
           <Svg width={17 * s} height={17 * s} viewBox="0 0 18 18">
             {m?.playing ? (
               <>
-                <Rect x={4} y={3} width={3.5} height={12} rx={1} fill={t.sf} />
-                <Rect x={10.5} y={3} width={3.5} height={12} rx={1} fill={t.sf} />
+                <Rect x={4} y={3} width={3.5} height={12} rx={1} fill={live && m?.art ? '#fff' : t.sf} />
+                <Rect x={10.5} y={3} width={3.5} height={12} rx={1} fill={live && m?.art ? '#fff' : t.sf} />
               </>
             ) : (
-              <Path d="M5 3l10 6-10 6z" fill={t.sf} />
+              <Path d="M5 3l10 6-10 6z" fill={live && m?.art ? '#fff' : t.sf} />
             )}
           </Svg>
         </View>
