@@ -1,15 +1,18 @@
-import { ALLOW, LAYOUTS, STEPS, colours, emptyChoices, said, suggestTray, turn } from '../src/lib/setup';
+import { ALLOW, LAYOUTS, MORE, STEPS, colours, emptyChoices, said, suggestTray, turn } from '../src/lib/setup';
 import { INK, makeTheme } from '../src/lib/theme';
 import { SETS } from '../src/lib/widgets';
 
-test('four screens, and four things that may be read', () => {
+test('four screens, and one list of everything that may be asked for', () => {
   expect(STEPS).toEqual(['Hello', 'Yours', 'Allow', 'Home']);
-  expect(Object.keys(ALLOW)).toEqual(['msg', 'loc', 'cal', 'people']);
+  expect(Object.keys(ALLOW)).toEqual(['msg', 'people', 'loc', 'cal']);
+  expect(Object.keys(MORE)).toEqual(['used', 'lock']);
+  // each says what it is, what it gives, and what android calls it
+  [...Object.values(ALLOW), ...Object.values(MORE)].forEach(w => expect(w.every(x => x.length > 3)).toBe(true));
 });
 
 test('the colours: white first, the wallpaper only when android gives it, then the five', () => {
-  expect(colours(true).map(c => c.name)).toEqual(['white', 'from your wallpaper', 'orange', 'yellow', 'sage', 'blush', 'blue']);
-  expect(colours(false).map(c => c.name)).toEqual(['white', 'orange', 'yellow', 'sage', 'blush', 'blue']);
+  expect(colours(true).map(c => c.name)).toEqual(['white', 'from your wallpaper', 'sage', 'blush', 'blue', 'yellow', 'orange']);
+  expect(colours(false).map(c => c.name)).toEqual(['white', 'sage', 'blush', 'blue', 'yellow', 'orange']);
   expect(colours(true)[1].scheme).toBe('wall');
   // white is the ink itself, in both themes
   expect(makeTheme(true, INK).acc).toBe(makeTheme(true, INK).ink);

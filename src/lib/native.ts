@@ -485,6 +485,9 @@ export async function askContacts(): Promise<boolean> {
   return r === PermissionsAndroid.RESULTS.GRANTED;
 }
 
+/** what android really gives right now, whatever is switched on in the launcher: a permission can be taken away in android's settings at any time */
+export const hasCalendar = () => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CALENDAR);
+export const hasLocation = () => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION);
 export async function hasContacts(): Promise<boolean> {
   return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_CONTACTS);
 }
