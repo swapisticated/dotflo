@@ -224,7 +224,7 @@ test('the year in dots: every day once, today alone', () => {
 });
 
 describe('the dock at rest', () => {
-  const { REST, ROWS, face, pick, wxOf, late, DISC, looks } = require('../src/lib/rest');
+  const { REST, ROWS, face, pick, wxOf, late, DISC } = require('../src/lib/rest');
   const noon = new Date(2026, 11, 23, 12, 30).getTime();
   const night = new Date(2026, 11, 23, 23, 30).getTime();
   const base = { now: noon, level: 64, unread: 2, nextAt: 0, wx: 'clear', playing: false, step: 0, used: 130 };
@@ -241,11 +241,24 @@ describe('the dock at rest', () => {
       }
     }
   });
-  test('a face is two eyes and a mouth: a blink is fewer dots, sleep is fewer still', () => {
-    const awake = looks('awake', 1000 * 0.4 * 5).size;
-    expect(looks('awake', 0).size).toBeLessThan(awake);
-    expect(looks('asleep', 0).size).toBeLessThan(awake);
-    expect(awake).toBeLessThan(25);
+  test('the one who lives in the dock: holes for eyes, feet that move, and it sits on the ground asleep', () => {
+    const { pip } = require('../src/lib/rest');
+    const draw = (mood: string, f: number) => {
+      const m = new Set<string>();
+      pip((x: number, y: number) => m.add(`${x},${y}`), 1, 0, mood, f);
+      return m;
+    };
+    const walk = draw('walk', 0);
+    expect(walk.has('3,2') || walk.has('7,3')).toBe(false); // the eyes are holes
+    expect(walk.has('5,2')).toBe(true); // with the body between them
+    const feet = (m: Set<string>) => [...m].filter(k => k.endsWith(',9')).sort().join();
+    expect(feet(draw('walk', 1))).not.toBe(feet(walk)); // the feet change places
+    expect(draw('blink', 0).size).toBe(walk.size + 4); // half shut: the upper row of each eye is closed
+    const sleep = draw('sleep', 0);
+    expect([...sleep].some(k => k.endsWith(',0') || k.endsWith(',1'))).toBe(false); // two rows lower
+    expect(sleep.size).toBe(draw('blink', 0).size - 12); // and no feet
+    expect(draw('hop', 1).has('0,2')).toBe(true); // an arm out, off the ground
+    expect(draw('look', 0).has('3,2')).not.toBe(draw('look', 4).has('3,2')); // its eyes go from one side to the other
   });
   test('what cannot wait comes first, then the ones switched on take turns', () => {
     const kept = ['next', 'hour', 'tape', 'night'];
@@ -264,5 +277,37 @@ describe('the dock at rest', () => {
     expect(wxOf('Mostly clear')).toBe('clear');
     expect(late(night)).toBe(true);
     expect(late(noon)).toBe(false);
+  });
+});
+
+test('an app carried over another: the others make room', () => {
+  const { goes } = require('../src/lib/carry');
+  const occ = [1, 1, 1, 1, 0, 0, 0, 0];
+  // from place 0 to place 2: the two between move up by one, the rest stay
+  expect([0, 1, 2, 3].map(i => goes(i, 0, 2, occ, 8))).toEqual([0, 0, 1, 3]);
+  // from place 3 to place 1: the two between move down by one
+  expect([0, 1, 2, 3].map(i => goes(i, 3, 1, occ, 8))).toEqual([0, 2, 3, 3]);
+  // over an empty place nothing else moves
+  expect([0, 1, 2, 3].map(i => goes(i, 0, 5, occ, 8))).toEqual([0, 1, 2, 3]);
+  // from the app list onto place 1: it and the ones after it move on to the first empty place
+  expect([0, 1, 2, 3].map(i => goes(i, -1, 1, occ, 8))).toEqual([0, 2, 3, 4]);
+  // a full row and no place after it: the ones before move back, if there is a place; else no room
+  expect(goes(1, -1, 1, [0, 1, 1, 1], 4)).toBe(0);
+  expect(goes(1, -1, 1, [1, 1, 1, 1], 4)).toBe(-1);
+});
+
+describe('a name too long for its line', () => {
+  const { fitName } = require('../src/lib/dots');
+  it('is drawn finer before any of it is dropped', () => {
+    const f = fitName('royal brothers', 3, 216);
+    expect(f.text).toBe('royal brothers');
+    expect(f.pitch).toBeLessThan(3);
+    expect(f.pitch).toBeGreaterThanOrEqual(2.1);
+  });
+  it('then loses whole words, never half of one', () => {
+    expect(fitName('shake it alarm clock for heavy sleepers', 3, 216).text).toBe('shake it alarm');
+  });
+  it('is left alone when it fits', () => {
+    expect(fitName('maps', 3, 216)).toEqual({ text: 'maps', pitch: 3 });
   });
 });

@@ -9,7 +9,7 @@ import { type Task } from './src/lib/faces';
 import { dateShort, polar, sig, type Data, type Fav } from './src/lib/instr';
 import { findCode, type Item, type PillKey, type Tick } from './src/lib/pill';
 import { SETNAMES, limit, rowsFor, usedRows, addWidget, copySet, drop, moveTo, nameOf as widName, removeWidget, replaceWidget, resize, setOf, type Kind, type SetName } from './src/lib/widgets';
-import { Notifs, Sys, askCalendar, askContacts, askLocation, hasContacts, preloadIcons, useApps, useEvents, useNotif, useStatus, useWall, useWeather } from './src/lib/native';
+import { Notifs, Sys, askCalendar, askContacts, askLocation, hasCalendar, hasContacts, hasLocation, preloadIcons, useApps, useEvents, useNotif, useStatus, useWall, useWeather } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
 import { makeTheme } from './src/lib/theme';
@@ -27,6 +27,7 @@ import { Gallery, HomeMenu, pickWallpaper } from './src/ui/Gallery';
 import { KIND, sz } from './src/lib/widgets';
 import { LivePill } from './src/ui/Pill';
 import type { Mark } from './src/ui/Clock';
+import { CarryProvider, goes, useCarry, type Slot as HomeSlot } from './src/ui/Drag';
 import { Onboarding } from './src/ui/Onboarding';
 import { Pop, type PopItem } from './src/ui/Pop';
 import { LAYOUTS, colours, type Choices } from './src/lib/setup';
@@ -325,6 +326,73 @@ function Launcher() {
     }
   };
 
+  // ----- an app carried with the finger (ui/Drag.tsx) -----
+  // from the home: it changes places with whatever is where it is let go (an empty place: it simply moves).
+  // from the app list: it is put there, and an app that was there goes to the first empty place.
+  // let go anywhere else: nothing changes
+  const dropApp = (a: AppInfo, from: HomeSlot | null, to: HomeSlot | null, remove: boolean) => {
+    if (remove) {
+      return from ? setSlot(from, null) : undefined;
+    }
+    if (!to || (from && from.kind === to.kind && from.i === to.i)) {
+      return;
+    }
+    let how = '';
+    store.set(s => {
+      const dock = s.dock.slice();
+      let tray = s.tray.slice();
+      const pkg = a.packageName;
+      if (to.kind === 'd' || from?.kind === 'd') {
+        // a key of the dock is one place: the two change places (an app from the app list takes it, and what was
+        // there goes to the first empty place among the apps)
+        const of = (x: HomeSlot) => (x.kind === 't' ? tray : dock);
+        const there = of(to)[to.i] ?? null;
+        if (from) {
+          of(from)[from.i] = there;
+        } else {
+          [tray, dock].forEach(arr => arr.forEach((x, i) => x === pkg && (arr[i] = null)));
+          const free = tray.findIndex(x => !x);
+          if (there && there !== pkg) {
+            if (free < 0) {
+              how = 'no room left';
+              return {};
+            }
+            tray[free] = there;
+          }
+        }
+        of(to)[to.i] = pkg;
+      } else {
+        // among the apps the others make room (ui/Drag.tsx `goes`, the same sum the moving tiles are drawn with)
+        if (!from) {
+          tray = tray.map(x => (x === pkg ? null : x)); // on the home already: it moves, it is not there twice
+          dock.forEach((x, i) => x === pkg && (dock[i] = null));
+        }
+        const occ = tray.map(x => (x ? 1 : 0));
+        const at = from ? from.i : -1;
+        const next: (string | null)[] = tray.map(() => null);
+        for (let i = 0; i < tray.length; i++) {
+          if (tray[i] && i !== at) {
+            const g = goes(i, at, to.i, occ, tray.length);
+            if (g < 0) {
+              how = 'no room left';
+              return {};
+            }
+            next[g] = tray[i];
+          }
+        }
+        next[to.i] = pkg;
+        tray = next;
+      }
+      if (!appsFit(tray, s.cols, s.wid)) {
+        how = 'move or remove a widget first';
+        return {};
+      }
+      return { tray, dock };
+    });
+    how && say('No room', how);
+  };
+  const carry = useCarry(() => (setPop(null), setDrawer(d => (d.open ? CLOSED : d))), dropApp);
+
   const toggleTask = (i: number) => store.set(s => ({ tasks: s.tasks.map((t, j) => (j === i ? ([t[0], !t[1]] as Task) : t)) }));
 
   // ----- widgets -----
@@ -349,6 +417,41 @@ function Launcher() {
     }
     store.set({ fav: [0, 1, 2, 3].map(k => (top[k] ? ({ name: top[k].name, number: top[k].number } as Fav) : null)) });
   };
+  // ----- what a feature needs from android (the second of three places it is asked for: where the feature is) -----
+  // messages and music: android's own page has to be opened for it. on coming back the launcher looks whether it was
+  // given, and says so if not: on android 13 and later that switch is greyed out for an app that did not come from a
+  // shop, and nothing on android's page says why (a tester saw no messages in the dock and no reason)
+  const wantNotif = useRef(false);
+  const askMessages = () => {
+    store.set({ msg: true });
+    if (!notif.access) {
+      wantNotif.current = true;
+      Sys.openNotificationAccessSettings();
+    }
+  };
+  // whenever the launcher comes to the front, what is switched on here is put right against what android really
+  // gives. a permission can be taken away in android's settings; the launcher then said "on" and showed nothing
+  useEffect(() => {
+    const check = async () => {
+      if (wantNotif.current) {
+        wantNotif.current = false;
+        if (!(await Sys.hasNotificationAccess().catch(() => true))) {
+          say('Messages', 'still off. grey switch? see settings, access');
+        }
+      }
+      const [people, cal, loc] = await Promise.all([hasContacts(), hasCalendar(), hasLocation()]).catch(() => [true, true, true]);
+      store.set(x => {
+        const off: Partial<typeof x> = {};
+        x.people && !people && (off.people = false);
+        x.cal && !cal && (off.cal = false);
+        x.loc && !loc && (off.loc = false);
+        return off;
+      });
+    };
+    check();
+    const sub = AppState.addEventListener('change', x => x === 'active' && check());
+    return () => sub.remove();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const allowCalendar = async () => {
     const ok = await askCalendar();
     store.set({ cal: ok });
@@ -378,9 +481,9 @@ function Launcher() {
       case 'weather':
         return st.loc ? undefined : askLocation().then(ok => (ok ? store.set({ loc: true }) : say('Weather', 'location is off')));
       case 'music':
-        return access ? Notifs.togglePlay() : Sys.openNotificationAccessSettings();
+        return access ? Notifs.togglePlay() : askMessages();
       case 'message':
-        return !access ? Sys.openNotificationAccessSettings() : unread ? setSheet('message') : say('Messages', 'nothing new');
+        return !access ? askMessages() : unread ? setSheet('message') : say('Messages', 'nothing new');
       case 'torch':
         return Sys.torch(!torch).then(on => setTorch(!!on));
       case 'timer':
@@ -443,8 +546,8 @@ function Launcher() {
     }
   };
   // settings: one page. a widget or the dock can open it straight on its own part
-  const [prefsAt, setPrefsAt] = useState<'home' | 'dock' | 'list' | null>(null);
-  const openPrefs = (at: 'home' | 'dock' | 'list' | null) => {
+  const [prefsAt, setPrefsAt] = useState<'home' | 'dock' | 'list' | 'access' | null>(null);
+  const openPrefs = (at: 'home' | 'dock' | 'list' | 'access' | null) => {
     setPillOpen(false);
     setPrefsAt(at);
     setSheet('prefs');
@@ -754,6 +857,7 @@ function Launcher() {
   return (
     <ThemeCtx.Provider value={theme}>
       <LayoutCtx.Provider value={layout}>
+      <CarryProvider value={carry.ctl}>
         <View style={{ flex: 1, backgroundColor: theme.pic ? 'transparent' : theme.bg }} onLayout={e => {
             const { width, height } = e.nativeEvent.layout;
             setSize(o => (o && o.width === width && o.height === height ? o : { width, height }));
@@ -787,8 +891,10 @@ function Launcher() {
               // a double tap turns the screen off. the first time, the phone's own switch for it has to be turned on
               Sys.lockScreen?.().then(ok => {
                 if (!ok) {
-                  say('Lock', 'turn dotflo on in accessibility');
-                  Sys.openAccessibilitySettings?.();
+                  // not switched on yet. it used to throw the user straight into android's accessibility page
+                  // without a word; now it opens the launcher's own list of what it may use, where this is explained
+                  // and has its key
+                  openPrefs('access');
                 }
               })
             }
@@ -954,12 +1060,7 @@ function Launcher() {
             }}
             wallSeed={wallC?.seed ?? ''}
             onSetup={() => (setSheet(null), store.set({ done: false }))}
-            onMsg={v => {
-              store.set({ msg: v });
-              if (v && !notif.access) {
-                Sys.openNotificationAccessSettings();
-              }
-            }}
+            onMsg={v => (v ? askMessages() : store.set({ msg: false }))}
             onPeople={async v => {
               if (v && !(await hasContacts()) && !(await askContacts())) {
                 return;
@@ -1017,8 +1118,10 @@ function Launcher() {
               onAdd={t => st.tasks.length < 5 && store.set(s => ({ tasks: [...s.tasks, [t.replace(/\s+/g, ' ').slice(0, 40), false] as Task] }))}
             />
           </Sheet>
-          {!st.done ? <Onboarding apps={apps} access={notif.access} wall={wallC} onFinish={finish} /> : null}
+          {!st.done ? <Onboarding apps={apps} access={notif.access} wall={wallC} d={d} onFinish={finish} /> : null}
+          {carry.ghost}
         </View>
+      </CarryProvider>
       </LayoutCtx.Provider>
     </ThemeCtx.Provider>
   );

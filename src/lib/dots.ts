@@ -145,3 +145,27 @@ export function dotText(text: string, pitch: number, r: number): { paths: string
   }
   return { paths, width: Math.max(0, x - 2 * pitch + 2 * r), height: 6 * pitch + 2 * r };
 }
+
+/**
+ * a name for a line of dots `room` units wide, drawn `pitch` from dot to dot. a name that does not fit is first drawn
+ * finer, down to seven tenths; if it is still too long whole words are left off its end, and only a first word too
+ * long by itself is cut. (it was cut after twelve letters whatever they were: ROYAL BROTHE, SHAKE IT ALA.)
+ */
+export function fitName(label: string, pitch: number, room: number): { text: string; pitch: number } {
+  const clean = label.replace(/[^a-z0-9 :.%+\-/]/gi, ' ').replace(/\s+/g, ' ').trim();
+  const cols = (t: string) => Math.max(1, strip([[t, false]]).length);
+  if (cols(clean) * pitch <= room) {
+    return { text: clean, pitch };
+  }
+  const fine = pitch * 0.7;
+  const words = clean.split(' ');
+  let text = clean;
+  while (words.length > 1 && cols(text) * fine > room) {
+    words.pop();
+    text = words.join(' ');
+  }
+  while (text.length > 1 && cols(text) * fine > room) {
+    text = text.slice(0, -1);
+  }
+  return { text, pitch: Math.max(fine, Math.min(pitch, room / cols(text))) };
+}

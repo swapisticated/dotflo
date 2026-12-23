@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, View } from 'react-native';
+import { PanResponder, PixelRatio, Pressable, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { useCarryBegin, useCarryGesture } from './Drag';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { dotText } from '../lib/dots';
+import { fitName, dotText } from '../lib/dots';
 import type { AppInfo } from '../lib/search';
 import { useStore } from '../lib/store';
 import { AppButton, buzz, useLayout, useTheme } from './kit';
@@ -35,7 +37,13 @@ export type DialCell = { key: string; label: string; app: AppInfo; badge?: boole
 export type DialCtl = { turn: (rows: number) => void; settle: () => void; open: () => void; hold: () => void; seen: (i: number) => void; spin: () => void };
 export const newDialCtl = (): DialCtl => ({ turn: () => {}, settle: () => {}, open: () => {}, hold: () => {}, seen: () => {}, spin: () => {} });
 
-const ROW = 44; // from one name to the next
+const ROW = 44; // from one name to the next, at the medium size
+// the three sizes the names and the icons can be set to (settings, app list)
+const TEXT = { s: 2.5, m: 3, l: 3.6 }; // dot to dot in a name
+export const ICON = { s: 0.82, m: 1, l: 1.22 };
+const ROOM = 216; // how wide a name may be: from the icon to the alphabet at the edge
+/** large names stand further apart; small ones keep the medium distance, so a thumb still hits one */
+export const rowOf = (size: 's' | 'm' | 'l') => ROW * Math.max(1, TEXT[size] / TEXT.m);
 // the fade of one half of the drum, from its far end (0) to the middle name (1): where, for `n` names shown, and how dark
 const FADE: [(n: number) => number, number][] = [
   [() => 0, 0.95],
@@ -45,12 +53,22 @@ const FADE: [(n: number) => number, number][] = [
   [n => 1 - 1 / n, 0.04],
   [() => 1, 0.04],
 ];
-const PITCH = 3; // dot to dot in a name
-const MAX = 12; // letters that fit between the icon and the alphabet
+/** one touch handler around all the names, not one per name: a hold on any of them picks the app up */
+const Names = ({ gesture, children }: { gesture: ReturnType<typeof useCarryGesture>; children: React.ReactNode }) =>
+  gesture ? (
+    <GestureDetector gesture={gesture}>
+      <View collapsable={false}>{children}</View>
+    </GestureDetector>
+  ) : (
+    <>{children}</>
+  );
 
 /** one name in dots. drawn once and never again. a tap brings it to the middle, or opens it when it is there */
-const Name = React.memo(function Name({ label, color, s, i, tap, row }: { label: string; color: string; s: number; i: number; tap: (i: number) => void; row: number }) {
-  const g = useMemo(() => dotText(label.replace(/[^a-z0-9 :.%+\-/]/gi, ' ').slice(0, MAX).trim(), PITCH, PITCH * 0.4), [label]);
+const Name = React.memo(function Name({ label, color, s, i, tap, row, pitch }: { label: string; color: string; s: number; i: number; tap: (i: number) => void; row: number; pitch: number }) {
+  const g = useMemo(() => {
+    const f = fitName(label, pitch, ROOM);
+    return dotText(f.text, f.pitch, f.pitch * 0.4);
+  }, [label, pitch]);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => tap(i)} style={{ height: row, justifyContent: 'center', paddingLeft: 72 * s }}>
       {/* a name is a hundred small circles. kept as one flat picture on the graphics card, so rolling past it moves a
@@ -68,12 +86,13 @@ const Name = React.memo(function Name({ label, color, s, i, tap, row }: { label:
 const Mid = React.forwardRef(function Mid({ cells, top }: { cells: DialCell[]; top: number }, ref: React.Ref<{ set: (i: number) => void }>) {
   const t = useTheme();
   const { s } = useLayout();
+  const k = ICON[useStore(st => st.listIcon)];
   const [at, setAt] = useState(0);
   React.useImperativeHandle(ref, () => ({ set: setAt }), []);
   const here = cells[Math.min(at, cells.length - 1)];
   return here ? (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 20 * s, top }}>
-      <AppButton app={here.app} round size={40} glyph={28} label={here.label} badge={here.badge} badgeRing={t.bg} flat />
+    <View pointerEvents="none" style={{ position: 'absolute', left: (20 - (k - 1) * 20) * s, top: top - (k - 1) * 20 * s }}>
+      <AppButton app={here.app} round size={40 * k} glyph={28 * k} label={here.label} badge={here.badge} badgeRing={t.bg} flat />
     </View>
   ) : null;
 });
@@ -83,15 +102,18 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top, foot 
   const t = useTheme();
   const { s } = useLayout();
   const rail = useStore(st => st.rail);
+  const text = useStore(st => st.listText);
   const n = cells.length;
   // an odd number of names, as many as fit
   // the rows share the room exactly, so the drum reaches from the head to the search field with nothing left over.
   // a row is then a little more or less than ROW. ponytail: the knob still turns by ROW, a third of a percent off at most
-  const fit = Math.round(height / (ROW * s));
+  const fit = Math.round(height / (rowOf(text) * s));
   const shown = Math.max(5, fit % 2 ? fit : fit - 1);
-  const half = (shown - 1) / 2;
   const tall = height;
-  const row = height / shown;
+  // a row is a whole number of the screen's pixels: android snaps the drum by whole pixels, and with a part of a
+  // pixel left over on every row the drum stood further off its name the further down the list it was
+  const px = PixelRatio.get();
+  const row = Math.floor((height / shown) * px) / px;
   const list = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   const mid = useRef<{ set: (i: number) => void }>(null);
   const inView = useSharedValue(0); // the rail's lit letter
@@ -141,6 +163,13 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top, foot 
     (k, was) => k !== was && runOnJS(heard)(k),
   );
   const to = (i: number, glide: boolean) => list.current?.scrollTo({ y: Math.max(0, Math.min(live.current.n - 1, i)) * live.current.row, animated: glide });
+  // when a row gets taller or shorter (the size setting, the keyboard) the drum would stand between two names, the icon
+  // beside neither: put it back on the name it was on
+  useEffect(() => {
+    const id = setTimeout(() => to(live.current.at, false), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row]);
   // the knob: while it turns the drum rolls with the finger, by parts of a name; let go and it comes to rest on one
   const from = useRef<number | null>(null);
   ctl.turn = rows => {
@@ -156,9 +185,20 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top, foot 
   ctl.open = () => live.current.cells[live.current.at]?.onPress();
   ctl.hold = () => live.current.cells[live.current.at]?.onLong?.();
   const tap = useRef((i: number) => (i === live.current.at ? live.current.cells[i]?.onPress() : to(i, true))).current;
+  // a hold on any name opens that app's card, as a hold on an app does everywhere else (only the knob had it)
+  const hold = useRef((i: number) => live.current.cells[i]?.onLong?.()).current;
+  const carryBegin = useCarryBegin();
+  const carry = useCarryGesture((_ax, _ay, _lx, ly) => {
+    const i = Math.floor(ly / live.current.row);
+    const c = live.current.cells[i];
+    if (c) {
+      carryBegin?.(c.app, null);
+      hold(i);
+    }
+  });
 
   // empty above the first name and under the last: nothing is shown that cannot be reached
-  const pad = half * row;
+  const pad = (tall - row) / 2;
   // the names are drawn a block at a time, the first screen at once: all of them in one go held the phone for 2.5 s
   // (measured, 180 names). the room of those not drawn yet is kept, so the drum is its full length from the start
   const [drawn, setDrawn] = useState(shown + 4);
@@ -185,9 +225,13 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top, foot 
           {/* the room above the first name is not left empty: the app list puts its keys there (most used, new).
               they are part of the drum's page, so they roll away with the first turn */}
           <View style={{ height: pad, overflow: 'hidden' }}>{top}</View>
-          {cells.slice(0, drawn).map((c, i) => (
-            <Name key={c.key} label={c.label} color={t.ink} s={s} i={i} tap={tap} row={row} />
-          ))}
+          {/* one gesture for all the names, not one each: a hold on a name opens its card, a hold and a move carries
+              the app to the home (Drag.tsx). which name it is comes from how far down the block the finger is */}
+          <Names gesture={carry}>
+            {cells.slice(0, drawn).map((c, i) => (
+              <Name key={c.key} label={c.label} color={t.ink} s={s} i={i} tap={tap} row={row} pitch={TEXT[text]} />
+            ))}
+          </Names>
           {drawn < n ? <View style={{ height: (n - drawn) * row }} /> : null}
           {/* the room under the last name, the same way: the app list puts something small there to look at */}
           <View style={{ height: pad, overflow: 'hidden' }}>{foot}</View>
@@ -221,7 +265,7 @@ export const Dial = React.memo(function Dial({ cells, height, ctl, y, top, foot 
           <Rect x={0} y={0} width={360 * s} height={tall / 2} fill="url(#dialDown)" />
         </Svg>
         </Animated.View>
-        <Mid ref={mid} cells={cells} top={half * row + (row - 40 * s) * 0.5} />
+        <Mid ref={mid} cells={cells} top={(tall - 40 * s) / 2} />
         {letters.length > 1 ? <Rail kind={rail === 'keys' ? 'dots' : rail} letters={letters} cur={inView} top={0} bottom={0} within={tall} onJump={i => to(i, false)} onLetter={noop} onKeys={noop} /> : null}
       </View>
     </View>
@@ -240,7 +284,7 @@ export function Knob({ ctl, size, cells, y }: { ctl: DialCtl; size: number; cell
   const t = useTheme();
   const { s } = useLayout();
   const K = size * s;
-  const row = ROW * s;
+  const row = rowOf(useStore(st => st.listText)) * s;
   const [at, setAt] = useState(0);
   ctl.seen = setAt;
   const here = cells[Math.min(at, cells.length - 1)];

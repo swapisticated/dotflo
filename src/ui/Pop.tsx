@@ -1,4 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import Svg, { Path } from 'react-native-svg';
+import { dotText, fitName } from '../lib/dots';
 import { SANS } from '../lib/theme';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { Ic, buzz, heldAt, touch, useLayout, useTheme, type IconName } from './kit';
@@ -32,6 +34,28 @@ const keyName = (label: string) => KEYS.find(([r]) => r.test(label))?.[1];
 // sizes after looking at the hold menus of pixel, ios, one ui and oxygenos (docs/research/long-press.md): a card a bit
 // over half the screen wide, rows of 48, the shared actions on a darker band at the foot instead of under a line
 const ROW = 48;
+const DOTTY = /^[a-z0-9 :.%+\-/]+$/i;
+
+/** a word of the card, in dots like the rest of the launcher. a name the dot letters cannot spell (another script, an emoji) stays in type */
+function Word({ label, pitch, room, color, type }: { label: string; pitch: number; room: number; color: string; type: number }) {
+  const { s } = useLayout();
+  const g = useMemo(() => {
+    if (!DOTTY.test(label)) {
+      return null;
+    }
+    const f = fitName(label, pitch, room);
+    return dotText(f.text, f.pitch, f.pitch * 0.42);
+  }, [label, pitch, room]);
+  return g ? (
+    <Svg width={g.width * s} height={g.height * s} viewBox={`0 0 ${Math.max(1, g.width)} ${g.height}`}>
+      <Path d={g.paths.join('')} fill={color} />
+    </Svg>
+  ) : (
+    <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: type * s, color, maxWidth: room * s }}>
+      {label}
+    </Text>
+  );
+}
 const KEY = 60;
 
 /**
@@ -54,7 +78,7 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
   const sizes = items.filter(it => sizeOf(it.label));
   const lines = items.filter(it => !keyName(it.label) && !sizeOf(it.label));
   const keys = items.filter(it => keyName(it.label));
-  const WIDTH = keys.length > 4 ? 248 : 232;
+  const WIDTH = keys.length > 4 ? 272 : 232;
   const tall = (lines.length * ROW + (title ? 30 : 0) + (sizes.length ? 62 : 0) + (lines.length || title || sizes.length ? 12 : 0) + (keys.length ? KEY : 0)) * s;
   const edge = box ? (box.x + box.w / 2 < w / 2 ? box.x : box.x + box.w - WIDTH * s) : at.x - (WIDTH / 2) * s;
   const left = Math.max(12 * s, Math.min(w - (WIDTH + 12) * s, edge));
@@ -82,9 +106,9 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
         }}>
         <View style={{ padding: lines.length || title || sizes.length ? 6 * s : 0 }}>
         {title ? (
-          <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, letterSpacing: 0.6, color: t.lab, height: 30 * s, paddingHorizontal: 12 * s, paddingTop: 9 * s }}>
-            {title}
-          </Text>
+          <View style={{ height: 30 * s, paddingHorizontal: 12 * s, justifyContent: 'center' }}>
+            <Word label={title} pitch={1.5} room={WIDTH - 36} color={t.lab} type={11} />
+          </View>
         ) : null}
         {lines.map((it, i) => (
           <Pressable
@@ -94,9 +118,7 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
             onPress={it.onPress}
             style={({ pressed }) => ({ height: ROW * s, paddingHorizontal: 12 * s, borderRadius: 18 * s, flexDirection: 'row', alignItems: 'center', gap: 13 * s, backgroundColor: pressed ? t.key : 'transparent' })}>
             <Ic name={iconFor(it.label)} size={20 * s} w={1.5} color={gone(it.label) ? RED : t.lab} />
-            <Text numberOfLines={1} style={{ flex: 1, fontFamily: SANS, fontSize: 14 * s, color: gone(it.label) ? RED : t.ink }}>
-              {it.label}
-            </Text>
+            <Word label={it.label} pitch={2} room={WIDTH - 70} color={gone(it.label) ? RED : t.ink} type={14} />
           </Pressable>
         ))}
         {sizes.length ? (
@@ -106,7 +128,7 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
               return (
                 <Pressable key={i} accessibilityRole="button" accessibilityLabel={it.label} onPress={it.onPress} style={({ pressed }) => ({ minWidth: 52 * s, height: 62 * s, paddingHorizontal: 6 * s, alignItems: 'center', justifyContent: 'flex-end', gap: 6 * s, paddingBottom: 8 * s, opacity: pressed ? 0.5 : 1 })}>
                   <View style={{ width: (+cw * 11 + (+cw - 1) * 2) * s, height: (+ch * 11 + (+ch - 1) * 2) * s, borderRadius: 4 * s, borderWidth: 1.5, borderColor: t.ink }} />
-                  <Text style={{ fontFamily: SANS, fontSize: 11 * s, color: t.lab }}>{`${cw} × ${ch}`}</Text>
+                  <Word label={`${cw}x${ch}`} pitch={1.3} room={40} color={t.lab} type={11} />
                 </Pressable>
               );
             })}
@@ -123,9 +145,7 @@ export function Pop({ items, title, onClose }: { items: PopItem[]; title?: strin
                 onPress={it.onPress}
                 style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 * s, opacity: pressed ? 0.5 : 1 })}>
                 <Ic name={iconFor(it.label)} size={19 * s} w={1.6} color={gone(it.label) ? RED : away(it.label) ? t.lab : t.ink} />
-                <Text numberOfLines={1} style={{ fontFamily: SANS, fontSize: 11 * s, color: gone(it.label) ? RED : t.lab }}>
-                  {keyName(it.label)}
-                </Text>
+                <Word label={keyName(it.label) ?? ''} pitch={1.2} room={(WIDTH - 8) / keys.length - 4} color={gone(it.label) ? RED : t.lab} type={11} />
               </Pressable>
             ))}
           </View>

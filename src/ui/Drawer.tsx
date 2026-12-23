@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Linking, PanResponder, Pressable, ScrollView, Text, TextInput, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import Re, { FadeIn, FadeInDown, ZoomIn, useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Re, { FadeIn, FadeInDown, ZoomIn, useAnimatedKeyboard, useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { AppButton, Ic, useLayout, useTheme } from './kit';
 import { SANS } from '../lib/theme';
 import { dotText } from '../lib/dots';
@@ -12,8 +12,9 @@ import { clr } from '../lib/timer';
 import { log } from '../lib/perf';
 import type { Between } from '../lib/between';
 import { Pop } from './Pop';
+import { Carried } from './Drag';
 import { Foot } from './Foot';
-import { Dial, Knob, newDialCtl, type DialCell } from './Dial';
+import { Dial, ICON, Knob, newDialCtl, type DialCell } from './Dial';
 import { LetterKeys, Rail, gutterOf, placeOf } from './Rail';
 
 // the app list. written again on 2026-12-23: one set of measures for every view, a list that never reorders under
@@ -90,6 +91,8 @@ function DrawerView(p: DrawerProps) {
   const view = useStore(st => st.view) as View4;
   const rail = useStore(st => st.rail);
   const GUTTER = gutterOf(rail);
+  // the size of the icons (settings). in the keys only the icon changes, the key keeps its size, so the rows stay where they are
+  const ik = ICON[useStore(st => st.listIcon)];
   const [under, setUnder] = useState(''); // the letter under the finger on the rail
   const [keys, setKeys] = useState(false); // the grid of letter keys is open
   const per = PER[view];
@@ -350,7 +353,9 @@ function DrawerView(p: DrawerProps) {
         return { key: 'sum', label: x.label.slice(2), sub: 'copy the answer', glyph: '=', onPress: () => cur.current.onSum(x.detail, x.label.slice(2)) };
       }
       return { key: 'p' + x.number, label: x.label, sub: 'call', glyph: x.label[0], onPress: () => cur.current.onCall(x.number) };
-    });
+    })
+      // the same number can come twice (saved under two names, or typed and saved): one answer for it
+      .filter((a, i, all) => all.findIndex(b => b.key === a.key) === i);
     // when choosing an app for a place on the home, only apps are answers
     if (p.pick) {
       return out.filter(a => a.app);
@@ -391,13 +396,43 @@ function DrawerView(p: DrawerProps) {
   // the ui thread (the way native apps and other launchers do it), so the two move as one thing, up and down.
   // it used to wait for the height the keyboard settled on and jump; two tries at faking the motion were worse
   const board = useAnimatedKeyboard({ isStatusBarTranslucentAndroid: true, isNavigationBarTranslucentAndroid: true });
-  const ride = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.max(0, board.height.value - barGap) }] }));
+  // that height can be left standing when the keyboard goes away while nobody is looking (the home button pressed
+  // with the keyboard open): the field, and the cover under it, then stood a keyboard's height up the screen with
+  // no keyboard there, hiding the lower half of the list and the hold card (the first alpha, seen on the owner's
+  // phone). the launcher has a second, slower word on the keyboard from android itself (p.kb). when that has said
+  // "gone" for a moment and the fast one still says otherwise, what the fast one says is taken off again (`off`),
+  // until it next changes, which is the keyboard really moving
+  const off = useSharedValue(0);
+  useAnimatedReaction(
+    () => board.height.value,
+    (h, was) => {
+      if (was != null && h !== was) {
+        off.value = 0;
+      }
+    },
+  );
+  const kbSeen = useRef(false); // android's own word has been heard at least once: only then is its "gone" believed
+  if (p.kb > 0) {
+    kbSeen.current = true;
+  }
+  useEffect(() => {
+    if (p.kb !== 0 || !kbSeen.current) {
+      return;
+    }
+    const id = setTimeout(() => {
+      if (board.height.value > 1) {
+        off.value = board.height.value;
+      }
+    }, 400);
+    return () => clearTimeout(id);
+  }, [p.kb, p.open, board, off]);
+  const ride = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.max(0, board.height.value - off.value - barGap) }] }));
   // nothing in the list is laid out again for the keyboard (CLAUDE.md 1b, 6): the lists keep the size they have
   // without it and the keyboard simply stands over their lower part. it used to be otherwise: the drum was made
   // short when the keyboard came and tall again 60 ms after it had gone, and until then the place under the
   // keyboard was blank. the cover under the field rides with the field; the answers' box alone gives way, so its
   // lowest answer stays on the field
-  const above = useAnimatedStyle(() => ({ marginBottom: Math.max(0, board.height.value - barGap) }));
+  const above = useAnimatedStyle(() => ({ marginBottom: Math.max(0, board.height.value - off.value - barGap) }));
   const wide = 360 - 2 * M - GUTTER; // the list leaves the rail its gutter at the right
   const cw = wide / per; // one column of the grid
 
@@ -407,7 +442,12 @@ function DrawerView(p: DrawerProps) {
       {c.label}
     </Text>
   );
-  const tile = (c: Cell, size: number) => <AppButton app={c.app} tile size={size} glyph={size * 0.53} label={c.label} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} onLongPress={c.onLong} delay={420} />;
+  // a tile can be held (its card) and carried to the home (Drag.tsx)
+  const tile = (c: Cell, size: number) => (
+    <Carried app={c.app} from={null} onHold={() => c.onLong?.()}>
+      <AppButton app={c.app} tile size={size} glyph={size * 0.53} label={c.label} badge={c.badge} badgeRing={t.bg} onPress={c.onPress} />
+    </Carried>
+  );
   const press = (c: Cell, style: object, children: React.ReactNode) => (
     <Pressable key={c.key} onPress={c.onPress} onLongPress={c.onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={c.label} style={({ pressed }) => [{ opacity: c.dim ? 0.45 : 1, backgroundColor: pressed && lined ? t.sf : 'transparent' }, style]}>
       {children}
@@ -472,7 +512,7 @@ function DrawerView(p: DrawerProps) {
           {item.cells.map(c => (
             <Pressable key={c.key} onPress={c.onPress} onLongPress={c.onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={c.label} style={({ pressed }) => ({ width: w * s, height: 50 * s, borderRadius: 14 * s, backgroundColor: pressed ? t.key : t.sf, alignItems: 'center', justifyContent: 'center' })}>
               <View pointerEvents="none">
-                <AppButton app={c.app} size={44} flat glyph={24} label={c.label} badge={c.badge} badgeRing={t.sf} />
+                <AppButton app={c.app} size={44} flat glyph={24 * ik} label={c.label} badge={c.badge} badgeRing={t.sf} />
               </View>
             </Pressable>
           ))}
@@ -513,7 +553,7 @@ function DrawerView(p: DrawerProps) {
       ) : null;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dial, topSig, view, s, t],
+    [dial, topSig, view, s, t, ik],
   );
 
   // ---------- the list is drawn once and kept ----------
@@ -536,7 +576,7 @@ function DrawerView(p: DrawerProps) {
   // again. doing all of them in one go froze the phone for a moment right after a tap in settings. so the list starts
   // over: the first two blocks now, the rest one at a time, as when the launcher starts
   const iconLook = useStore(st => `${st.icons}|${st.pack}|${JSON.stringify(st.ip)}`);
-  const whole = `${view}|${iconLook}`;
+  const whole = `${view}|${iconLook}|${ik}`;
   const [wholeSeen, setWholeSeen] = useState(whole);
   if (wholeSeen !== whole) {
     setWholeSeen(whole);

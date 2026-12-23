@@ -4,6 +4,7 @@ import { HUES, SHAPES, hsl, type IconStyle } from '../lib/iconStyle';
 import { Sys, useIconPacks } from '../lib/native';
 import { CLOCKS, MSG_STYLES, PILL_SHOW, set as store, useStore, type Clock, type MsgStyle, type Persisted, type PillShow, type Rail } from '../lib/store';
 import { REST, REST_WORDS, TIMED, type RestName } from '../lib/rest';
+import { MORE } from '../lib/setup';
 import { RestPeek } from './Pill';
 import { ACCENTS, INK, SANS, type Scheme } from '../lib/theme';
 import type { Data } from '../lib/instr';
@@ -32,7 +33,7 @@ const CATS: { k: Cat; name: string; icon: IconName; about: string; help: string 
   { k: 'home', name: 'home screen', icon: 'home', about: 'clock, apps, ready-made layouts', help: 'what is on the home screen and how it is arranged.' },
   { k: 'look', name: 'look', icon: 'palette', about: 'dark or light, colours, wallpaper', help: 'the colours of the whole launcher.' },
   { k: 'icons', name: 'icons', icon: 'grid', about: 'one colour or dots, shape, colour', help: 'how app icons are drawn, on the home screen and in the app list.' },
-  { k: 'list', name: 'app list', icon: 'search', about: 'list or grid, the alphabet, people', help: 'the list of all apps and its search.' },
+  { k: 'list', name: 'app list', icon: 'search', about: 'the alphabet at the edge, people in search', help: 'the list of all apps and its search.' },
   { k: 'dock', name: 'dock', icon: 'dock', about: 'what the display in the dock shows', help: 'the small display between the two keys at the bottom.' },
   { k: 'access', name: 'access', icon: 'shield', about: 'messages, contacts, calendar, location', help: 'what the launcher may read. each one is asked for only when you switch it on.' },
 ];
@@ -272,7 +273,9 @@ export function Prefs(p: PrefsProps) {
       { id: 'glow', cat: 'icons', sec: 'dot icons', icon: 'bolt', title: 'glow', hide: !dots, kind: 'choice', value: String(st.ip.glow), opts: [['0', 'off'], ['1', 'soft'], ['2', 'strong']], set: x => ip({ glow: Number(x) as IconStyle['glow'] }) },
       { id: 'ghost', cat: 'icons', sec: 'dot icons', icon: 'grid', title: 'faint dots behind', hide: !dots, kind: 'switch', on: st.ip.ghost, set: x => ip({ ghost: x }) },
       // app list
-      { id: 'view', cat: 'list', sec: 'layout', icon: 'grid', title: 'apps are shown as', kind: 'choice', value: st.view, opts: [['list', 'a list'], ['text', 'names only'], ['grid', 'a grid'], ['icons', 'icons only'], ['dial', 'a dial and a knob']], set: x => save({ view: x as Persisted['view'] }) },
+      { id: 'view', cat: 'list', sec: 'layout', icon: 'grid', title: 'apps are shown as', hide: true, kind: 'choice', value: st.view, opts: [['list', 'a list'], ['text', 'names only'], ['grid', 'a grid'], ['icons', 'icons only'], ['dial', 'a dial and a knob']], set: x => save({ view: x as Persisted['view'] }) },
+      { id: 'listText', cat: 'list', sec: 'size', icon: 'edit', title: 'size of the names', help: 'a larger name leaves room for fewer letters; a name too long for its line is drawn finer.', kind: 'choice', value: st.listText, opts: [['s', 'small'], ['m', 'medium'], ['l', 'large']], set: x => save({ listText: x as 's' | 'm' | 'l' }) },
+      { id: 'listIcon', cat: 'list', sec: 'size', icon: 'grid', title: 'size of the icons', kind: 'choice', value: st.listIcon, opts: [['s', 'small'], ['m', 'medium'], ['l', 'large']], set: x => save({ listIcon: x as 's' | 'm' | 'l' }) },
       { id: 'rail', cat: 'list', sec: 'layout', icon: 'arrow', title: 'alphabet at the edge', help: 'slide a finger along it to jump to a letter.', kind: 'choice', value: st.rail, opts: [['dots', 'dots'], ['scale', 'letters'], ['keys', 'letter keys']], set: x => save({ rail: x as Rail }) },
       { id: 'people', cat: 'list', sec: 'search', icon: 'person', title: 'people in search', help: 'type a name to call. needs your contacts.', kind: 'switch', on: st.people, set: p.onPeople },
       // dock
@@ -301,10 +304,14 @@ export function Prefs(p: PrefsProps) {
         },
       })),
       // access
-      { id: 'msg', cat: 'access', sec: 'what the launcher may read', icon: 'reply', title: 'messages and music', help: st.msg && !p.msgAllowed ? 'switched on here, but android has not given notification access yet. tap to open it.' : 'notification access: the newest message, and what is playing.', kind: 'switch', on: st.msg, set: p.onMsg },
+      { id: 'msg', cat: 'access', sec: 'what the launcher may read', icon: 'reply', title: 'messages and music', help: st.msg && !p.msgAllowed ? 'switched on here, but android has not given notification access yet. tap to open it. if the switch there is grey: android settings, apps, dotflo, the three dots, "allow restricted settings".' : 'notification access: the newest message, and what is playing.', kind: 'switch', on: st.msg, set: p.onMsg },
       { id: 'people2', cat: 'access', sec: 'what the launcher may read', icon: 'person', title: 'contacts', help: 'for people in search and the contact keys.', kind: 'switch', on: st.people, set: p.onPeople },
       { id: 'cal', cat: 'access', sec: 'what the launcher may read', icon: 'cal', title: 'calendar', help: 'read only: the names and times of your events.', kind: 'switch', on: st.cal, set: p.onCal },
       { id: 'loc', cat: 'access', sec: 'what the launcher may read', icon: 'pin', title: 'location', help: 'approximate, for the weather only.', kind: 'switch', on: st.loc, set: p.onLoc },
+      // the two that are switched on in android's own settings: here too, so that everything the launcher may use is
+      // in this one list (they were asked for elsewhere, each at its own odd moment)
+      { id: 'used', cat: 'access', sec: 'switched on in android\'s settings', icon: 'timer', title: MORE.used[0], help: `${MORE.used[1]}. android calls it ${MORE.used[2]}.`, kind: 'action', go: () => Sys.openUsageAccess?.() },
+      { id: 'lock', cat: 'access', sec: 'switched on in android\'s settings', icon: 'shield', title: MORE.lock[0], help: `${MORE.lock[1]}. android calls it ${MORE.lock[2]}; the launcher uses it for nothing else.`, kind: 'action', go: () => Sys.openAccessibilitySettings?.() },
       { id: 'setup', cat: 'access', sec: 'start again', icon: 'open', title: 'run the first setup again', kind: 'action', go: p.onSetup },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -506,7 +513,8 @@ export function Prefs(p: PrefsProps) {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: SANS, fontSize: 17 * s, color: t.ink }}>{c.name}</Text>
-                      <Text style={{ fontFamily: SANS, fontSize: 12.5 * s, color: t.lab, marginTop: 2 * s }}>{c.about}</Text>
+                      {/* something switched on here that android has not given: said on the first page, so it is seen without looking for it */}
+                      <Text style={{ fontFamily: SANS, fontSize: 12.5 * s, color: c.k === 'access' && st.msg && !p.msgAllowed ? t.acc : t.lab, marginTop: 2 * s }}>{c.k === 'access' && st.msg && !p.msgAllowed ? 'messages: android has not given it yet' : c.about}</Text>
                     </View>
                     <Ic name="chev" size={18 * s} w={1.8} color={t.lab} />
                   </Pressable>
