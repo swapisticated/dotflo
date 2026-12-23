@@ -164,8 +164,11 @@ export const noteHeld = (view: unknown, then: () => void) => {
 
 export function Ic({ name, size = 24, color, w = 2 }: { name: keyof typeof P; size?: number; color?: string; w?: number }) {
   const t = useTheme();
+  // in dots (settings, look): the same line, walked with round dots. a dot is a little wider than the line was, so the
+  // icon keeps its weight
+  const dots = useStore(st => st.dotIcons);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? t.ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? t.ink} strokeWidth={dots ? w * 1.1 : w} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dots ? [0.01, w * 1.85] : undefined}>
       <Path d={P[name]} />
     </Svg>
   );
@@ -190,7 +193,7 @@ type BtnProps = {
   glyph?: number; // how big the icon itself is drawn, in units, whatever the size of the button: one icon size across the home
   tile?: boolean; // a rounded square tile, as on the home: the owner's call, like the tiles of a handheld console
   children?: React.ReactNode;
-  preview?: { ip: IconStyle; pack: 'dots' | 'plain' }; // the look sheet's draft, not yet saved
+  preview?: { ip: IconStyle; pack: 'dots' | 'plain' | 'line' }; // the look sheet's draft, not yet saved
 };
 
 export function AppButton({ app, size = 60, label, onPress, onLongPress, delay = 380, badge, badgeRing, invert, dotted, plus, flat, held, round, tile, glyph, children, preview }: BtnProps) {
@@ -256,10 +259,10 @@ export function AppButton({ app, size = 60, label, onPress, onLongPress, delay =
 }
 
 /** the app's icon: drawn in dots (the icon pack), or with the pack off, its themed one-colour icon or first letter */
-export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: number; look: Look; pack?: 'dots' | 'plain' }) {
+export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: number; look: Look; pack?: 'dots' | 'plain' | 'line' }) {
   const saved = useStore(st => st.icons);
   const style = pack ?? saved;
-  const uri = useIcon(app, style === 'plain');
+  const uri = useIcon(app, style !== 'dots', style === 'line');
   const color = look.glyph;
   if (!app) {
     return null;
@@ -270,6 +273,10 @@ export function Glyph({ app, size, look, pack }: { app?: AppInfo | null; size: n
   if (uri === undefined) {
     // not known yet: an empty button for a moment, not a letter that turns into an icon
     return null;
+  }
+  if (uri && uri.endsWith('_d.png')) {
+    // the logo as a line of dots: a little larger than a solid one, which looks heavier at the same size
+    return <Image source={{ uri }} resizeMethod="scale" style={{ width: size * 0.74, height: size * 0.74, tintColor: color }} fadeDuration={0} />;
   }
   if (uri && uri.endsWith('_c.png')) {
     // a coloured icon from an icon pack: shown as it is, not tinted

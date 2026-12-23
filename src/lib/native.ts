@@ -284,9 +284,12 @@ export function preloadIcons(apps: AppInfo[], pack: string) {
  * The app's one-colour icon file. undefined while it is not known yet, null when the app has none.
  * A component redraws only when its own icon arrives.
  */
-export const useIcon = (app: AppInfo | null | undefined, enabled: boolean): string | null | undefined => {
+/** asked for in place of an icon pack: the dotted icons the launcher makes from each app's own logo */
+export const DOTTED = '@dots';
+export const useIcon = (app: AppInfo | null | undefined, enabled: boolean, dotted = false): string | null | undefined => {
   const pkg = app?.packageName;
-  const pack = useStore(st => st.pack);
+  const chosen = useStore(st => st.pack);
+  const pack = dotted ? DOTTED : chosen;
   const uri = useSyncExternalStore(subIcons, () => (pkg ? iconMap.get(pkg + '|' + pack)?.uri : undefined));
   useEffect(() => {
     if (enabled && app) {

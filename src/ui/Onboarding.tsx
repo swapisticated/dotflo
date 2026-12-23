@@ -233,7 +233,7 @@ function Body({ n, c, apps, d, knob, used, stuck, wall, onTurn, onAllow, onApp, 
           <View style={{ position: 'absolute', left: 0, right: 0, top: top + 502 * s, flexDirection: 'row', justifyContent: 'center', gap: 14 * s }}>
             {(['dark', 'colour', 'icons', 'layout'] as Knob[]).map(k => (
               <Key key={k} on={knob === k} label={said(c, k, wall).join(', ')} onPress={() => onTurn(k)}>
-                {ink => (k === 'dark' ? c.dark ? <Ic name="moon" size={20 * s} color={ink} /> : <Sun size={20 * s} color={ink} /> : k === 'colour' ? <View style={{ width: 18 * s, height: 18 * s, borderRadius: 9 * s, backgroundColor: knob === k && t.acc === t.ink ? ink : t.acc }} /> : k === 'icons' ? <Ic name={c.icons === 'dots' ? 'grid' : 'home'} size={20 * s} color={ink} /> : <Ic name="dock" size={20 * s} color={ink} />)}
+                {ink => (k === 'dark' ? c.dark ? <Ic name="moon" size={20 * s} color={ink} /> : <Sun size={20 * s} color={ink} /> : k === 'colour' ? <View style={{ width: 18 * s, height: 18 * s, borderRadius: 9 * s, backgroundColor: knob === k && t.acc === t.ink ? ink : t.acc }} /> : k === 'icons' ? <Ic name={c.icons === 'line' ? 'grid' : 'home'} size={20 * s} color={ink} /> : <Ic name="dock" size={20 * s} color={ink} />)}
               </Key>
             ))}
           </View>
