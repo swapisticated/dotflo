@@ -49,12 +49,14 @@ export type Persisted = {
   msg: boolean; // messages and music on
   people: boolean; // contacts in search
   loc: boolean; // approximate location for the weather face
-  icons: 'dots' | 'plain'; // the dot-matrix icon pack, or the system's own icons
+  icons: 'dots' | 'plain' | 'line'; // dot tiles (the first dot icons, drawn by the launcher on a tile of dots), one colour, or dotted: each app's icon as a line of dots (the default)
   pack: string; // an installed icon pack used for plain icons, '' for the system's
   view: 'list' | 'text' | 'grid' | 'icons' | 'dial'; // how the app list is laid out. dial: a square display and a knob
   rail: Rail; // the alphabet at the edge of the app list
   listText: Size3; // how large the names in the app list are
   listIcon: Size3; // and the icons there
+  dotIcons: boolean; // the launcher's own small icons (in widgets, keys, settings) as lines of dots
+  dotText: boolean; // every word in the dot-matrix family
   ip: IconStyle; // how the dot-matrix pack looks: shape, colour, fill, dot size, glow
   tray: (string | null)[]; // package names: the apps on the home, sixteen places
   cols: 3 | 4; // how many app tiles in a row on the home
@@ -88,12 +90,14 @@ export const DEFAULTS: Persisted = {
   msg: true,
   people: false,
   loc: false,
-  icons: 'plain',
+  icons: 'line',
   pack: '',
   view: 'dial',
   rail: 'dots',
   listText: 'm',
   listIcon: 'm',
+  dotIcons: true,
+  dotText: false,
   ip: ICON_DEFAULTS,
   tray: Array(16).fill(null),
   cols: 4,
@@ -168,7 +172,7 @@ export function sanitize(raw: unknown): Persisted | null {
   o.msg = raw.msg !== false;
   o.people = raw.people === true;
   o.loc = raw.loc === true;
-  o.icons = raw.icons === 'dots' ? 'dots' : 'plain';
+  o.icons = raw.icons === 'dots' || raw.icons === 'plain' ? raw.icons : 'line';
   o.pack = pkg(raw.pack) ? raw.pack : '';
   o.ip = sanitizeStyle(raw.ip);
   // only the dial and its knob for now (the owner, 2026-12-24): the list, the grid and the two others are not as good
@@ -177,6 +181,8 @@ export function sanitize(raw: unknown): Persisted | null {
   o.rail = RAILS.includes(raw.rail as Rail) ? (raw.rail as Rail) : 'dots';
   o.listText = SIZES.includes(raw.listText as Size3) ? (raw.listText as Size3) : 'm';
   o.listIcon = SIZES.includes(raw.listIcon as Size3) ? (raw.listIcon as Size3) : 'm';
+  o.dotIcons = raw.dotIcons !== false;
+  o.dotText = raw.dotText === true;
   const slots = (v: unknown, n: number) =>
     Array.isArray(v) && v.length === n && v.every(x => x === null || pkg(x)) ? (v as (string | null)[]) : null;
   // the home held four apps, then eight, now up to sixteen: an older list keeps its apps and gets empty places

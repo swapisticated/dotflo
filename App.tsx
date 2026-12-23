@@ -9,10 +9,10 @@ import { type Task } from './src/lib/faces';
 import { dateShort, polar, sig, type Data, type Fav } from './src/lib/instr';
 import { findCode, type Item, type PillKey, type Tick } from './src/lib/pill';
 import { SETNAMES, limit, rowsFor, usedRows, addWidget, copySet, drop, moveTo, nameOf as widName, removeWidget, replaceWidget, resize, setOf, type Kind, type SetName } from './src/lib/widgets';
-import { Notifs, Sys, askCalendar, askContacts, askLocation, hasCalendar, hasContacts, hasLocation, preloadIcons, useApps, useEvents, useNotif, useStatus, useWall, useWeather } from './src/lib/native';
+import { DOTTED, Notifs, Sys, askCalendar, askContacts, askLocation, hasCalendar, hasContacts, hasLocation, preloadIcons, useApps, useEvents, useNotif, useStatus, useWall, useWeather } from './src/lib/native';
 import { nameOf, type AppInfo } from './src/lib/search';
 import * as store from './src/lib/store';
-import { makeTheme } from './src/lib/theme';
+import { makeTheme, setDotText } from './src/lib/theme';
 import { Drawer } from './src/ui/Drawer';
 import { Home, type Slot } from './src/ui/Home';
 import { TASK_ROW, TASK_TOP, faderAt, type Drag } from './src/ui/Instruments';
@@ -76,6 +76,8 @@ function useKeyboard() {
 function Launcher() {
   const st = store.useAll();
   const wallC = useWall(st.plain);
+  // the family of every word, before anything is drawn. the tree under the theme is drawn again when it changes
+  setDotText(st.dotText);
   const theme = useMemo(() => makeTheme(st.dark, st.acc, st.scheme, wallC, st.wall), [st.dark, st.acc, st.scheme, wallC, st.wall]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const edgeRef = useRef(760); // below this line a touch belongs to android's gesture bar
@@ -677,8 +679,8 @@ function Launcher() {
 
   // icons load in the background once the app list is known, so scrolling finds them ready
   useEffect(() => {
-    if (st.icons === 'plain' && apps.length) {
-      preloadIcons(apps, st.pack);
+    if (st.icons !== 'dots' && apps.length) {
+      preloadIcons(apps, st.icons === 'line' ? DOTTED : st.pack);
     }
   }, [apps, st.icons, st.pack]);
 
@@ -855,7 +857,7 @@ function Launcher() {
   };
 
   return (
-    <ThemeCtx.Provider value={theme}>
+    <ThemeCtx.Provider key={st.dotText ? 'dots' : 'type'} value={theme}>
       <LayoutCtx.Provider value={layout}>
       <CarryProvider value={carry.ctl}>
         <View style={{ flex: 1, backgroundColor: theme.pic ? 'transparent' : theme.bg }} onLayout={e => {

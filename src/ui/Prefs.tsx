@@ -252,6 +252,8 @@ export function Prefs(p: PrefsProps) {
       // look
       { id: 'dark', cat: 'look', sec: 'colours', icon: 'moon', title: 'dark or light', kind: 'choice', value: st.dark ? 'dark' : 'light', opts: [['dark', 'dark'], ['light', 'light']], set: x => save({ dark: x === 'dark' }) },
       { id: 'scheme', cat: 'look', sec: 'colours', icon: 'palette', title: 'where the colours come from', help: 'the wallpaper, a calmer tone of it, or one colour you choose.', hide: !p.wallColours, kind: 'choice', value: st.scheme, opts: [['wall', 'picture', p.wallColours?.wall], ['quiet', 'muted', p.wallColours?.quiet], ['fixed', 'mine', st.acc]], set: x => save({ scheme: x as Scheme }) },
+      { id: 'dotIcons', cat: 'look', sec: 'dots', icon: 'grid', title: 'small icons in dots', help: 'the launcher\'s own icons, in widgets, keys and here, as lines of dots.', kind: 'switch', on: st.dotIcons, set: v => save({ dotIcons: v }) },
+      { id: 'dotText', cat: 'look', sec: 'dots', icon: 'edit', title: 'text in dots', help: 'every word in a dot-matrix type. small words are harder to read.', kind: 'switch', on: st.dotText, set: v => save({ dotText: v }) },
       { id: 'acc', cat: 'look', sec: 'colours', icon: 'palette', title: 'the one colour', hide: !fixed, kind: 'swatch', value: st.acc, colours: [INK, ...ACCENTS], set: x => save({ acc: x }) },
       // off also makes the phone's own home wallpaper plain, by itself (the owner's call: no second switch). the colour of
       // the picture that was there is kept in `plain`, and the tones are still made from it
@@ -263,7 +265,7 @@ export function Prefs(p: PrefsProps) {
       },
       { id: 'wallpick', cat: 'look', sec: 'wallpaper', icon: 'picture', title: 'change the wallpaper', kind: 'action', go: p.onWallpaper },
       // icons
-      { id: 'icons', cat: 'icons', sec: 'style', icon: 'grid', title: 'kind of icon', help: 'dot icons are drawn by the launcher. they are heavier to draw than one-colour icons.', kind: 'choice', value: st.icons, opts: [['plain', 'one colour'], ['dots', 'dot matrix']], set: x => save({ icons: x as 'dots' | 'plain' }) },
+      { id: 'icons', cat: 'icons', sec: 'style', icon: 'grid', title: 'kind of icon', help: 'dotted: each app\'s icon as a line of dots. dot tiles: a few drawings on a tile of dots, heavier to draw.', kind: 'choice', value: st.icons, opts: [['line', 'dotted'], ['plain', 'one colour'], ['dots', 'dot tiles']], set: x => save({ icons: x as 'dots' | 'plain' | 'line' }) },
       { id: 'pack', cat: 'icons', sec: 'style', icon: 'grid', title: 'icon pack', help: 'an installed icon pack, for one-colour icons.', hide: dots || !packs.length, kind: 'choice', value: st.pack, opts: [['', 'the phone\'s own'], ...packs.map(k => [k.pkg, k.name.toLowerCase()] as Opt)], set: x => save({ pack: x }) },
       { id: 'shape', cat: 'icons', sec: 'shape and colour', icon: 'size', title: 'shape', kind: 'choice', value: st.ip.shape, opts: SHAPES.map(k => [k, k] as Opt), set: x => ip({ shape: x as IconStyle['shape'] }) },
       { id: 'tone', cat: 'icons', sec: 'shape and colour', icon: 'palette', title: 'colour', kind: 'choice', value: st.ip.tone, opts: [['ink', 'one tone'], ['app', 'each app\'s own'], ['accent', 'the accent'], ['custom', 'your own']], set: x => ip({ tone: x as IconStyle['tone'] }) },

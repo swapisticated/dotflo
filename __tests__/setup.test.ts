@@ -21,10 +21,10 @@ test('the colours: white first, the wallpaper only when android gives it, then t
 
 test('a key moves its choice on by one and comes round again', () => {
   let c = emptyChoices(true);
-  expect([c.dark, c.colour, c.icons, c.layout]).toEqual([true, 1, 'plain', 0]);
+  expect([c.dark, c.colour, c.icons, c.layout]).toEqual([true, 1, 'line', 0]);
   c = turn(c, 'dark', true);
   expect(c.dark).toBe(false);
-  expect(said(turn(emptyChoices(true), 'icons', true), 'icons', true)).toEqual(['icons', 'dots']);
+  expect(said(turn(emptyChoices(true), 'icons', true), 'icons', true)).toEqual(['icons', 'one colour']);
   for (let i = 0; i < LAYOUTS.length; i++) {
     c = turn(c, 'layout', true);
   }

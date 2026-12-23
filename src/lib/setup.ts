@@ -41,22 +41,22 @@ export const MORE: Record<More, [string, string, string]> = {
 export type Choices = {
   dark: boolean;
   colour: number; // which of colours()
-  icons: 'dots' | 'plain';
+  icons: 'line' | 'plain'; // dotted (each app's logo as a line of dots), or one colour
   layout: number; // which of LAYOUTS
   tray: string[]; // package names
 } & Record<Allow, boolean>;
 
-/** where it starts: dark, the second colour (the wallpaper's own when there is one, else orange), one-colour icons, two widgets, nothing allowed */
-export const emptyChoices = (_wall: boolean): Choices => ({ dark: true, colour: 1, icons: 'plain', layout: 0, tray: [], msg: false, loc: false, cal: false, people: false });
+/** where it starts: dark, the second colour (the wallpaper's own when there is one, else orange), dotted icons, two widgets, nothing allowed */
+export const emptyChoices = (_wall: boolean): Choices => ({ dark: true, colour: 1, icons: 'line', layout: 0, tray: [], msg: false, loc: false, cal: false, people: false });
 
 /** one tap on a key moves its choice on by one, round again after the last */
 export const turn = (c: Choices, k: 'dark' | 'colour' | 'icons' | 'layout', wall: boolean): Choices =>
-  k === 'dark' ? { ...c, dark: !c.dark } : k === 'icons' ? { ...c, icons: c.icons === 'plain' ? 'dots' : 'plain' } : k === 'colour' ? { ...c, colour: (c.colour + 1) % colours(wall).length } : { ...c, layout: (c.layout + 1) % LAYOUTS.length };
+  k === 'dark' ? { ...c, dark: !c.dark } : k === 'icons' ? { ...c, icons: c.icons === 'plain' ? 'line' : 'plain' } : k === 'colour' ? { ...c, colour: (c.colour + 1) % colours(wall).length } : { ...c, layout: (c.layout + 1) % LAYOUTS.length };
 
 /** what the line under the keys says for a choice: its name, and what it is set to */
 export function said(c: Choices, k: 'dark' | 'colour' | 'icons' | 'layout', wall: boolean): [string, string] {
   const col = colours(wall)[c.colour];
-  return k === 'dark' ? ['dark or light', c.dark ? 'dark' : 'light'] : k === 'colour' ? ['colour', col.name === 'white' && !c.dark ? 'black' : col.name] : k === 'icons' ? ['icons', c.icons === 'dots' ? 'dots' : 'one colour'] : ['on the home', LAYOUTS[c.layout][1]];
+  return k === 'dark' ? ['dark or light', c.dark ? 'dark' : 'light'] : k === 'colour' ? ['colour', col.name === 'white' && !c.dark ? 'black' : col.name] : k === 'icons' ? ['icons', c.icons === 'line' ? 'dotted' : 'one colour'] : ['on the home', LAYOUTS[c.layout][1]];
 }
 
 export const TRAY_SIZE = 4;
