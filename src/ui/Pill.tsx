@@ -11,7 +11,7 @@ import type { MsgStyle } from '../lib/store';
 import type { PillOpt } from '../lib/store';
 import { SANS } from '../lib/theme';
 import { clr } from '../lib/timer';
-import { DISC, PAIRED, ROWS, face, pick, power, wxOf, type RestName } from '../lib/rest';
+import { DISC, PAIRED, ROWS, TIMED, face, pick, power, wxOf, type RestName } from '../lib/rest';
 import { CONTROLS, FINE, FINE_DISC, LCOLS, LONG, LROWS, NOTE, cellsOf, fineCols } from '../lib/field';
 import { DOCK, RestDots } from './Field';
 import { log } from '../lib/perf';
@@ -342,7 +342,12 @@ export function LivePill(p: Props) {
     return () => sub.remove();
   }, []);
   const restIn = { now, level: input.level, unread: input.unread, nextAt: input.nextAt ?? 0, wx: wxOf(input.wx ?? ''), deg: input.deg, playing: !!m?.playing, step: step.current, used: input.used ?? -1 };
-  const restName = front ? null : pick(p.opt.rest, restIn);
+  // a face that came by itself (the night's, what is next) and was swiped away stays away for an hour
+  const away = useRef<Partial<Record<RestName, number>>>({});
+  const skip = (Object.keys(away.current) as RestName[]).filter(n => (away.current[n] ?? 0) > now);
+  const restName = front ? null : pick(p.opt.rest, restIn, skip);
+  const restNow = useRef<RestName | null>(null);
+  restNow.current = restName;
   const restCols = restName && PAIRED.includes(restName) ? 30 : 36; // 33 dots across with the round display out, 40 without
   const resting = restName ? face(restName, restIn, restCols) : null;
   const opened = p.open ? list.find(x => id(x) === what) : undefined;
@@ -480,8 +485,12 @@ export function LivePill(p: Props) {
         }
         side.value = withSpring(0, { damping: 30, stiffness: 400 });
         if (!c.front && across && Math.abs(g.dx) > 20) {
-          // a face at rest: the next one (when they take turns)
-          step.current++;
+          // a face at rest: the next one (when they take turns). one that came by itself goes away for an hour
+          if (restNow.current && TIMED.includes(restNow.current)) {
+            away.current[restNow.current] = Date.now() + 3600000;
+          } else {
+            step.current++;
+          }
           redraw();
         } else if (Math.hypot(g.dx, g.dy) < 12) {
           if (c.long && c.front) {
