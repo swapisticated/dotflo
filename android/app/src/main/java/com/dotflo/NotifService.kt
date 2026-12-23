@@ -141,7 +141,16 @@ class NotifService : NotificationListenerService() {
             val max = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
             val steady = max > 0 && !ex.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
             val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+            // google's clock app shows a running timer in a view of its own: its notice has no title, no text, no
+            // chronometer and is not even marked as ongoing, so nothing below finds it (measured on the owner's phone,
+            // 2026-12-24). what it does carry is a sort key that says "RUNNING" and how much is left ("⏳0:20:00") at
+            // the moment the notice was posted (`when`). ponytail: this reads a string google never promised to keep;
+            // if a later clock app drops it the timer just does not show, as before
+            val deskLeft = if (sbn.packageName == "com.google.android.deskclock" && n.sortKey?.contains("|RUNNING|") == true) {
+                Regex("⏳(\\d+):(\\d+):(\\d+)").find(n.sortKey ?: "")?.let { m -> m.groupValues[1].toLong() * 3600 + m.groupValues[2].toLong() * 60 + m.groupValues[3].toLong() }
+            } else null
             val kind = when {
+                deskLeft != null -> "clock"
                 !ongoing && !promoted -> null
                 n.category == Notification.CATEGORY_CALL -> "call"
                 n.category == Notification.CATEGORY_NAVIGATION -> "nav"
@@ -160,8 +169,8 @@ class NotifService : NotificationListenerService() {
                 putString("text", ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "")
                 putString("short", if (Build.VERSION.SDK_INT >= 36) n.shortCriticalText ?: "" else "")
                 putDouble("progress", if (steady) ex.getInt(Notification.EXTRA_PROGRESS, 0).toDouble() / max else -1.0)
-                putDouble("base", if (chrono) n.`when`.toDouble() else 0.0)
-                putBoolean("down", ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false))
+                putDouble("base", if (deskLeft != null) (n.`when` + deskLeft * 1000).toDouble() else if (chrono) n.`when`.toDouble() else 0.0)
+                putBoolean("down", deskLeft != null || ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false))
                 putArray("actions", acts)
             })
             if (out.size() >= 6) break
