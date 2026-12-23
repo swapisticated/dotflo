@@ -769,7 +769,7 @@ const DialAnswer = React.memo(function DialAnswer({ label, sub, app, glyph, far,
   const g = useMemo(() => dotText(label.slice(0, 13).trim(), 3, 1.2), [label]);
   const mark = useMemo(() => dotText(DOTTABLE.test(glyph ?? '') ? (glyph ?? '') : label.slice(0, 1), 3, 1.2), [glyph, label]);
   return (
-    <Pressable onPress={onPress} onLongPress={onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub}` : label} style={{ height: 44 * s, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 * s, paddingRight: 8 * s, opacity: Math.max(0.22, 1 - 0.34 * Math.sqrt(far)) }}>
+    <Pressable onPress={onPress} onLongPress={onLong} delayLongPress={420} accessibilityRole="button" accessibilityLabel={sub ? `${label}, ${sub}` : label} style={{ height: 44 * s, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 * s, paddingRight: 8 * s, opacity: Math.max(t.dark ? 0.22 : 0.42, 1 - (t.dark ? 0.34 : 0.26) * Math.sqrt(far)) }}>
       <View pointerEvents="none" style={{ width: 56 * s }}>
         {app ? (
           <AppButton app={app} round size={40} glyph={28} label={label} flat />

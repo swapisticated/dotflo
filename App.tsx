@@ -862,7 +862,8 @@ function Launcher() {
             const { width, height } = e.nativeEvent.layout;
             setSize(o => (o && o.width === width && o.height === height ? o : { width, height }));
           }} onTouchStart={e => ((touch.x = e.nativeEvent.pageX), (touch.y = e.nativeEvent.pageY))} {...pan.panHandlers}>
-          <StatusBar barStyle={st.dark ? 'light-content' : 'dark-content'} />
+          {/* over the wallpaper the clock and signal are light, on the light theme too. a page that covers the home (the app list, settings, a sheet) has the theme's own background again */}
+          <StatusBar barStyle={st.dark || (theme.pic && st.done && !drawer.open && !sheet) ? 'light-content' : 'dark-content'} />
           <Profiler id="home" onRender={onRender}>
           {/* the home and the app list are one long page: the home goes up and out by exactly as much as the list comes in
               under it, so its lower edge and the list's upper edge stay together. no fade, nothing covering anything */}

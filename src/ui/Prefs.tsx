@@ -251,7 +251,7 @@ export function Prefs(p: PrefsProps) {
       { id: 'edit', cat: 'home', sec: 'arrange it yourself', icon: 'move', title: 'rearrange the home screen', help: 'move, resize, add and remove by hand.', kind: 'action', go: p.onEdit },
       // look
       { id: 'dark', cat: 'look', sec: 'colours', icon: 'moon', title: 'dark or light', kind: 'choice', value: st.dark ? 'dark' : 'light', opts: [['dark', 'dark'], ['light', 'light']], set: x => save({ dark: x === 'dark' }) },
-      { id: 'scheme', cat: 'look', sec: 'colours', icon: 'palette', title: 'where the colours come from', help: 'the wallpaper, a calmer tone of it, or one colour you choose.', hide: !p.wallColours, kind: 'choice', value: st.scheme, opts: [['wall', 'wallpaper', p.wallColours?.wall], ['quiet', 'muted', p.wallColours?.quiet], ['fixed', 'one colour', st.acc]], set: x => save({ scheme: x as Scheme }) },
+      { id: 'scheme', cat: 'look', sec: 'colours', icon: 'palette', title: 'where the colours come from', help: 'the wallpaper, a calmer tone of it, or one colour you choose.', hide: !p.wallColours, kind: 'choice', value: st.scheme, opts: [['wall', 'picture', p.wallColours?.wall], ['quiet', 'muted', p.wallColours?.quiet], ['fixed', 'mine', st.acc]], set: x => save({ scheme: x as Scheme }) },
       { id: 'acc', cat: 'look', sec: 'colours', icon: 'palette', title: 'the one colour', hide: !fixed, kind: 'swatch', value: st.acc, colours: [INK, ...ACCENTS], set: x => save({ acc: x }) },
       // off also makes the phone's own home wallpaper plain, by itself (the owner's call: no second switch). the colour of
       // the picture that was there is kept in `plain`, and the tones are still made from it
