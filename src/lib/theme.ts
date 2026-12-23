@@ -33,7 +33,8 @@ export const LIGHT: Palette = {
   dot: '#bcbab4',
 };
 
-export const ACCENTS = ['#ff5a1f', '#f2b01e', '#9fb58a', '#e0bfb9', '#6aa9ff'];
+// sage first, and so the one a new home starts with (the owner, 2026-12-24: flat muted colours, not orange. orange was first until then)
+export const ACCENTS = ['#9fb58a', '#e0bfb9', '#6aa9ff', '#f2b01e', '#ff5a1f'];
 /** no colour at all: the accent is the ink itself, white on dark and black on light. asked for by the owner as a choice beside the five */
 export const INK = 'ink';
 

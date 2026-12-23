@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the app's mark: a dot and then a pill. "dot, flo" in the launcher's own two shapes; it is also the dock, a key
+     and the pill beside it. drawn on android's 108 field, inside the middle 66 that is never cut off -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#EEECE7"
+        android:pathData="M33,54m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <path
+        android:fillColor="#EEECE7"
+        android:pathData="M59,44h16a10,10 0,0 1,0 20h-16a10,10 0,0 1,0 -20z" />
+</vector>

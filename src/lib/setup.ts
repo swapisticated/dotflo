@@ -12,7 +12,7 @@ export const STEPS = ['Hello', 'Yours', 'Allow', 'Home'] as const;
 
 /** a colour that can be chosen: where the colours come from, and the one colour when it is a fixed one */
 export type Colour = { name: string; scheme: Scheme; acc: string };
-const NAMES = ['orange', 'yellow', 'sage', 'blush', 'blue'];
+const NAMES = ['sage', 'blush', 'blue', 'yellow', 'orange'];
 /** white is no colour: the accent is the ink itself. the wallpaper's own is offered only when android gives it */
 export const colours = (wall: boolean): Colour[] => [
   { name: 'white', scheme: 'fixed', acc: INK },
@@ -24,11 +24,18 @@ export const colours = (wall: boolean): Colour[] => [
 export const LAYOUTS: [SetName, string][] = [['base', 'two widgets'], ['clean', 'only the clock'], ['radio', 'radio'], ['desk', 'desk'], ['board', 'board']];
 
 export type Allow = 'msg' | 'loc' | 'cal' | 'people';
-export const ALLOW: Record<Allow, [string, string]> = {
-  msg: ['messages and music', 'who wrote, and what is playing'],
-  loc: ['location', 'the weather where you are'],
-  cal: ['calendar', 'what is next today'],
-  people: ['contacts', 'people in search and on the home'],
+/** the name, what it gives, and what android calls it */
+export const ALLOW: Record<Allow, [string, string, string]> = {
+  msg: ['messages and music', 'who wrote and what is playing, in the dock', 'notification access'],
+  people: ['contacts', 'people in search and on keys', 'contacts'],
+  loc: ['location', 'the weather where you are', 'approximate location'],
+  cal: ['calendar', 'what is next today', 'calendar, read only'],
+};
+/** two more that are switched on in android's own settings, and are not needed by anything else */
+export type More = 'used' | 'lock';
+export const MORE: Record<More, [string, string, string]> = {
+  used: ['screen time', 'how long the phone has been on today, as one of the dock\'s faces', 'usage access'],
+  lock: ['double tap to lock', 'two taps on an empty part of the home turn the screen off', 'an accessibility service'],
 };
 
 export type Choices = {

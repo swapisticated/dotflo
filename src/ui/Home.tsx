@@ -6,11 +6,12 @@ import type { AppInfo } from '../lib/search';
 import { APP_GAP, ROWS, appTile, freeCells, rowsFor, usedRows, type Wid } from '../lib/widgets';
 import { EditBar, FreeCell } from './Edit';
 import type { Drag } from './Instruments';
+import { Carried, Place, useDragGeo, useDragOcc, type Slot } from './Drag';
 import { AppButton, useLayout, useTheme } from './kit';
+export type { Slot };
 import { BACKDROP } from '../lib/native';
 import { Widget } from './Widget';
 
-export type Slot = { kind: 't' | 'd'; i: number };
 
 type Props = {
   // the widgets, the clock among them
@@ -28,7 +29,7 @@ type Props = {
   onSwipeWidget: (i: number, d: 1 | -1) => void;
   onDragWidget: (i: number, g: Drag, done: boolean) => void;
   onApp: (a: AppInfo, e: GestureResponderEvent) => void;
-  onHoldApp: (a: AppInfo, slot: Slot, e: GestureResponderEvent) => void;
+  onHoldApp: (a: AppInfo, slot: Slot) => void;
   onAdd: (slot: Slot) => void;
   onEmptyHold: () => void;
   onEmptyTwice?: () => void; // two taps on empty space, one after the other
@@ -55,7 +56,7 @@ type Props = {
  */
 export function Home(p: Props) {
   const t = useTheme();
-  const { s, dy, top, bottom, still } = useLayout();
+  const { s, dy, top, bottom, still, w, h } = useLayout();
   const y = (n: number) => dy + n * s;
   // the grid starts a good way down from the status bar and ends above the first row of apps
   const gridTop = Math.max(y(104), top + 40 * s);
@@ -69,8 +70,9 @@ export function Home(p: Props) {
   // the two keys beside the pill are round and solid like it: a ring alone was lost on a picture
   const slotBtn = (a: AppInfo | null, slot: Slot, size: number, dotted: boolean) =>
     a ? (
+      // a hold opens the app's card; a hold and a move carries it to another place (Drag.tsx)
+      <Carried key={slot.kind + slot.i} app={a} from={slot} onHold={() => p.onHoldApp(a, slot)}>
       <AppButton
-        key={slot.kind + slot.i}
         app={a}
         size={size}
         round={dotted}
@@ -80,11 +82,31 @@ export function Home(p: Props) {
         badge={p.unread > 0 && p.whatsAppPkg(a)}
         badgeRing={t.bg}
         onPress={e => p.onApp(a, e)}
-        onLongPress={e => p.onHoldApp(a, slot, e)}
       />
+      </Carried>
     ) : (
       <AppButton key={slot.kind + slot.i} size={size} plus round={dotted} tile onPress={() => p.onAdd(slot)} />
     );
+  // where the places are, for an app that is being carried: every place of the apps that may be used (a new row may
+  // not start where a widget is), and the dock's two keys
+  const geo = useDragGeo();
+  const used = usedRows(p.wid);
+  let max = 0;
+  for (let n = 1; n <= 16 && rowsFor(n, p.cols) >= used; n++) {
+    max = n;
+  }
+  useEffect(() => {
+    if (geo) {
+      geo.value = { left: 24 * s, base: h - (dockBottom + 82 * s), tile: tile * s, step: (tile + APP_GAP) * s, cols: p.cols, max, dockTop: h - dockBottom - 60 * s, dock: 60 * s, right: w - 24 * s };
+    }
+  }, [geo, s, h, w, dockBottom, tile, p.cols, max]);
+  const occ = useDragOcc();
+  const occSig = p.tray.map(a => (a ? 1 : 0)).join('');
+  useEffect(() => {
+    if (occ) {
+      occ.value = [...occSig].map(Number);
+    }
+  }, [occ, occSig]);
   const z = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     Animated.timing(z, { toValue: p.small ? 0.48 : 1, duration: 340, easing: Easing.bezier(0.2, 0.9, 0.2, 1), useNativeDriver: true }).start();
@@ -135,8 +157,8 @@ export function Home(p: Props) {
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 24 * s, bottom: dockBottom + 60 * s + 22 * s, width: 312 * s + 1, flexDirection: 'row', flexWrap: 'wrap-reverse', gap: APP_GAP * s }}>
           {p.tray.slice(0, shown).map((a, i) =>
             a || p.edit ? (
-              <View key={i} pointerEvents={a && p.edit ? 'none' : 'auto'} style={{ width: tile * s - 0.5, alignItems: 'center', opacity: a && p.edit ? 0.2 : 1 }}>
-                {slotBtn(a, { kind: 't', i }, tile, false)}
+              <View key={i} pointerEvents={a && p.edit ? 'none' : 'auto'} style={{ width: tile * s - 0.5, opacity: a && p.edit ? 0.2 : 1 }}>
+                <Place i={i} style={{ alignItems: 'center' }}>{slotBtn(a, { kind: 't', i }, tile, false)}</Place>
               </View>
             ) : (
               <View key={i} style={{ width: tile * s - 0.5 }} />

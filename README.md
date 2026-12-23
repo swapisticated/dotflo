@@ -91,3 +91,7 @@ alpha. used daily on one phone (android 15). known gaps:
 - no folders, no second page
 - a timer started in the phone's own clock app does not show in the dock on every phone
 - the four apps of a new home are picked for you; change them by holding one
+
+## licence
+
+GPL-3.0. see `LICENSE`.
