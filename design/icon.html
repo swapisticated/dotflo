@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>dotflo: the app's icon</title>
+<!-- a mock. six candidates for the app's icon, which the app does not have yet (android shows its green robot).
+     each is drawn large, then at the size it has in an app list (48), on a dark and on a light tile, and as android
+     cuts it: a circle and a rounded square. flat, two tones, at most one muted mark. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #161616; color: #a3a19b; font: 13px/1.5 "Inter Tight", Inter, "Noto Sans", system-ui, sans-serif; padding: 30px 32px 50px; }
+  h1 { font-size: 19px; color: #eeece7; letter-spacing: -.3px; }
+  p { max-width: 720px; margin: 6px 0 26px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 330px); gap: 34px 30px; }
+  .c b { display: block; color: #eeece7; font-weight: 600; margin: 12px 0 2px; }
+  .row { display: flex; align-items: flex-end; gap: 14px; }
+  svg { display: block; }
+</style>
+<h1>the app's icon: second round</h1>
+<p>a mock. the first round's C (the dock) and E (the clock's two dots) were the direction, so these use only the launcher's two shapes: a dot and a pill. each one large, then small as in an app list, cut square and round, dark and light.</p>
+<div class="grid" id="g"></div>
+<script>
+// every icon is drawn on a field 108 across, as android asks; what matters sits in the middle 66
+const D = { bg: '#141413', ink: '#eeece7', quiet: '#3a3a37', mark: '#9fb58a' };
+const L = { bg: '#e8e6e1', ink: '#111110', quiet: '#c2c0ba', mark: '#647850' };
+const dot = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const pill = (x, y, w, h, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) / 2}" fill="${f}"/>`;
+// second round, after "C and E are a good direction": only the launcher's two shapes, a dot and a pill, large and few
+const ICONS = {
+  g: ['d, from a dot and a pill', 'the two shapes the whole launcher is made of, standing as its first letter: the dot is the bowl, the pill is the stem.', t => dot(44, 64, 15, t.ink) + pill(60, 26, 14, 53, t.ink)],
+  h: ['dot, flo', 'a dot and then a pill: the name, said in its own two shapes. also the dock: a key and the pill beside it.', t => dot(33, 54, 10, t.ink) + pill(49, 44, 36, 20, t.ink)],
+  i: ['switched on', 'a switch with its dot at the "on" end. the machine is on.', t => pill(26, 40, 56, 28, t.ink) + dot(68, 54, 9, t.bg) + dot(68, 54, 3.4, t.mark)],
+  j: ['the pill and its dot', 'the dock\'s display, alone: a pill with one thing live in it.', t => pill(24, 41, 60, 26, t.ink) + dot(54, 54, 5, t.mark)],
+  k: ['the clock in the dock', 'the clock\'s two dots, standing in a pill: the two things you look at most.', t => pill(40, 24, 28, 60, t.ink) + dot(54, 43, 5.4, t.bg) + dot(54, 65, 5.4, t.bg)],
+  l: ['the knob', 'the knob of the app list: a round key and the small mark that turns with it.', t => dot(54, 56, 24, t.ink) + dot(74, 30, 5, t.mark)],
+  m: ['two dots, one a ring', 'the clock\'s colon again: one dot lit, one waiting.', t => dot(54, 39, 9.5, t.ink) + `<circle cx="54" cy="69" r="8" fill="none" stroke="${t.ink}" stroke-width="3"/>`],
+  n: ['the dock, standing', 'a key, the pill, a key: the dock turned upright, so it fills the tile.', t => dot(54, 27, 8.5, t.ink) + pill(45.5, 39, 17, 30, t.ink) + dot(54, 81, 8.5, t.ink) + dot(54, 54, 2.8, t.mark)],
+  c: ['the dock (from the first round)', 'kept here to compare.', t => dot(27, 54, 8, t.ink) + pill(40, 46, 28, 16, t.ink) + dot(81, 54, 8, t.ink) + dot(54, 54, 3, t.bg)],
+};
+const draw = (k, t, size, round) => `<svg width="${size}" height="${size}" viewBox="14 14 80 80"><rect x="14" y="14" width="80" height="80" rx="${round ? 40 : 20}" fill="${t.bg}"/>${ICONS[k][2](t)}</svg>`;
+g.innerHTML = Object.keys(ICONS).map(k => `<div class="c"><div class="row">${draw(k, D, 150)}${draw(k, D, 48)}${draw(k, D, 48, true)}${draw(k, L, 48)}${draw(k, L, 48, true)}</div><b>${k.toUpperCase()} · ${ICONS[k][0]}</b>${ICONS[k][1]}</div>`).join('');
+</script>
+</html>
