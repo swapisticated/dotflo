@@ -25,6 +25,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -252,6 +255,38 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     }
 
     /**
+     * A logo drawn small in the middle of its square (much empty room around it) looked smaller than the icons beside
+     * it. It is made larger until its longer side is 0.78 of the square, as most logos are. Never made smaller.
+     */
+    private fun fitted(b: Bitmap): Bitmap {
+        val w = b.width
+        val h = b.height
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        var x0 = w
+        var y0 = h
+        var x1 = -1
+        var y1 = -1
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                if (px[y * w + x] ushr 24 > 40) {
+                    if (x < x0) x0 = x
+                    if (x > x1) x1 = x
+                    if (y < y0) y0 = y
+                    if (y > y1) y1 = y
+                }
+            }
+        }
+        val side = Math.max(x1 - x0, y1 - y0) + 1
+        if (x1 < 0 || side >= w * 0.78f) return b
+        val box = side / 0.78f
+        val cx = (x0 + x1 + 1) / 2f
+        val cy = (y0 + y1 + 1) / 2f
+        val m = Matrix().apply { setRectToRect(RectF(cx - box / 2, cy - box / 2, cx + box / 2, cy + box / 2), RectF(0f, 0f, w.toFloat(), h.toFloat()), Matrix.ScaleToFit.FILL) }
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(b, m, Paint(Paint.FILTER_BITMAP_FLAG)) }
+    }
+
+    /**
      * The icon without its filled background. An adaptive icon is a background layer (a filled shape) under a
      * foreground: drawing all of it gave a filled square, which a tint turned into a solid block. Take the
      * monochrome layer if there is one, else the foreground, and keep the middle 72 of its 108 units.
@@ -308,8 +343,8 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
     fun getIcon(pkg: String, updated: Double, cls: String, pack: String, promise: Promise) {
         io.execute {
             try {
-                // icons5: every logo is saved as a mask (see below)
-                val dir = File(ctx.cacheDir, "icons5").apply { mkdirs() }
+                // icons6: every logo is saved as a mask, and a small one is made larger (see below)
+                val dir = File(ctx.cacheDir, "icons6").apply { mkdirs() }
                 if (pack.isNotEmpty()) {
                     packIcon(dir, pkg, updated.toLong(), cls, pack)?.let { return@execute promise.resolve("file://${it.absolutePath}") }
                 }
@@ -321,7 +356,7 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
                     // no themed icon: the app's own logo, without its background, with its colour taken out
                     val bmp = glyphBitmap(icon.mutate())
                     val grey = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
-                    Canvas(grey).drawBitmap(bmp, 0f, 0f, android.graphics.Paint().apply {
+                    Canvas(grey).drawBitmap(bmp, 0f, 0f, Paint().apply {
                         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
                     })
                     // every logo becomes a mask that js tints, so it is one colour and can be seen on any tile. its shades
@@ -383,7 +418,7 @@ class AppListModule(private val ctx: ReactApplicationContext) : ReactContextBase
                     }
                     grey.setPixels(px, 0, grey.width, 0, 0, grey.width, grey.height)
                     val out = f
-                    FileOutputStream(out).use { grey.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    FileOutputStream(out).use { fitted(grey).compress(Bitmap.CompressFormat.PNG, 100, it) }
                     return@execute promise.resolve("file://${out.absolutePath}")
                 }
                 // the adaptive layer is 108dp and only the middle 72dp is shown
