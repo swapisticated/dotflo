@@ -27,7 +27,7 @@ export const REST_WORDS: Record<RestName, [string, string]> = {
   today: ['today in three marks', 'people who wrote, the battery, the next thing.'],
   tape: ['a tape', 'two reels. they turn a step when you come home, and with the music.'],
   hours: ['the hours', 'a mark for every hour of the day, this one in colour.'],
-  ghost: ['someone who lives there', 'a small ghost that walks up and down. its face is beside it.'],
+  ghost: ['someone who lives there', 'it walks up and down, stops to look about, hops when someone writes and sleeps at night.'],
   plant: ['a plant', 'a seedling in the morning, a flower by the evening.'],
   heart: ['a heart', 'it beats while someone is waiting for an answer.'],
   meters: ['the meters', 'the bars of a hi-fi with nothing playing.'],
@@ -73,7 +73,6 @@ const S: Record<string, string[]> = {
   bell: ['..p..', '.ppp.', '.ppp.', 'ppppp', '..p..'],
   batt: ['.rrr.', 'r...r', 'r...r', 'rrrrr', 'rrrrr'], // nearly empty
   // pictures drawn dot for dot
-  ghost: ['.lll.', 'l.l.l', 'lllll', 'lllll'], // the micro:bit's ghost (the rounded one), without its hem: that is drawn as feet that move
   sprout: ['.....', '.....', '..g..', '.gg..', '..g..'],
   leaves: ['..g..', 'g.g.g', '.ggg.', '..g..', '..g..'],
   flower: ['.r.r.', 'rr.rr', '.r.r.', '..g..', '.gg..'],
@@ -155,59 +154,6 @@ const hourWord = (now: number) => {
   return h === 0 ? '12AM' : h === 12 ? 'NOON' : h < 12 ? `${h}AM` : `${h - 12}PM`;
 };
 
-/**
- * a face on the round display: two eyes and a mouth, no head. `mood` is how the eyes and the mouth are; it blinks by
- * itself every few seconds and now and then looks to one side (the whole face moves a dot, as the small ones do).
- */
-export function looks(mood: 'awake' | 'asleep' | 'glad', now: number): Cells {
-  const d = board(DISC, DISC);
-  const t = now / 1000;
-  const blink = mood === 'awake' && Math.floor(t / 0.4) % 11 === 0;
-  const dx = mood === 'awake' ? [0, 0, 0, 1, 0, 0, -1, 0][Math.floor(t / 2.4) % 8] : 0;
-  const eye = (x: number) => {
-    if (mood === 'asleep') {
-      // asleep: a lid that curves down, three wide. (it was the blink's two dots in a row, and with a single dot for
-      // a mouth the whole face was five specks: "find a better face for this")
-      const m = x > 5 ? 8 : 2; // the two lids the same distance from the middle
-      d.set(m - 1, 3, 'c');
-      d.set(m, 4, 'c');
-      d.set(m + 1, 3, 'c');
-    } else if (blink) {
-      d.set(x + dx, 4, 'c'); // shut: one row
-      d.set(x + 1 + dx, 4, 'c');
-    } else if (mood === 'glad') {
-      d.set(x + dx, 4, 'c'); // an arch
-      d.set(x + 1 + dx, 3, 'c');
-      d.set(x + 2 + dx, 4, 'c');
-    } else {
-      for (let y = 2; y < 5; y++) {
-        d.set(x + dx, y, 'c'); // open: two wide, three high
-        d.set(x + 1 + dx, y, 'c');
-      }
-    }
-  };
-  eye(mood === 'glad' ? 1 : 2);
-  eye(7);
-  // the blush, under the outer corners
-  const low = 6;
-  [1, 2, 8, 9].forEach(x => d.set(x + dx, low, 'r'));
-  if (mood === 'asleep' && Math.floor(t / 1.2) % 4 === 3) {
-    // now and then a breath: the mouth goes round
-    d.set(5, 7, 'c');
-    d.set(4, 8, 'c');
-    d.set(6, 8, 'c');
-    d.set(5, 9, 'c');
-  } else if (mood === 'asleep') {
-    d.set(4, 7, 'c'); // the same small smile as awake
-    d.set(5, 8, 'c');
-    d.set(6, 7, 'c');
-  } else {
-    d.set(4 + dx, 7, 'c'); // a small smile, a row free above it
-    d.set(5 + dx, 8, 'c');
-    d.set(6 + dx, 7, 'c');
-  }
-  return d.m;
-}
 
 /**
  * the battery while it charges, or when it is low. not a face at rest but drawn the same way, so it is as fine and
@@ -225,6 +171,40 @@ export function power(level: number, low: boolean, cols: number): Cells {
   b.text(w, x0 + 13, 2, low || level < 20 ? 'r' : level >= 80 ? 'g' : 'c');
   return b.m;
 }
+
+/**
+ * the one who lives in the dock. not a face on a display but a small body that does things, the way the small
+ * figures in terminal programs are drawn: a block of a few dots with two holes for eyes, and what it is up to is
+ * said by how it stands and moves, not by a mouth or cheeks.
+ *   walk   two feet that change places
+ *   look   it stands; its eyes go to one side
+ *   blink  the eyes are half shut for a moment
+ *   hop    it is off the ground with its arms out (someone wrote)
+ *   sleep  it sits a row lower, no feet, its eyes two slits
+ * (three faces were drawn here before and thrown out: a smile with a blush, twice, then two robot eyes.)
+ */
+export type Mood = 'walk' | 'look' | 'blink' | 'hop' | 'sleep';
+/** drawn large: every dot of the figure is four of the display's (ten across, eight high, and two more for its feet). its eyes are finer than that, which is what lets them blink and look */
+export function pip(set: (x: number, y: number, t: Tone) => void, x0: number, y0: number, mood: Mood, f: number, tone: Tone = 'l') {
+  const up = mood === 'hop' && f % 2 === 1;
+  const oy = y0 + (mood === 'sleep' ? 2 : up ? -1 : 0); // asleep it has no feet and sits on the ground
+  const side = mood === 'look' ? (Math.floor(f / 4) % 2 ? 1 : -1) : 0;
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 10; x++) {
+      const round = y < 2 && (x < 2 || x > 7);
+      // an eye is two dots wide: both rows open, or the lower one alone when it blinks or sleeps
+      const inEye = (x - side === 2 || x - side === 3 || x - side === 6 || x - side === 7) && (mood === 'blink' || mood === 'sleep' ? y === 3 : y === 2 || y === 3);
+      !round && !inEye && set(x0 + x, oy + y, tone);
+    }
+  }
+  if (up) {
+    [3, 4].forEach(y => (set(x0 - 1, oy + y, tone), set(x0 + 10, oy + y, tone))); // arms out
+  }
+  // its hem: three feet, each two dots wide, that change places as it walks
+  const step = mood === 'walk' ? f % 2 : 0;
+  (mood === 'sleep' || up ? [] : [0, 4, 8]).forEach(x => [0, 1].forEach(a => [8, 9].forEach(y => x + a + step < 10 && set(x0 + x + a + step, oy + y, tone))));
+}
+
 
 /** one face, as it is now. cols: how many dots the strip's picture may be across; it is ROWS high */
 export function face(name: RestName, i: RestIn, cols = 36): Face {
@@ -342,19 +322,36 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
       return { strip: b.m, ms: 15 * MIN };
     }
     case 'ghost': {
+      const f = Math.floor(t * 2.5);
+      const d = board(DISC, DISC);
+      if (late(i.now)) {
+        // asleep, in the middle. beside it a Z that rises and sinks with its breath
+        pip(b.set, mid(10), 0, 'sleep', f);
+        d.text('Z', 3, 2 - (Math.floor(t / 1.2) % 2), 's');
+        return { strip: b.m, disc: d.m, ms: 1200 };
+      }
+      if (i.unread > 0) {
+        // someone wrote: it hops on the spot, and says so
+        pip(b.set, mid(10), 1, 'hop', f);
+        d.text('!', 5, 2, 'p');
+        return { strip: b.m, disc: d.m, ms: 400 };
+      }
+      // it walks up and down. every eleven seconds it stops for two and a half, looks about and blinks.
+      // the walking is counted without the standing, so it goes on from where it stood
+      const turn = t % 11;
+      const stood = Math.floor(t / 11) * 2.5 + Math.min(2.5, Math.max(0, turn - 8.5));
       const span = cols - 10;
-      const p = Math.abs(((t * 2) % (span * 2)) - span);
-      const x0 = Math.round(p);
-      b.sprite('ghost', x0, 0, 2);
-      // its hem: three feet, each two dots wide, that change places as it goes
-      const step = Math.floor(t * 2.5) % 2;
-      [0, 4, 8].forEach(x => {
-        b.set(x0 + x + step, 8, 'l');
-        b.set(x0 + x + 1 + step, 8, 'l');
-        b.set(x0 + x + step, 9, 'l');
-        b.set(x0 + x + 1 + step, 9, 'l');
-      });
-      return { strip: b.m, disc: looks(late(i.now) ? 'asleep' : 'awake', i.now), ms: 400 };
+      const x0 = Math.round(Math.abs((((t - stood) * 2) % (span * 2)) - span));
+      pip(b.set, x0, 0, turn > 8.5 ? (f % 5 === 0 ? 'blink' : 'look') : f % 9 === 0 ? 'blink' : 'walk', f);
+      // beside it, what is on its mind: one dot, two, three, and again
+      const n = 1 + (Math.floor(t / 0.8) % 3);
+      for (let k = 0; k < n; k++) {
+        d.set(3 + k * 2, 5, 'c');
+        d.set(4 + k * 2, 5, 'c'); // each a dot two wide, so it reads on the round display
+        d.set(3 + k * 2, 6, 'c');
+        d.set(4 + k * 2, 6, 'c');
+      }
+      return { strip: b.m, disc: d.m, ms: 400 };
     }
     case 'plant': {
       // alone in the middle: a pot in peach, and what has grown out of it since the morning
@@ -427,7 +424,10 @@ export function face(name: RestName, i: RestIn, cols = 36): Face {
       const y = Math.floor(t / 1.2) % 2;
       b.text('Z', x0 + 14, 3 - y, 's');
       b.text('Z', x0 + 21, 1 - y, 's');
-      return { strip: b.m, disc: looks('asleep', i.now), ms: 1200 };
+      // on the round display the one who lives here, asleep
+      const d = board(DISC, DISC);
+      pip(d.set, 1, 0, 'sleep', 0);
+      return { strip: b.m, disc: d.m, ms: 1200 };
     }
   }
 }
