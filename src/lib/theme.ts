@@ -70,7 +70,8 @@ export type WallColors = { dark: Roles; light: Roles; lum: number; seed?: string
  * note for porting from design/instruments.html: its --mut (the softer text) is `lab` here and its --lab
  * (small faint labels) is `mut` here. the app had the two names before the mock and they stay.
  */
-export type Theme = Palette & { acc: string; on: string; key: string; dark: boolean; pic: boolean; dim: number };
+/** over: the ink of what stands straight on the wallpaper (the clock). light on any picture, on the light theme too: the theme says nothing about the picture */
+export type Theme = Palette & { acc: string; on: string; key: string; dark: boolean; pic: boolean; dim: number; over: string };
 
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1, 7), 16);
@@ -123,7 +124,10 @@ export function makeTheme(dark: boolean, acc: string, scheme: Scheme = 'fixed', 
   const on = !r || scheme === 'fixed' ? onColour(fixed) : scheme === 'wall' ? r.onpri : r.onsec;
   // nothing is laid over the wallpaper: the owner wants the picture as it is (it was darkened by a quarter to a half)
   const dim = 0;
-  return { ...p, acc: a, on, key: r ? r.key : base.dot, dark, pic, dim };
+  // light ink with the dark shadow the clock already has under it: that reads on a dark picture and on a bright one.
+  // (picking by how bright android says the picture is was tried: its number is for one colour of it, not for the place)
+  const over = pic ? (wall ? wall.dark.ink : DARK.ink) : p.ink;
+  return { ...p, acc: a, on, key: r ? r.key : base.dot, dark, pic, dim, over };
 }
 
 // bundled in android/app/src/main/assets/fonts (OFL). a family name picks <name>.ttf, <name>_bold.ttf, <name>_italic.ttf by weight and style

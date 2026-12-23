@@ -37,12 +37,12 @@ function Dots({ hh, mm }: { hh: string; mm: string }) {
             <Path d={d.paths.join('')} fill="#000" opacity={0.36} transform="translate(0 1.2)" />
           </>
         ) : null}
-        <Path d={d.paths[0] + d.paths[1]} fill={t.ink} />
-        <Path d={d.paths[3] + d.paths[4]} fill={t.pic ? t.ink : t.lab} />
+        <Path d={d.paths[0] + d.paths[1]} fill={t.over} />
+        <Path d={d.paths[3] + d.paths[4]} fill={t.pic ? t.over : t.lab} />
       </Svg>
       <Animated.View style={[{ position: 'absolute' }, breathe]}>
         <Svg {...size} viewBox={box}>
-          <Path d={d.paths[2]} fill={t.ink} />
+          <Path d={d.paths[2]} fill={t.over} />
         </Svg>
       </Animated.View>
     </View>
@@ -97,7 +97,7 @@ function DotLine({ text, width, lines, center }: { text: string; width: number; 
         return (
           <Svg key={n} width={d.width * s} height={d.height * s} viewBox={`0 0 ${d.width} ${d.height}`} style={{ overflow: 'visible' }}>
             {t.pic ? <Path d={d.paths.join('')} fill="#000" opacity={0.4} transform="translate(0 0.6)" /> : null}
-            <Path d={d.paths.join('')} fill={t.pic ? t.ink : t.lab} />
+            <Path d={d.paths.join('')} fill={t.pic ? t.over : t.lab} />
           </Svg>
         );
       })}
@@ -126,7 +126,7 @@ export function Hero({ kind, now, line, marks, tall, bare }: { kind: ClockKind; 
         <DotLine text={line} width={300} lines={tall ? 2 : 1} center />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 9 * s, height: 15 * s, marginTop: 12 * s }}>
           {marks.map(m => (
-            <Ic key={m} name={m === 'charging' ? 'bolt' : m} size={15 * s} color={t.lab} />
+            <Ic key={m} name={m === 'charging' ? 'bolt' : m} size={15 * s} color={t.pic ? t.over : t.lab} />
           ))}
         </View>
       </View>

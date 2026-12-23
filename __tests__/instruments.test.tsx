@@ -251,6 +251,9 @@ describe('colours', () => {
     expect(makeTheme(true, '#ff5a1f', 'fixed', wall, false)).toMatchObject({ bg: '#0d0d0d', acc: '#ff5a1f', pic: false, dim: 0 });
     expect(makeTheme(true, '#ff5a1f', 'wall', null, true)).toMatchObject({ bg: '#0d0d0d', acc: '#ff5a1f' });
     expect(makeTheme(true, '#ff5a1f', 'wall', wall, true).dim).toBe(0); // nothing is laid over the wallpaper
+    // what stands on the picture is light, on the light theme too
+    expect(makeTheme(false, '#ff5a1f', 'wall', wall, true).over).toBe(wall.dark.ink);
+    expect(makeTheme(false, '#ff5a1f').over).toBe(makeTheme(false, '#ff5a1f').ink);
   });
   test('the tones made from one colour of the wallpaper: its hue, valid, and greys for a grey picture', () => {
     const green = fromSeed('#3f7a5c');
@@ -352,7 +355,7 @@ describe('what is drawn', () => {
     // every setting is in the list once
     const look = texts(await draw(<Prefs {...props} start="look" />));
     expect(look.filter(x => x === 'dark or light').length).toBe(1); // every setting is there once
-    expect(look).toEqual(expect.arrayContaining(['wallpaper', 'muted', 'one colour', 'show the wallpaper', 'change the wallpaper']));
+    expect(look).toEqual(expect.arrayContaining(['picture', 'muted', 'mine', 'show the wallpaper', 'change the wallpaper']));
     // the bar a hold brings up, and the gallery where every widget is drawn
     const menu = await draw(<HomeMenu open onPick={jest.fn()} onClose={jest.fn()} />);
     expect(texts(menu)).toEqual(['widgets', 'wallpaper', 'settings']);

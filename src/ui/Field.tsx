@@ -23,7 +23,7 @@ export const RestDots = React.memo(function RestDots({ cells, cols, rows, w, h, 
   }
   return (
     <Svg width={w * s} height={h * s} viewBox={`0 0 ${w} ${h}`}>
-      {paths.off ? <Path d={paths.off} fill={t.lab + '30'} /> : null}
+      {paths.off ? <Path d={paths.off} fill={t.lab + (t.dark ? '30' : '1c')} /> : null}
       {/* the pastels of a face at rest, and the launcher's own three for whatever is live: ink, a quieter one, the accent */}
       {Object.keys(paths).map(key => (key === 'off' ? null : <Path key={key} d={paths[key]} fill={key === 'i' ? t.ink : key === 'm' ? t.lab : key === 'a' ? t.acc : t.dark ? TONES[key as Tone] : key === 'c' ? t.ink : tone(TONES[key as Tone], MARK.light, 1.8)} />))}
     </Svg>

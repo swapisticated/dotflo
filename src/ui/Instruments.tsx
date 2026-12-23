@@ -360,7 +360,7 @@ const useDay = (d: Data, tap: Tap | null): { w: (Day & { temp: number }) | null;
   // tomorrow is shown by its high: the needle rests at the top of that day's range
   return tom && w.tomorrow ? { w: { ...w.tomorrow, temp: w.tomorrow.hi }, tom: true } : { w, tom: false };
 };
-const why = (d: Data) => (d.loc ? 'no forecast yet' : 'location is off · tap to allow');
+const why = (d: Data) => (d.loc ? 'no forecast yet' : 'location off · tap');
 
 const rowsPath = (rows: string[]) => {
   let p = '';
