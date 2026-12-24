@@ -83,7 +83,9 @@ function Year({ room }: { room: Room }) {
   const beat = useSharedValue(1);
   useEffect(() => {
     if (!still) {
-      beat.value = withRepeat(withTiming(0.25, { duration: 900 }), -1, true);
+      // in steps, as the clock's colon does (Clock.tsx): a fade that never ends drew the whole list again sixty times a
+      // second for as long as it stood open
+      beat.value = withRepeat(withSequence(...[0.7, 0.45, 0.25, 0.45, 0.7, 1].map(v => withDelay(300, withTiming(v, { duration: 0 })))), -1);
     }
     return () => cancelAnimation(beat);
   }, [beat, still]);

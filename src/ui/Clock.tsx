@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { dotText } from '../lib/dots';
 import type { Clock as ClockKind } from '../lib/store';
 import { SANS } from '../lib/theme';
@@ -22,7 +22,13 @@ function Dots({ hh, mm }: { hh: string; mm: string }) {
     if (still) {
       return;
     }
-    o.value = withRepeat(withSequence(withTiming(0.25, { duration: 1000, easing: Easing.inOut(Easing.ease) }), withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) })), -1);
+    // the colon breathes in eight steps over two seconds, not on every frame. a smooth fade that never ends made the
+    // phone draw the home again sixty times a second for as long as it was in front: measured on the owner's phone,
+    // it alone took a third of the ui thread and four tenths of the drawing thread, and with the phone short of
+    // memory the launcher stopped answering (docs/research/ui-thread.md). a step changes the picture four times a
+    // second, and between two steps nothing is drawn
+    const levels = [0.8, 0.55, 0.35, 0.25, 0.35, 0.55, 0.8, 1];
+    o.value = withRepeat(withSequence(...levels.map(v => withDelay(250, withTiming(v, { duration: 0 })))), -1);
     return () => cancelAnimation(o);
   }, [o, still]);
   const breathe = useAnimatedStyle(() => ({ opacity: o.value }));
