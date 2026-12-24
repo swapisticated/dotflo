@@ -40,5 +40,10 @@
   "engines": {
     "node": ">=20"
   },
-  "main": "index.js"
+  "main": "index.js",
+  "reanimated": {
+    "staticFeatureFlags": {
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
+  }
 }

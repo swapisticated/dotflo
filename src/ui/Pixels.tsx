@@ -24,20 +24,21 @@ function Frame({ k, at, d, w, h, color }: { k: number; at: SharedValue<number>; 
   );
 }
 
-export const Pixels = React.memo(function Pixels({ pic, color, size = 1, round }: { pic: keyof typeof PICS; color: string; size?: number; round?: boolean }) {
+/** run: false keeps it on its first frame. a picture nobody can see must not run: every frame of a running animation is work on the ui thread (measured 2026-12-24, see docs/research/ui-thread.md) */
+export const Pixels = React.memo(function Pixels({ pic, color, size = 1, round, run = true }: { pic: keyof typeof PICS; color: string; size?: number; round?: boolean; run?: boolean }) {
   const { s, still } = useLayout();
   const p = PICS[pic];
   const paths = useMemo(() => p.frames.map(f => path(f, round)), [p, round]); // round: every square is four small dots, for where everything around it is in dots
   const at = useSharedValue(0);
   useEffect(() => {
-    if (still || p.frames.length < 2) {
+    if (still || !run || p.frames.length < 2) {
       return;
     }
     at.value = 0;
     // frame k is held for its time, then the count jumps to the next one. round and round
     at.value = withRepeat(withSequence(...p.frames.map((_, k) => withDelay(p.ms[k], withTiming((k + 1) % p.frames.length, { duration: 0 })))), -1);
     return () => cancelAnimation(at);
-  }, [p, at, still]);
+  }, [p, at, still, run]);
   const w = 11 * CELL * s * size;
   const h = 7 * CELL * s * size;
   return (

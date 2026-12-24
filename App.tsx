@@ -972,7 +972,7 @@ function Launcher() {
           <Animated.View
             pointerEvents="none"
             style={{ position: 'absolute', left: 24 * layout.s, right: 24 * layout.s, top: layout.h * 0.24, zIndex: 1, alignItems: 'center', gap: 18 * layout.s, opacity: slide.interpolate({ inputRange: [0, 0.14, 0.32, 0.5, 0.72, 1], outputRange: [0, 0, 1, 1, 0, 0] }), transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [layout.h * 0.1, -layout.h * 0.14] }) }] }}>
-            <Pixels pic={quip.pic} color={theme.ink} />
+            <Pixels pic={quip.pic} color={theme.ink} run={drawer.open} />
             <Text style={{ fontFamily: SANS, fontSize: 15 * layout.s, color: theme.lab, textAlign: 'center' }}>{quip.line}</Text>
           </Animated.View>
           <Profiler id="app list" onRender={onRender}>
